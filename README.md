@@ -226,7 +226,7 @@ Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
    | 선택 | 오피스텔 매매 실거래가 자료 / 아파트 분양권전매 실거래가 자료 | 국토교통부 |
    | 선택 | 법정동코드 (지역 코드 갱신용) | 행정안전부 |
 
-3. 마이페이지 → **개인 API 인증키**에서 「일반 인증키(Encoding)」를 복사해요. Decoding 키를 넣어도 돼요
+3. 마이페이지 → **개인 API 인증키**에서 「일반 인증키(Encoding)」를 복사해요. Decoding 키를 넣어도 돼요. 앞에 「Encoding」 같은 글자가 같이 복사돼도 키만 골라 읽어요
 4. 키를 파일 한 줄로 저장해요(대화창에 붙여넣지 않아도 돼요)
 
 맥 (복사해 둔 키를 바로 저장):

@@ -2281,4 +2281,16 @@ check("R161 등기부 갑구·을구", "「갑구」" in _g161 and "「을구」
 check("R161 타임라인 묵시적 갱신 뒤 3개월", "제6조의2" in _c161 and "수도권·규제지역에서 갈아타기로 주담대" in _c161)
 check("R161 용어·원칙 기준일 12-13 남지 않음", "2026-12-13 기준" not in _g161 + _p161)
 
+# R162 에러·예외: 키 앞 라벨·끝 문장부호, watch 번호 하나·--옵션 명령
+_k162 = "A" * 64
+check("R162 키 라벨·두 개·끝 「。」 골라 읽기", _cm.clean_key("Encoding " + _k162) == _k162 and _cm.clean_key("일반 인증키 " + _k162) == _k162
+      and _cm.clean_key(_k162 + " " + "B" * 64) == _k162 and _cm.clean_key(_k162 + "。") == _k162 and _cm.clean_key("abc def") == "abc def")
+check("R162 doctor 라벨 붙은 키는 통과·진짜 빈칸은 잡기", _dr.key_problems("Encoding " + _k162) == [] and _dr.key_problems("a" * 30 + " " + "b" * 30))
+try: _wt.pick_numbers(["3"], [{"area": "마포구", "apt": "가", "size": 84}]); _m162 = ""
+except SystemExit as e: _m162 = str(e)
+check("R162 목록 하나면 1~1번 대신 1번 하나", "1번 하나예요" in _m162 and "1~1" not in _m162)
+try: _wt.main(["check", "--days", "0"]); _m162b = ""
+except SystemExit as e: _m162b = str(e)
+check("R162 watch --옵션을 명령으로 읽지 않기", _m162b.startswith("watch.py에는 --옵션이 없어요: --days"))
+
 sys.exit(1 if fails else 0)

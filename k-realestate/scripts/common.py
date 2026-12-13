@@ -11,7 +11,11 @@ def clean_key(raw):
     lines = [l.strip() for l in str(raw).splitlines() if l.strip()]
     k = lines[0] if lines else ""
     if k.lower().startswith("servicekey="): k = k[len("servicekey="):]
-    return k.strip().strip("\"'").strip()
+    k = k.strip().strip("\"'").strip()
+    if re.search(r"\s|[^\x00-\x7f]", k):   # 「Encoding <키>」·「일반 인증키 <키>」·키 두 개·끝에 붙은 「。」 → 키처럼 생긴 첫 덩어리
+        m = re.search(r"[A-Za-z0-9%+/=]{40,}", k)
+        if m: k = m.group(0)
+    return k
 
 def read_key_file(path=None):
     """키 파일 글자. 메모장이 UTF-16으로 저장했거나 읽을 수 없는 파일이면 사용자용 한 줄로 SystemExit."""

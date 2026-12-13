@@ -102,7 +102,7 @@ def pick_numbers(args, items):
     nums = sorted({int(a) for a in args})
     bad = [n for n in nums if not 1 <= n <= len(items)]
     if bad:
-        raise SystemExit(f"{', '.join(map(str, bad))}번은 목록에 없어요. 지금 목록은 1~{len(items)}번이에요:\n" + numbered(items)
+        raise SystemExit(f"{', '.join(map(str, bad))}번은 목록에 없어요. 지금 목록은 " + ("1번 하나예요" if len(items) == 1 else f"1~{len(items)}번이에요") + ":\n" + numbered(items)
                          if items else EMPTY_MSG)
     return [items[n - 1] for n in nums]
 
@@ -439,6 +439,7 @@ def main(argv):
     cmd = argv[0] if argv else ""
     if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
         if {"-h", "--help"} & set(argv): usage(USAGE, argv)
+        if cmd.startswith("--"): raise SystemExit(f"watch.py에는 --옵션이 없어요: {cmd}\n" + USAGE)   # watch check --days 0
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
     opts = {}

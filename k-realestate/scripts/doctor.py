@@ -23,8 +23,9 @@ def key_problems(text):
     out = []
     if len(t.splitlines()) > 1: out.append("키 파일에 줄이 여러 개예요. 인증키 한 줄만 남겨 주세요")
     if t[0] in "\"'" or t[-1] in "\"'": out.append("키 앞뒤에 따옴표가 붙어 있어요. 따옴표를 지워 주세요")
-    if " " in t or "\t" in t: out.append("키 중간에 빈칸이 있어요. 다시 복사해 붙여 넣어 주세요")
-    if any(ord(c) > 127 for c in t): out.append("키에 한글이나 특수문자가 섞여 있어요. 키만 다시 복사해 주세요")
+    c = common.clean_key(t)   # 「Encoding <키>」처럼 키 덩어리를 골라낼 수 있으면 스크립트는 그대로 돌아가니 막지 않는다
+    if " " in c or "\t" in c: out.append("키 중간에 빈칸이 있어요. 다시 복사해 붙여 넣어 주세요")
+    if any(ord(x) > 127 for x in c): out.append("키에 한글이나 특수문자가 섞여 있어요. 키만 다시 복사해 주세요")
     if not out and len(t) < 40: out.append(f"키가 너무 짧아요({len(t)}글자). 끝까지 복사됐는지 확인해 주세요")
     return out
 
