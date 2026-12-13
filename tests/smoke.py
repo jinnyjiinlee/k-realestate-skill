@@ -333,7 +333,8 @@ check("R13 감시 새 거래끼리 신고가 순서", [m.split("]")[0] for m in 
 
 # R14: 페르소나 대화 규칙(반말 사용자에게도 해요체, 동네 흐름은 스크립트 숫자로)
 check("R14 SKILL 반말에도 해요체", "반말로 물어도 해요체" in skill and "반말로 맞춘다" not in skill)
-check("R14 SKILL 동네 흐름은 손 집계 금지", "손으로 모아 세지 않는다" in skill and "region_trend.yoy_pct" in skill)
+_sit = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R14 SKILL 동네 흐름은 손 집계 금지", "손으로 모아 세지 않는다" in _sit and "region_trend.yoy_pct" in skill and "「동네 흐름」" in skill and "## 동네 흐름" in _sit)
 check("R14 analyze 출력에 region_trend·volume 키", all(k in _an.region_block([], _rt.months_back(12)) for k in ("yoy_pct", "trades_last6m"))
       and "last6m" in _an.volume_block([], _rt.months_back(12)))
 
@@ -611,6 +612,15 @@ _j33 = _an.jeonse_block(_rent33, ["강남브리즈힐(토지임대부아파트)"
 check("R33 전세는 이름 달라도 단지번호로 맞춤", _j33["n"] == 1 and _j33["jeonse_median"] == 80000)
 _s33b = _cp.deepcopy(_spec); _s33b["candidates"][0]["analysis"]["jeonse"] = {"jeonse_median": None, "n": 0, "ratio_pct": None}
 check("R33 전세 0건 문구", "최근 6개월 전세 거래 없음" in render(_s33b) and "전세 - · 0건" not in render(_s33b))
+
+# R34: SKILL.md 다듬기 - 대출 비율은 loan_rules가 정본, 설치 경로 무관, rates·--months 안내, 트리거
+check("R34 SKILL에 생애최초 LTV 숫자 박제 없음", "70%(한도 6억)" not in skill and "ltv_note" in skill
+      and "ltv_note" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+check("R34 SKILL 흐름에 rates.py·analyze --months", "python3 rates.py" in skill and "[--months 36]" in skill)
+check("R34 SKILL analyze --months가 코드에 있음", "--months" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "scripts" / "analyze.py").read_text(encoding="utf-8"))
+check("R34 SKILL 트리거 영끌·주담대·집값 떨어질까", all(w in skill.split("---")[1] for w in ("영끌", "주담대", "집값 떨어질까")))
+check("R34 SKILL description 1024자 안", len(skill.split("description:")[1].split("\n")[0].strip()) <= 1024)
+check("R34 SKILL 스크립트 경로는 스킬 폴더 기준", "이 스킬 폴더의 `scripts`" in skill and "크롬으로 띄우기" not in skill)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
