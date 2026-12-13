@@ -2195,5 +2195,19 @@ with _tf.TemporaryDirectory() as _d152:
         check("R152 정상 응답은 그대로", [n["name"] for n in _sb152.notices("성남", 6)] == ["A"])
     finally: _cm.CACHE_DIR, _cm._get = _oc152c, _og152; _cm._STALE_TOLD.clear()
 check("R152 README에 청약 0건 안내", "청약홈이 지금 분양 공고를 한 건도 돌려주지 않아요" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8"))
+# R153 새 기능: watch list 번호·remove 번호(같은 이름이 여러 곳일 때), 범위 밖 번호 안내, 기준도 같이 정리
+try: _wt.remove_items(_wl141, "래미안"); check("R153 여러 곳 안내에 번호", False)
+except SystemExit as e: check("R153 여러 곳 안내에 번호", "1번 마포구 래미안" in str(e) and "remove 1처럼" in str(e))
+check("R153 숫자 이름 단지는 이름으로", _wt.pick_numbers(["2"], [{"area": "a", "apt": "2", "size": 84}]) is None and _wt.pick_numbers(["래미안"], _wl141) is None)
+with _tf.TemporaryDirectory() as _h:
+    _c = pathlib.Path(_h) / ".config" / "k-realestate"; _c.mkdir(parents=True); (_c / "watch.json").write_text(_j.dumps(_wl141), encoding="utf-8")
+    _s = pathlib.Path(_h) / ".cache" / "k-realestate"; _s.mkdir(parents=True)
+    (_s / "watch_state.json").write_text(_j.dumps({"마포구|래미안|84": ["a"], "부산 중구|신당|59": ["b"]}), encoding="utf-8")
+    _r = _run("watch.py", "list", home=_h); _r2 = _run("watch.py", "remove", "9", home=_h); _r3 = _run("watch.py", "remove", "5", "1", home=_h)
+    check("R153 list 번호·remove 번호 여러 개·기준 정리", _r.stdout.startswith("1. 마포구 래미안 84㎡") and "remove <번호>" in _r.stdout
+          and _r2.returncode == 1 and "9번은 목록에 없어요" in _r2.stderr and "1~5번" in _r2.stderr
+          and "감시 해제: 마포구 래미안 84㎡, 부산 중구 신당 59㎡" in _r3.stdout and len(_j.loads((_c / "watch.json").read_text())) == 3
+          and _j.loads((_s / "watch_state.json").read_text()) == {})
+check("R153 문서에 remove 번호", "remove 2처럼 번호로" in _readme and "`watch.py remove 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -5,6 +5,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
        python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름을 한 줄씩
        python3 watch.py list | remove [지역] <단지명> [전용㎡] [--dong 동]  (전용㎡ 없이 넣으면 그 단지의 평형 전부,
          같은 이름이 다른 지역·동에도 있으면 지역이나 --dong으로 어느 쪽인지 정해야 뺀다)
+       python3 watch.py remove 2 [3 …]  → list에 붙은 번호로 빼기(같은 이름이 여러 곳일 때 편함)
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
@@ -94,6 +95,21 @@ def same_dong(want, have):
     """--dong 공덕·공덕동 둘 다 받는다."""
     return bool(have) and want.strip() in (have, have[:-1] if have.endswith("동") else have)
 
+def pick_numbers(args, items):
+    """remove 2 3처럼 인자가 전부 숫자면 list 번호로 본다(단지 이름이 그 숫자인 경우는 이름으로). → 뺄 목록 또는 None"""
+    if not args or not all(a.strip().isdigit() for a in args) or any(x["apt"] == a.strip() for a in args for x in items):
+        return None
+    nums = sorted({int(a) for a in args})
+    bad = [n for n in nums if not 1 <= n <= len(items)]
+    if bad:
+        raise SystemExit(f"{', '.join(map(str, bad))}번은 목록에 없어요. 지금 목록은 1~{len(items)}번이에요:\n" + numbered(items)
+                         if items else EMPTY_MSG)
+    return [items[n - 1] for n in nums]
+
+def numbered(items):
+    """list·안내에 쓰는 번호 붙은 목록. remove 번호와 같은 순서."""
+    return "\n".join(f"{i}. {label(x)}" for i, x in enumerate(items, 1))
+
 def remove_items(items, name, size=None, area=None, dong=None):
     """감시 목록에서 단지 이름(앞뒤 빈칸 무시)이 같은 것을 뺀다. 같은 이름이 없으면 그 글자가 들어간 단지가 하나일 때 그것.
     size(전용㎡)를 주면 그 평형(±3㎡)만, area(지역)·dong(동)을 주면 그곳 것만.
@@ -124,8 +140,9 @@ def remove_items(items, name, size=None, area=None, dong=None):
         diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
         hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
                 else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
-        raise SystemExit(f"'{name}'{i_ga(name)} 여러 곳에서 감시 중이에요: {', '.join(label(x) for x in gone)}. "
-                         f"어느 곳을 뺄지 {hint} 다시 넣어 주세요")
+        nums = " ".join(str(items.index(x) + 1) for x in gone)
+        raise SystemExit(f"'{name}'{i_ga(name)} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
+                         f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {nums.split()[0]}처럼 빼도 돼요)")
     return [x for x in items if x not in gone], gone
 
 def save_items(items):
@@ -283,11 +300,11 @@ def check(item, seen, mine=None):
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
-REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]"
+REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]  또는  remove <list 번호>"
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
          "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄\n"
-         "        python3 watch.py list                  → 감시 중인 단지 보기\n"
+         "        python3 watch.py list                  → 감시 중인 단지를 번호와 함께 보기\n"
          "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
 
@@ -310,9 +327,16 @@ def cmd_remove(items, args, dong=None, area=None):
     args = [a for a in args if a.strip()]
     if not args:
         raise SystemExit("사용법: " + REMOVE_USAGE + "  (목록은 python3 watch.py list)")
+    picked = None if (area or dong) else pick_numbers(args, items)   # remove 2 3: list 번호로
+    if picked is not None:
+        return finish_remove(items, picked)
     if not area: area, args = split_region(args, items)   # add처럼 「마포구 래미안 84」 지역부터 넣은 경우
     if len(args) > 2: raise SystemExit("사용법: " + REMOVE_USAGE)
-    keep, gone = remove_items(items, args[0], parse_area(args[1]) if len(args) > 1 else None, area, dong)
+    return finish_remove(items, remove_items(items, args[0], parse_area(args[1]) if len(args) > 1 else None, area, dong)[1])
+
+def finish_remove(items, gone):
+    """목록에서 빼고 지운 단지의 지난 기준도 정리한다. → 종료코드"""
+    keep = [x for x in items if x not in gone]
     save_items(keep)
     st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
     for x in gone: st.pop(state_key(x), None)
@@ -427,7 +451,7 @@ def main(argv):
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
     if cmd == "list":
-        print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); return 0
+        print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else "감시 중인 단지가 없어요"); return 0
     if cmd == "summary": return cmd_summary(items)
     if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)

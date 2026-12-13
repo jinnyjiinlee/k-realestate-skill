@@ -439,7 +439,7 @@ python3 subscription.py "성남" --months 6          # 근처 청약 공고·1�
 python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
-python3 watch.py list                              # 감시 목록 (해제: watch.py remove [지역] <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요.
+python3 watch.py list                              # 번호 붙은 감시 목록 (해제: watch.py remove 2처럼 번호로, 또는 remove [지역] <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요.
                                                   #  같은 이름을 여러 지역·동에서 감시 중이면 remove 마포구 래미안 처럼 지역을, 같은 구 다른 동이면 --dong 공덕동을 붙여요)
 python3 watch.py summary                           # 단지마다 최근 시세(analyze와 같은 최근 6개월 최신 3건 중위)·최고가 대비·마지막 거래·전세가율(최근 6개월 새 전세 계약 중위 ÷ 최근 시세)·새 전세 흐름(1년 중 앞 3달 → 최근 3달 새 계약 중위)을 한 줄씩
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
