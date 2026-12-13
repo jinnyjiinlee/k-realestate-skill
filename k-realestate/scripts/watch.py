@@ -263,7 +263,9 @@ def baseline(it):
 
 def cmd_add(items, args):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
+    if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
     if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
+    if len(args) > 3: args = [args[0], " ".join(args[1:-1]), args[-1]]   # 마포 래미안 푸르지오 84처럼 이름에 띄어쓰기
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
     it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2])}
@@ -306,6 +308,8 @@ def main(argv):
         import difflib
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
+    bad = [a for a in argv if a.startswith("--")]
+    if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
     if cmd == "list":
         print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); return 0

@@ -141,11 +141,17 @@ def man(s):
     return v
 
 def num(s):
-    """argparse용 보통 숫자(면적·비율·금리). nan·inf는 거절."""
-    try: v = float(str(s).replace(",", ""))
+    """argparse용 보통 숫자(면적·비율·금리). '4.5%'처럼 % 붙여도 된다. nan·inf는 거절."""
+    try: v = float(str(s).replace(",", "").strip().removesuffix("%"))
     except ValueError: v = float("nan")
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"숫자가 아니에요('{s}')")
     return v
+
+def count(s):
+    """argparse용 정수(명·년·개). '2명'·'30년'·'5개'처럼 단위를 붙여도 된다."""
+    t = re.sub(r"(명|년|개|곳|건)$", "", str(s).replace(",", "").strip())
+    if not re.fullmatch(r"-?\d+", t): raise ValueError(s)   # argparse가 「--years 값을 못 읽었어요('abc'). 숫자로 넣어 주세요」로 바꾼다
+    return int(t)
 
 class KoParser(argparse.ArgumentParser):
     """argparse 영어 오류(usage: … error: …) 대신 한국어 한 줄 + 예시로 끝낸다."""

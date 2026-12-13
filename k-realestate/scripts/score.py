@@ -4,7 +4,7 @@ usage: python3 score.py --birth 1990-05 --dependents 2 --account-since 2016-03 [
                         [--spouse-account-since 2018-06] [--own-home] [--date 2026-12-13]
 날짜는 2016-03, 2016-03-15, 2016.03, 201603 모두 돼요(일을 빼면 그 달 1일로 셉니다)."""
 import datetime, json, re
-from common import KoParser
+from common import KoParser, count
 
 SOURCE = "https://www.law.go.kr/법령/주택공급에관한규칙"
 MINOR_SOURCE = "https://m.korea.kr/news/policyNewsView.do?newsId=148923945"   # 미성년 가입기간 2년→5년(2024-07-01 청약부터)
@@ -13,7 +13,11 @@ EXAMPLE = "python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --a
 
 def day(s):
     """'2016-03' · '2016-03-15' · '2016.03' · '201603' → date. 일이 없으면 1일."""
-    t = str(s).strip()
+    t = re.sub(r"\s+", "", str(s))
+    t = re.sub(r"(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?", lambda g: f"{g[1]}-{g[2]}" + (f"-{g[3]}" if g[3] else ""), t)   # 1990년 5월 (3일)
+    if re.fullmatch(r"\d{4}년?", t):
+        import argparse
+        raise argparse.ArgumentTypeError(f"월까지 넣어 주세요('{s}'). 예: {t[:4]}-05")
     m = re.fullmatch(r"(\d{4})[-./]?(\d{1,2})(?:[-./]?(\d{1,2}))?\.?", t)
     try:
         if not m: raise ValueError
@@ -101,7 +105,7 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
 def main():
     p = KoParser(description="청약 가점 계산(민영주택 일반공급 가점제, 84점 만점)", example=EXAMPLE)
     p.add_argument("--birth", type=day, required=True, metavar="년-월", help="본인 생년월(예: 1990-05)")
-    p.add_argument("--dependents", type=int, required=True, metavar="명", help="부양가족 수(본인 제외: 배우자·미혼 자녀·3년 이상 같은 세대 부모)")
+    p.add_argument("--dependents", type=count, required=True, metavar="명", help="부양가족 수(본인 제외: 배우자·미혼 자녀·3년 이상 같은 세대 부모)")
     p.add_argument("--account-since", type=day, required=True, metavar="년-월", help="청약통장 처음 가입한 날(예: 2016-03)")
     p.add_argument("--married", type=day, metavar="년-월", help="혼인신고일(30세 전에 했으면 그날부터 무주택기간을 세요)")
     p.add_argument("--homeless-since", type=day, metavar="년-월", help="집을 가졌다 판 적이 있으면 마지막으로 무주택이 된 날")
@@ -114,7 +118,8 @@ def main():
     for name, d in (("--birth", a.birth), ("--account-since", a.account_since), ("--married", a.married),
                     ("--homeless-since", a.homeless_since), ("--spouse-account-since", a.spouse_account_since)):
         if d and d > on: p.error(f"argument {name}: 기준일({on.isoformat()})보다 뒤 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
-    if a.married and a.married < a.birth: p.error("argument --married: 혼인신고일이 생년월보다 앞이에요")
+    for name, d in (("--married", a.married), ("--account-since", a.account_since), ("--homeless-since", a.homeless_since)):
+        if d and d < a.birth.replace(day=1): p.error(f"argument {name}: 생년월({a.birth.isoformat()[:7]})보다 앞 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
     print(json.dumps(calc(a.birth, a.dependents, a.account_since, a.married, a.homeless_since,
                           a.spouse_account_since, a.own_home, on), ensure_ascii=False, indent=1))
 

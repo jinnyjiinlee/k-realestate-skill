@@ -3,7 +3,7 @@
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
 import copy, itertools, json
-from common import SKILL_DIR, KoParser, man, num
+from common import SKILL_DIR, KoParser, count, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
@@ -228,7 +228,7 @@ if __name__ == "__main__":
     ap.add_argument("--first", action="store_true", help="생애최초(부부 모두 집을 가져본 적 없음)")
     ap.add_argument("--price", type=man, metavar=M, help="이 가격 집을 사면? 대출 한도·월 상환액·모자란 돈")
     ap.add_argument("--rate", type=num, default=None, metavar="금리", help="연 금리 %%(기본: 한국은행 최신 주담대 평균)")
-    ap.add_argument("--years", type=int, default=R["default_term_years"], metavar="년", help=f"대출 기간(기본 {R['default_term_years']}년)")
+    ap.add_argument("--years", type=count, default=R["default_term_years"], metavar="년", help=f"대출 기간(기본 {R['default_term_years']}년)")
     ap.add_argument("--sell-price", type=man, metavar=M, help="갈아타기: 지금 집 매도가")
     ap.add_argument("--sell-loan", type=man, metavar=M, help="갈아타기: 지금 집에 남은 대출(세입자 보증금 포함)")
     a = ap.parse_args()

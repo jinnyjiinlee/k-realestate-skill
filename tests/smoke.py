@@ -1364,5 +1364,34 @@ check("R88 README 지역 수", f"{len(_j88.loads((_root / 'data' / 'sgg.json').r
 _sh = _sp88.run([sys.executable, str(_root / "scripts" / "score.py"), "--help"], capture_output=True, text=True).stdout
 check("R88 score 도움말 영어 대문자 없음", "--birth 년-월" in _sh and not _r88.search(r"--[a-z-]+ [A-Z_]{3,}", _sh))
 
+# R90 에러·예외 처리: 단위 붙인 숫자(2명·30년·4.5%), score 날짜(1990년 5월·연도만·생년보다 앞), watch 띄어쓴 이름·면적 빠짐·--옵션
+import subprocess as _sp90
+sys.path.insert(0, str(_root / "scripts"))
+from common import count as _c90, num as _n90
+check("R90 count 단위", _c90("2명") == 2 and _c90("30년") == 30 and _c90("3개") == 3)
+check("R90 num %", _n90("4.5%") == 4.5)
+def _run90(*a, home=None):
+    env = dict(_os.environ, **({"HOME": home} if home else {}))
+    r = _sp90.run([sys.executable, *a], capture_output=True, text=True, env=env, cwd=str(_root / "scripts"))
+    return r.returncode, r.stdout + r.stderr
+_sc = [str(_root / "scripts" / "score.py")]
+_rc, _o = _run90(*_sc, "--birth", "1990년 5월", "--dependents", "2명", "--account-since", "2016-03", "--date", "2026-12-13")
+check("R90 score 1990년 5월·2명", _rc == 0 and '"total": 41' in _o)
+_rc, _o = _run90(*_sc, "--birth", "1990", "--dependents", "2", "--account-since", "2016-03")
+check("R90 score 연도만이면 월까지 안내", _rc == 2 and "월까지 넣어 주세요" in _o)
+_rc, _o = _run90(*_sc, "--birth", "1990-05", "--dependents", "2", "--account-since", "1980-03")
+check("R90 score 통장 가입일이 생년보다 앞", _rc == 2 and "생년월(1990-05)보다 앞" in _o)
+_rc, _o = _run90(str(_root / "scripts" / "find.py"), "--max", "9억", "--areas", "마포구", "--min-ratio", "75%", "--top", "0")
+check("R90 find --min-ratio 75% 받음", "--top은 1 이상" in _o)
+import tempfile as _tf90
+_h90 = _tf90.mkdtemp()
+_w = str(_root / "scripts" / "watch.py")
+_rc, _o = _run90(_w, "add", "마포구", "마포래미안푸르지오", home=_h90)
+check("R90 watch add 면적 빠짐 안내", _rc == 1 and "전용면적(㎡)이 빠졌어요" in _o)
+_rc, _o = _run90(_w, "summary", "--x", home=_h90)
+check("R90 watch --옵션 거절", _rc == 1 and "--옵션이 없어요: --x" in _o)
+_wsrc = (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
+check("R90 watch add 띄어쓴 단지 이름 합침", '" ".join(args[1:-1])' in _wsrc)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
