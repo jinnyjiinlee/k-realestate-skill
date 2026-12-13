@@ -562,5 +562,11 @@ with _tf.TemporaryDirectory() as _h:
     finally: _rtm.collect, _os2.environ["HOME"], sys.argv = _oc, _oh, _oa
     check("R30 watch 인터넷 끊김 → [중단] 한 줄·종료코드 1", _code == 1 and "[중단] 확인하지 못한 단지: 가, 나" in _o.getvalue())
 
+# R31: 대화 품질 - 숫자 되짚기 단위, 가족 의견 갈림, 금리 예측
+check("R31 받은 숫자 되짚을 때 단위까지(SKILL)", "단위까지 쓴다" in skill)
+check("R31 가족 의견 갈림은 편들지 않음(situations)", "어느 쪽이 맞다고 하지 않는다" in _sit and "가족 의견" in skill)
+check("R31 금리 예측 안 함·rates.py·--rate(situations)", "금리 예측" in _sit and "rates.py" in _sit and "budget.py --rate" in _sit)
+check("R31 트리거에 기다려야/금리/남편", all(w in skill.split("---")[1] for w in ("기다려야 돼?", "금리 내려가면", "집 사자는데")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
