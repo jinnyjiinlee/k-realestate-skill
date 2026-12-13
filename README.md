@@ -49,8 +49,8 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요.
 
 1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
-2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 링크(`ls -l`에 `->`)거나 안에서 고친 흔적이 있으면 지우기 전에 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요
-3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요
+2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요. 「아니」면 받지 않고 5번 점검만 해요
+3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요. `git pull`이 아래 ZIP 경우 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 그대로 전해요
 
    ```bash
    cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
@@ -64,7 +64,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    ```
 
 5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요. 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
-6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 활용신청 직후라 서버 반영(1~2시간)을 기다리는 중일 수 있어요. 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요
+6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄의 API 이름을 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요
 
 </details>
 
@@ -311,7 +311,7 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 | `참고: 옵션이 한 덩어리로 들어와서 띄어 읽었어요` | `"--cash 30000 --income 9000"`처럼 옵션 여러 개를 따옴표 하나로 묶어 넣었어요. 알아서 나눠 읽고 결과는 그대로 나오니 괜찮아요. 다음엔 따옴표 없이 띄어 넣으세요(띄어쓴 지역 `"성남 분당"`은 그대로 묶어도 돼요) |
 | `집값으로 너무 작아요`·`unit_note`·`아주 큰 집이에요` | 금액은 만원 단위예요(9억 = `90000` 또는 `9억`). 「84평」처럼 전용㎡ 숫자에 평을 붙였다면 평을 빼고 `84`로 넣으세요 |
 | `리포트 파일을 저장하지 못했어요` | 출력 경로가 없는 폴더거나 쓸 수 없는 곳이에요. `~/Desktop/리포트.html`처럼 홈 아래 경로로 넣으세요 |
-| Claude가 스킬을 안 쓰는 것 같아요 | `~/.claude/skills/k-realestate/SKILL.md`가 있는지 확인하고 Claude Code를 다시 여세요 |
+| Claude가 스킬을 안 쓰는 것 같아요 | `~/.claude/skills/k-realestate/SKILL.md`가 있는지 확인하고 Claude Code를 다시 여세요. 새 대화에서 `/k-realestate`를 치면 스킬을 바로 불러요 |
 
 </details>
 
@@ -346,7 +346,7 @@ rm -rf ~/.claude/skills/k-realestate
 rm -rf ~/.config/k-realestate ~/.cache/k-realestate   # 키 파일·관심 단지·캐시
 ```
 
-윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`도 지워요.
+윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`도 지워요. 매일 자동 확인을 넣었다면 `crontab -e`에서 그 줄을 지우고 `~/k-realestate-watch.log`도 지워요.
 
 ## 직접 실행하기 (스크립트 사용법)
 
@@ -487,6 +487,9 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 **내 현금·소득 정보는 어디로 가나요?**
 예산 계산은 내 컴퓨터에서 해요. 공공데이터포털과 한국은행에는 지역 코드와 조회 기간만 보내요. 인증키도 내 컴퓨터의 `~/.config/k-realestate/`에만 저장돼요.
 
+**Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**
+Claude Code에서 쓰도록 만들었어요. 터미널의 Claude Code처럼 내 컴퓨터의 `~/.claude/skills` 폴더를 읽는 곳이면 돼요. 스크립트가 내 컴퓨터의 키 파일을 읽고 공공데이터포털에 접속해야 해서, 웹 채팅(claude.ai)에 스킬을 올려 쓰는 방식은 확인하지 않았어요.
+
 **서울만 되나요?**
 전국 시·군·구 269곳이 돼요. 2026년에 바뀐 인천·광주 이름도 알아듣고, 옛 이름으로 물어도 돼요.
 
@@ -509,7 +512,7 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 저장소 폴더(`k-realestate-skill`)에서 실행해요.
 
 ```bash
-python3 tests/smoke.py              # 인터넷·키 없이 1초: 지역 매칭·대출 계산·리포트 규칙 점검
+python3 tests/smoke.py              # 인터넷·키 없이 30초 안: 지역 매칭·대출 계산·리포트 규칙 점검
 python3 tests/run50.py              # 실제 API로 50개 상황 (키 필요, 몇 분 걸려요)
 python3 tests/run50.py --only 1,5,16   # 일부만 (--from 20이면 20번부터)
 ```
