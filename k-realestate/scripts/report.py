@@ -294,24 +294,26 @@ def budget_block(b, over85=True):
              if len(lim) > 1 else f'<table><caption>대출 한도 계산</caption>{rows}</table>' if rows else "")
     pay = b.get("monthly_payment")
     term = f' · {b["years"]}년' if b.get("years") else ""
-    rate = f'<span class="nw">금리 {b["rate_pct"]}%{term} ·</span> <span class="nw">{E(ym_dot(b.get("rate_source", "")))}</span>' if b.get("rate_pct") is not None else "금리 정보 없음"
+    # 칸 설명은 줄마다 따로(.ln). 「 · 」로 이으면 좁은 칸에서 줄 끝에 점만 남아요
+    ln = lambda *xs: "".join(f'<span class="ln">{x}</span>' for x in xs if x)
+    rate = (f'<span class="nw">금리 {b["rate_pct"]}%{term}</span>', f'<span class="nw">{E(ym_dot(b.get("rate_source", "")))}</span>') if b.get("rate_pct") is not None else ("금리 정보 없음",)
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
         return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums one">
-    <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산 · {rate}</em></div>
+    <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>{ln("세금·중개비 포함 역산", *rate)}</em></div>
   </div><p class="muted">집값을 정하지 않고 계산해서 대출 한도·월 상환·모자란 돈은 비어 있어요</p>{budget_notes(b, over85)}</section>'''
     return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {f'<span class="nw">{E(bind)}</span>' if bind else "-"}</em></div>
-    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{borrow_text(b)}{rate}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
+    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{ln(borrow_text(b), *rate)}</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{ln(f"{eok(b['price'])}에 살 때", f'<span class="nw">필요한 현금 {eok(b["cash_used"])}</span>' if b.get("cash_used") is not None else "", f'<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span>')}</em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
 
 def borrow_text(b):
     """월 상환 칸 설명 앞부분: 한도가 아니라 실제로 빌리는 돈(현금으로 모자란 만큼) 기준이라는 것."""
     if b.get("borrow") is None: return ""
-    return "현금으로 충분해 대출 없이 사요 · " if b["borrow"] == 0 else f"{eok(b['borrow'])} 빌릴 때 · "
+    return "현금으로 충분해 대출 없이 사요" if b["borrow"] == 0 else f"{eok(b['borrow'])} 빌릴 때"
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text(encoding="utf-8")

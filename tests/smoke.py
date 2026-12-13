@@ -1131,7 +1131,7 @@ check("R63 집값 없는 예산은 최대 가격만", "대출 가능액" not in 
 _m63 = _j.loads(_j.dumps(_spec)); _m63["budget"].update(years=30, years_note="넣은 대출 기간 40년 대신 30년으로 계산했어요", unit_note="--cash 3은 3만 원으로 계산했어요")
 _a63 = _m63["candidates"][1]["analysis"]; _a63["price"]["yoy_pct"] = None; _a63.update(months=12, months_note="1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요", area_note="전용 85㎡ 거래가 없어서 가장 가까운 84㎡로 봤어요")
 _h63 = render(_m63)
-check("R63 월 상환에 대출 기간", "4.98% · 30년 ·</span> " in _h63)
+check("R63 월 상환에 대출 기간", "금리 4.98% · 30년</span></span>" in _h63)
 check("R63 만기·단위 안내 표시", "<b>만기</b>" in _h63 and "<b>단위</b>" in _h63)
 check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가까운 84㎡" in _h63 and "12개월만 조회해서" in _h63 and "--months" not in _h63)
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
@@ -2952,6 +2952,11 @@ for _c266 in (60000, 200000, 10000):
     check(f"R266 borrow+cash_used = 집값+세금 (현금 {_c266})", _p266["borrow"] + _p266["cash_used"] == _p266["price"] + _p266["acq_cost"]
           and _p266["cash_used"] >= _p266["cash_needed"])
 check("R266 SKILL 표 현금 줄은 cash_used", "현금 줄은 `cash_used`" in skill and "`cash_used`" in _readme)
+_h267 = _rp123.render(_spec123)
+_em267 = _h267.split('<section class="budget">')[1].split("</div>\n  </div>")[0]
+check("R267 예산 칸 설명은 줄마다(줄 끝 「·」 없음)·필요한 현금", " ·</span>" not in _em267 and "빌릴 때 · " not in _em267 and "살 때 · " not in _em267
+      and "필요한 현금 24억 5,379만" in _h267 and {"cash_used", "acq_source"} <= set(_spec123["budget"]))
+check("R267 마지막 점선 줄 밑줄 없음(섹션 선과 겹침)", "li:last-child{border-bottom:0}" in (_root / "templates/report.css").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
