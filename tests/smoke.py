@@ -1002,7 +1002,7 @@ _s58 = (_root / "SKILL.md").read_text(encoding="utf-8")
 _q58 = [l for l in _s58.splitlines() if re.match(r"^\d\. ", l) and l.count("?") + l.count("？") > 0 and "**" not in l]
 check("R58 인터뷰 질문마다 물음표 하나", _q58 and all(l.count("?") == 1 for l in _q58))
 check("R58 질문 순서에 8번 이사 시기", "→ 7 → 8." in _s58 and "8. 언제 이사" in _s58 and "8번 이사 시기" in _s58)
-check("R58 binding 안내가 예산 첫 줄", _s58.split("1. **예산**")[1].split("\n")[1].strip().startswith("- 결과의 `binding`"))
+check("R58 binding 안내가 예산 첫 줄", _s58.split("1. **예산**")[1].split("\n")[1].strip().startswith("- `--price` 없이는") and "`binding`" in _s58.split("1. **예산**")[1].split("\n")[1])
 check("R58 트리거 감시 빼 줘", "감시 빼 줘" in _s58.split("---")[1])
 # R59 스크립트 정확성: 혼자 튄 비싼 거래(꼭대기층 등)는 최고가에서 빼고, 오르는 장의 진짜 신고가는 지킨다 · analyze --size
 _mk59 = lambda ym, d, p: {"ym": ym, "dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": str(d), "dealAmount": f"{p:,}", "dealingGbn": "중개거래", "excluUseAr": "84.97"}
@@ -1176,5 +1176,11 @@ check("R73 정확한 이름이면 그대로", _wt.resolve_name(_it73b, ["마포�
       and _it73b["apt"] == "마포래미안푸르지오")
 check("R73 최고가 제외 안내는 괄호 하나", _wt.peak_skip_text([1], [2]) == "(앞뒤 시세보다 15% 넘게 비싼 1건, 뒤 거래로 확인 전인 튀는 최근 거래 1건 뺌)"
       and _wt.peak_skip_text([], []) == "" and ")(" not in _wt.summary_line({"area": "세종", "apt": "A", "size": 84}, _sj71))
+# R74 대화 품질: --price 없이는 max_price만(binding은 --price로) · 「뭐가 나아?」는 상황 단정 금지 · 한도는 변동금리 기준
+_b74 = budget.report(types.SimpleNamespace(cash=15000, income=6000, debt_yearly=0, region="50110", first=True, price=None, rate=4.98, years=30))
+check("R74 --price 없으면 binding 없음 → SKILL에 다시 돌리라고", "binding" not in _b74 and "`--price <max_price>`로 한 번 더" in skill)
+check("R74 A vs B 질문은 상황 단정 금지", "단정하지 말고" in skill)
+_gl74 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R74 용어집 한도는 변동금리 기준", "변동금리 기준(보수적)" in _gl74 and "단정하지 않는다" in _gl74)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
