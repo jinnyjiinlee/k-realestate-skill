@@ -1502,5 +1502,13 @@ _out97 = _js97.loads(_o97.getvalue())
 check("R97 경쟁률 10곳 넘는 공고도 비어 있는 이유", "10곳까지만" in _out97[10]["competition_note"] and "10곳까지만" in _out97[11]["competition_note"]
       and "접수(2099-01-01) 전" in _out97[9]["competition_note"])
 
+# R98 평형 안 정하면 거래 많은 평형 + 안내, 매수 시점 상황 규칙
+_src98 = open(_os.path.join(_os.path.dirname(__file__), "..", "k-realestate", "scripts", "analyze.py"), encoding="utf-8").read()
+_sit98 = open(_os.path.join(_os.path.dirname(__file__), "..", "k-realestate", "rules", "situations.md"), encoding="utf-8").read()
+check("R98 평형 안 정하면 거래 많은 평형", _an.pick_area([{"excluUseAr": "59.9"}, {"excluUseAr": "84.9"}, {"excluUseAr": "84.9"}], None)[0] == 84)
+check("R98 area_auto_note 키·SKILL·README", '"area_auto_note"' in _src98 and "area_auto_note" in skill and "area_auto_note" in open(_os.path.join(_os.path.dirname(__file__), "..", "README.md"), encoding="utf-8").read())
+check("R98 매수 시점 규칙(사전심사·2%p 풀이)", "## 매수 시점" in _sit98 and "사전심사" in _sit98.split("## 매수 시점")[1].split("## ")[0]
+      and "퍼센트포인트" in _sit98 and "매수 시점" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

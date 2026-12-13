@@ -236,6 +236,9 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     mine_a = [r for r in mine if area_type(r) == area]
     area_note = (f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
                  if want_area and abs(area - want_area) > SAME_SIZE_M2 else None)
+    others = [f"{a:g}㎡ {len(r)}건" for a, r in areas if a != area][:2]
+    area_auto_note = (f"평형을 정하지 않아 거래가 가장 많은 전용 {area:g}㎡로 봤어요"
+                      + (f". 다른 평형: {', '.join(others)}" if others else "")) if not want_area else None
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents, rent_err = rent_rows(code)
@@ -250,6 +253,7 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
             "jeonse": jeonse,
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),
+            **({"area_auto_note": area_auto_note} if area_auto_note else {}),
             **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),
             **({"months_note": "1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요"} if months < YOY_MIN_MONTHS else {})}
 
