@@ -1410,7 +1410,7 @@ check("R84 세금 노트에 취득세 일시적 2주택 2년", "취득세" in bu
 check("R84 갈아타기 가정에 취득세 중과 기한", any("취득세" in x and "2년" in x for x in budget.sale_plan(90000, 20000, 0)["assumptions"]))
 check("R84 위험가중치 노트에 3주택 2.5배", "2.5배" in budget.R["bank_capital_note"])
 _g84 = (budget.SKILL_DIR / "rules" / "glossary.md").read_text(encoding="utf-8")
-check("R84 용어집 취득세 중과 일시적 2주택 기한", "모두 조정대상지역이면 2026-10-01부터 2년" in _g84)
+check("R84 용어집 취득세 중과 일시적 2주택 기한", "모두 조정대상지역이면 2026-10-01 이후 산 집부터 2년" in _g84)
 
 # R86: 대화 품질 - 집값 예측 질문에 지역만 있으면 동네 흐름대로(유명 단지 기억으로 고르기 금지), find 단지 이름 줄이지 않기
 _sit86 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
@@ -3416,6 +3416,14 @@ _h2_316 = [h for h in _r88.findall(r"^## (.+)$", _rm316.split("## 빠른 시작"
 _miss316 = [h for h in ["빠른 시작"] + _h2_316 if h.strip().lower().replace(" ", "-").translate(str.maketrans("", "", "().,·")) not in _toc316]
 check("R316 README ## 제목 전부 목차에" + (f" (빠짐: {', '.join(_miss316)})" if _miss316 else ""), not _miss316)
 check("R316 README 지역 흐름 설명이 analyze와 같음(동네 평균·구 전체 흐름 X)", "동네 평균" not in _rm316 and "구 전체 흐름" not in _rm316 and "지역 전체" in _h315)
+# R317 용어·원칙: subscription 미달 안내가 말하는 기타지역·2순위·무순위가 용어 사전에 있고, 취득세 일시적 2주택 기한에 8-26 경과조치, 등기부 압류·가압류 풀이
+_g317 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_sub317 = (_root / "scripts" / "subscription.py").read_text(encoding="utf-8")
+check("R317 미달 안내 용어(기타지역·2순위·무순위)가 용어 사전에", all(w in _sub317 and w in _g317 for w in ("기타지역", "2순위", "무순위")) and "2025-06-10" in _g317)
+_acq317 = _g317.split("**취득세**")[1].split("**주택 수")[0]
+check("R317 취득세 일시적 2주택 기한에 8-26 경과조치(용어 「일시적 2주택」과 같게)", "2026-08-26까지 계약" in _acq317)
+check("R317 등기부 압류·가압류 풀이", "압류·가압류:" in _g317)
+check("R317 원칙 23 일시적 2주택 8-04는 양도세, 취득세는 용어로", "양도세는 2년. 취득세는 기준 날짜가 달라" in (_root / "rules" / "principles.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
