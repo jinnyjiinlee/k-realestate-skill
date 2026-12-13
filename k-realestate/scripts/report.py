@@ -139,14 +139,7 @@ def short_name(apt):
 def keep_paren(name):
     """'상계주공7(고층)' → 괄호 부분이 혼자 다음 줄로 떨어지지 않게 묶어요(좁은 표 머리용)"""
     m = re.match(r"(.*?)(\([^()]*\))$", name)
-    return f'{half_wbr(m[1])}<span class="nw">{E(m[2])}</span>' if m and m[1] else half_wbr(name)
-
-def half_wbr(word):
-    """띄어쓰기 없는 7자+ 이름은 가운데에 줄바꿈 자리를 둬요. 없으면 3열 모바일 표 머리에서
-    「양평역한라비발 / 디」처럼 끝 글자 하나만 다음 줄로 떨어져요(필요할 때만 꺾여요)"""
-    if len(word) < 7 or re.search(r"\s", word): return E(word)
-    k = (len(word) + 1) // 2
-    return f"{E(word[:k])}<wbr>{E(word[k:])}"
+    return f'{E(m[1])}<span class="nw">{E(m[2])}</span>' if m and m[1] else E(name)
 
 def vol_cell(a):
     """비교표 거래 수. 중개가 더 적으면 「1건(중개 0)」처럼 시세에 쓴 수를 같이 보여요."""
@@ -248,9 +241,7 @@ def vol_sub(v, monthly=None):
         pct = st["change_pct"]
         pct = f"{pct:+.0f}%" if abs(pct) >= 100 else sgn(pct)   # +260.0%보다 +260%
         span = settled_span(st.get("months"))
-        # 건수를 같이 둬요. 「최근 22건 · 직전 22건」 아래에 「직전보다 +13.6%」만 있으면 0%가 아닌 이유를 몰라요
-        n = f' {st["last6m"]}건' if st.get("last6m") is not None else ""
-        lines.append(f'신고 끝난 {span}{n}: 그 앞 6개월보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
+        lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
     # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요
     return "".join(f'<span class="ln">{x}</span>' for x in lines)
 
@@ -304,9 +295,6 @@ def budget_block(b, over85=True):
     pay = b.get("monthly_payment")
     term = f' · {b["years"]}년' if b.get("years") else ""
     rate = f'<span class="nw">금리 {b["rate_pct"]}%{term} ·</span> <span class="nw">{E(ym_dot(b.get("rate_source", "")))}</span>' if b.get("rate_pct") is not None else "금리 정보 없음"
-    # 칸 설명은 줄마다 따로(.ln). 「· 」로 이으면 좁은 칸에서 줄 끝마다 점이 매달려요
-    rate_ln = (f'<span class="ln">금리 {b["rate_pct"]}%{term}</span><span class="ln">{src_wrap(ym_dot(b.get("rate_source", "")))}</span>'
-               if b.get("rate_pct") is not None else '<span class="ln">금리 정보 없음</span>')
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
         return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums one">
@@ -316,19 +304,14 @@ def budget_block(b, over85=True):
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {f'<span class="nw">{E(bind)}</span>' if bind else "-"}</em></div>
-    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{borrow_text(b)}{rate_ln}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f'<span class="ln">{eok(b["price"])}에 살 때</span>' if b.get("price") else ""}<span class="ln">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
+    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{borrow_text(b)}{rate}</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
-
-def src_wrap(src):
-    """금리 출처는 첫 칸 뒤에서만 꺾여요. 「한국은행 주담대 평균금리 / 2026.10」처럼 날짜만 떨어지지 않게"""
-    head, _, rest = E(src).partition(" ")
-    return f"{head} {rest.replace(' ', '&nbsp;')}" if rest else head
 
 def borrow_text(b):
     """월 상환 칸 설명 앞부분: 한도가 아니라 실제로 빌리는 돈(현금으로 모자란 만큼) 기준이라는 것."""
     if b.get("borrow") is None: return ""
-    return f'<span class="ln">{"현금으로 충분해 대출 없이 사요" if b["borrow"] == 0 else eok(b["borrow"]) + " 빌릴 때"}</span>'
+    return "현금으로 충분해 대출 없이 사요 · " if b["borrow"] == 0 else f"{eok(b['borrow'])} 빌릴 때 · "
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text(encoding="utf-8")

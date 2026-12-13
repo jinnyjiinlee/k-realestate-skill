@@ -122,7 +122,7 @@ _h3 = render(_m3); check("R15 dsr_note 표시·거래 없으면 표 생략", "�
 
 # R27 결정 리포트 디자인: 한눈에 비교 표·같은 눈금·조회 기간 전체 가로축·금리 연월·꼬리말 출처
 from report import spark, ym_dot, short_name
-check("R27 후보 2개면 한눈에 비교 표", _html.count('class="cmp"') == 1 and "<th>마포래미안<wbr>푸르지오</th>" in _html and "<th>파크뷰</th>" in _html)
+check("R27 후보 2개면 한눈에 비교 표", _html.count('class="cmp"') == 1 and "<th>마포래미안푸르지오</th>" in _html and "<th>파크뷰</th>" in _html)
 _one = _j.loads(_j.dumps(_spec)); _one["candidates"] = _one["candidates"][:1]; _h1 = render(_one)
 check("R27 후보 1개면 비교 표·같은 눈금 문구 없음", 'class="cmp"' not in _h1 and "같은 눈금" not in _h1)
 check("R27 후보끼리 같은 눈금", _html.count("후보끼리 같은 눈금") == 2)
@@ -1131,7 +1131,7 @@ check("R63 집값 없는 예산은 최대 가격만", "대출 가능액" not in 
 _m63 = _j.loads(_j.dumps(_spec)); _m63["budget"].update(years=30, years_note="넣은 대출 기간 40년 대신 30년으로 계산했어요", unit_note="--cash 3은 3만 원으로 계산했어요")
 _a63 = _m63["candidates"][1]["analysis"]; _a63["price"]["yoy_pct"] = None; _a63.update(months=12, months_note="1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요", area_note="전용 85㎡ 거래가 없어서 가장 가까운 84㎡로 봤어요")
 _h63 = render(_m63)
-check("R63 월 상환에 대출 기간", '<span class="ln">금리 4.98% · 30년</span>' in _h63)
+check("R63 월 상환에 대출 기간", "4.98% · 30년 ·</span> " in _h63)
 check("R63 만기·단위 안내 표시", "<b>만기</b>" in _h63 and "<b>단위</b>" in _h63)
 check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가까운 84㎡" in _h63 and "12개월만 조회해서" in _h63 and "--months" not in _h63)
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
@@ -2409,7 +2409,7 @@ import report as _rp171
 _n171 = _rp171.budget_notes({"stress_type_note": "변동금리 기준이에요", "rate_note": "금리를 다시 확인하세요"})
 check("R171 예산 안내에 stress_type_note·rate_note", "변동금리 기준" in _n171 and "다시 확인" in _n171)
 _vs171 = _rp171.vol_sub({"last6m": 42, "prev6m": 9, "settled": {"months": "2026.05~2026.10", "change_pct": 260.0}})
-check("R171 거래량 칸 신고 끝난 구간·큰 증감은 소수점 없이", "신고 끝난 5~10월: 그 앞 6개월보다 +260%" in _vs171 and "260.0" not in _vs171)
+check("R171 거래량 칸 신고 끝난 구간·큰 증감은 소수점 없이", "신고 끝난 5~10월: 직전보다 +260%" in _vs171 and "260.0" not in _vs171)
 check("R171 해를 넘는 구간은 연도 둘 다", _rp171.settled_span("2025.12~2026.05") == "25.12~26.05" and _rp171.settled_span(None) == "")
 check("R171 예시 spec 날짜 = 규칙 기준일", _spec123["rules_as_of"] == _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))["as_of"])
 
@@ -2853,13 +2853,6 @@ check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.ran
       and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
 # R254 대화 품질(페르소나): find 후보는 위에서부터(골라 빼지 않기), 「안팎」 같은 어림말 금지, 초급 원칙 줄은 숫자 하나
 check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나)" in skill)
-# R255 리포트 디자인: 3열 표 머리 긴 이름은 가운데 줄바꿈 자리(끝 글자 혼자 X)·거래량 칸 신고 끝난 구간 건수·예산 칸 설명 줄마다(줄끝 「·」 X)
-import report as _rp255
-check("R255 긴 이름 가운데 wbr, 짧거나 띄어쓴 이름은 그대로", _rp255.half_wbr("양평역한라비발디") == "양평역한<wbr>라비발디" and _rp255.half_wbr("마포래미안푸르지오") == "마포래미안<wbr>푸르지오" and _rp255.half_wbr("파크뷰") == "파크뷰"
-      and _rp255.half_wbr("더샵 분당 하이스트") == "더샵 분당 하이스트" and _rp255.keep_paren("상계주공7(고층)") == '상계주공7<span class="nw">(고층)</span>')
-_vs255 = _rp255.vol_sub({"last6m": 22, "prev6m": 22, "settled": {"months": "2026.05~2026.10", "last6m": 25, "prev6m": 22, "change_pct": 13.6}})
-check("R255 거래량 칸 신고 끝난 구간 건수", "신고 끝난 5~10월 25건: 그 앞 6개월보다 +13.6%" in _vs255)
-check("R255 예산 칸 설명 줄끝 「·」 없음", "빌릴 때 · " not in _h63 and "에 살 때 · " not in _h63 and _rp255.borrow_text({"borrow": 0}) == '<span class="ln">현금으로 충분해 대출 없이 사요</span>')
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
