@@ -2749,5 +2749,13 @@ _c241 = [(r["aptNm"], 1) for r in _r241]
 check("R241 덜 친 이름 래미안푸르지도 4개 단지 합산", len(pick_names(_r241, "래미안푸르지", _c241)) == 4 and len(pick_names(_r241, "마포래미안", _c241)) == 4)
 _r241b = [{"aptNm": "프리빌리지", "umdNm": "성주동"}, {"aptNm": "프리빌리지2차", "umdNm": "성주동"}]
 check("R241 번호 없는 단지를 덜 치면 그 단지만", pick_names(_r241b, "프리빌", [("프리빌리지", 3), ("프리빌리지2차", 1)]) == ["프리빌리지"])
+# R242 페르소나: 빌리는 돈 숫자 하나·예시 구 이름에 붙이기·생애최초 세대원
+_s242 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_sit242 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R242 빌리는 돈은 borrow 하나만", "빌리는 돈은 `borrow`만(`loan_limit` 같이 X)" in _s242)
+check("R242 스크립트 직후 작업 알림 금지", "「정리하는 중이에요」" in _s242 and "(스크립트 돌린 직후 첫 줄도)" in _s242)
+check("R242 필요 현금 이유는 예시 구 이름에", "「덜 빌리면·더 빌리면」 X" in _sit242 and "생애최초(세대원 모두 집을 가진 적 없음, 「부부 모두」 X)" in _sit242)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
+
