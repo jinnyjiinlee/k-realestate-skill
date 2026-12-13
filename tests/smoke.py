@@ -2067,7 +2067,7 @@ check("R143 청약 0건: 구는 상위 지역 이름으로", "'대전광역시'�
       and "'광주광역시'" in _en143("광주 북구", 6) and "'전라남도'" in _en143("광양", 6) and "--months" not in _en143("세종", 36))
 from find import pick as _pk143
 _n143 = _pk143([[{"median": 98500, "n6m": 1}]], 30000, 0.75, 84, 5)["note"]
-check("R143 find 예산과 먼 지역은 몇 배인지·평형 줄이기 안내", "예산의 3.3배라" in _n143 and "--size 59" in _n143
+check("R143 find 예산과 먼 지역은 몇 배인지·평형 줄이기 안내", "예산의 3.3배라" in _n143 and "--size 59" not in _n143
       and "거리가 멀어요" not in _pk143([[{"median": 33000, "n6m": 1}]], 30000, 0.75, 84, 5)["note"])
 
 # R144 대출·세금 규칙 최신성: DSR이 한도를 정하면 스트레스 가산이 변동금리 기준(가장 보수적)이라는 안내
@@ -2630,6 +2630,13 @@ finally: _sb191._all = _all191
 
 _gl192 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R192 용어 양도세 다주택 중과(유예 2026-05-09 끝·20%p/30%p)", all(k in _gl192 for k in ("2026-05-09로 끝나", "20%p", "30%p")))
+
+# R193 스크립트 정확성: 2배 넘게 먼 곳에 59㎡ 권하지 않기·미성년 신청 자격 안내
+_n193 = _pk143([[{"median": 45000, "n6m": 1}]], 30000, 0.75, 84, 5)["note"]
+check("R193 find 1.5배면 평형 줄이기, 2배 넘으면 이웃 지역만", "--size 59" in _n193 and "평형을 줄여도 메우기 어려운" in _n143)
+_m193 = _sc81.calc(_d81(2010, 5, 1), 1, _d81(2020, 3, 1), on=_d81(2026, 12, 14))["notes"]
+check("R193 score 만 19세 전이면 미성년 신청 자격 안내", any("만 19세가 안 돼요" in n for n in _m193)
+      and not any("만 19세가 안 돼요" in n for n in _sc81.calc(_d81(1990, 5, 1), 1, _d81(2016, 3, 1), on=_d81(2026, 12, 14))["notes"]))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -90,7 +90,8 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
         x = above[0]["median"] / budget
         gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
         note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
-                 + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
+                 + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 and x < 2 else
+                    "평형을 줄여도 메우기 어려운 차이라 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
     big = pyeong_big_hint(size_raw)
     if big: note += ". " + big
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
