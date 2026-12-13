@@ -508,7 +508,7 @@ check("R23 리포트 거래 수 모르면 None건 대신 -", "None" not in _h an
 # R24 대출·세금 최신성: 생애최초 감면 안내·은행 위험가중치 안내(금융위 2026-12-10)
 _r = budget.report(ns(cash=20000, income=8000, region="", first=True, price=50000))
 check("R24 생애최초 12억 이하면 감면 안내(300만 언급)", "300만" in _r.get("acq_relief_note", ""))
-check("R24 12억 넘으면 감면 안내 없음", "acq_relief_note" not in budget.report(ns(cash=10000, income=15000, region="41135", first=True, price=140000)))
+check("R24·R108 12억 넘으면 감면 없다는 안내만", "감면은 계산에 안 넣었어요" in budget.report(ns(cash=10000, income=15000, region="41135", first=True, price=140000)).get("acq_relief_note", ""))
 check("R24 LTV 80%면 bank_note", "60%" in (_r.get("bank_note") or ""))
 check("R24 낮은 LTV·DSR이면 bank_note 없음", "bank_note" not in budget.report(ns(cash=30000, income=20000, region="41135", price=110000)))
 _rw = lambda price, borrow, **k: budget.risk_weight_note(price, borrow, ns(**k))
@@ -1658,6 +1658,10 @@ check("R107 exit_ambiguous JSON에 후보 이름", _c107 == 2 and _j.loads(_o107
 try: resolve_sgg("중구"); _e107b = None
 except AmbiguousRegion as e: _e107b = e
 check("R107 겹치는 구는 후보 그대로", _e107b is not None and "서울특별시 중구" in _e107b.names and len(_e107b.names) >= 5)
+_r108 = budget.report(ns(cash=30000, income=8000, region="11440", first=True, price=60000)).get("acq_relief_note", "")
+check("R108 생애최초 감면 3개월 입주·3년 거주 추징 안내", "3개월 안에" in _r108 and "3년" in _r108 and "다시 내요" in _r108)
+check("R108 loan_rules·용어집 추징 조건 일치", "3개월 안에 입주" in budget.R["acq_relief_note"] and "3개월 안에 들어가 살아야" in _gt)
+check("R108 일반 매수(생애최초 아님)엔 감면 안내 없음", "acq_relief_note" not in budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=60000)))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

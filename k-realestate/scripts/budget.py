@@ -135,6 +135,9 @@ def max_price(a):
 
 # 인구감소지역(행정안전부 89곳)이 한 곳도 없는 시·도: 서울·광주·울산·세종·제주. 여기선 300만 원 안내가 헛말이라 뺀다
 NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
+# 생애최초 감면 추징 조건(지방세특례제한법 36조의3 4항): 3개월 안 입주, 3년 안 되게 살고 팔거나 세 주면 다시 낸다
+RELIEF_STAY_NOTE = ("산 날부터 3개월 안에 들어가 살아야 하고, 3년을 못 채우고 팔거나 세를 주면 감면받은 세금을 다시 내요"
+                    "(세 끼고 사서 바로 못 들어가면 감면이 안 돼요).")
 
 def price_check(a, code):
     """--price를 넣었을 때: 그 집값의 대출 한도·취득세·필요 현금·월 상환액·안내(dict, report에 합친다)."""
@@ -151,7 +154,11 @@ def price_check(a, code):
     if a.first and a.price <= RELIEF_PRICE_MAX:
         out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "
                                   + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
-                                  + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
+                                  + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. "
+                                  + RELIEF_STAY_NOTE + " 신고 전에 구청에 확인하세요")
+    elif a.first:
+        out["acq_relief_note"] = (f"{RELIEF_PRICE_MAX // 10000}억이 넘는 집이라 생애최초 취득세 감면은 계산에 안 넣었어요. "
+                                  "대출의 생애최초 조건(LTV·상한)은 그대로 넣었어요")
     if bank_note := risk_weight_note(a.price, borrow, a):
         out["bank_note"] = bank_note
     return out
