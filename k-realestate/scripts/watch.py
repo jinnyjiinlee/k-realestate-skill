@@ -450,6 +450,11 @@ def split_add_args(args):
             return [f"{args[0]} {args[1]}", " ".join(args[2:-1]), args[-1]]
     return [args[0], " ".join(args[1:-1]), args[-1]]
 
+def say_watching(it):
+    """add한 단지가 이미 목록에 있을 때 한 줄(오류 아님) → 종료코드 0."""
+    print(f"이미 감시 중인 단지예요: {label(it)}")
+    return 0
+
 def cmd_add(items, args, dong=None):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
@@ -459,14 +464,14 @@ def cmd_add(items, args, dong=None):
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
     it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}
-    if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
+    if already_watching(items, it): return say_watching(it)
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
     except AmbiguousRegion as e:
         if not province_name(it["area"]): raise SystemExit(f"등록하지 않았어요. {e}")
         # '부산 엘시티'처럼 시·도만 넣었으면 단지가 있는 구를 찾아 그 구로 저장한다(매번 시·도 전체를 훑지 않게)
         try: _, it["area"] = locate_complex(it["area"], it["apt"])
         except AmbiguousRegion as e2: raise SystemExit(f"등록하지 않았어요. {e2}")
-        if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
+        if already_watching(items, it): return say_watching(it)
     big = pyeong_big_hint(args[2])
     small = pyeong_small_hint(args[2])   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
     try: note = baseline(it)
@@ -475,8 +480,7 @@ def cmd_add(items, args, dong=None):
         raise SystemExit(f"{e}. {extra}" if extra else e)
     if big and note.startswith("등록은 했지만"):   # 인터넷이 안 돼 거래로 못 거른 84평 같은 실수: 등록은 하되 바로 알린다
         note += f"\n{big}(remove 하고 다시 add)"
-    if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
-        print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
+    if already_watching(items, it): return say_watching(it)   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
     items.append(it)
     save_items(items)
     print(f"관심 단지 추가: {label(it)}"); print(note)

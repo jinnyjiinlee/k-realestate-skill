@@ -22,10 +22,21 @@ def idle_months(monthly):
     xs = [i for i, m in enumerate(monthly or []) if m.get("median")]
     return len(monthly) - 1 - xs[-1] if xs else 0
 
+def ym_text(ym):
+    """월별 자료의 '202606' → '2026.06'(실거래 날짜와 같은 점 표기)."""
+    return f"{ym[:4]}.{ym[4:]}"
+
 def last_ym(monthly):
     """마지막 중개거래 달 → '2026.06'"""
-    m = [m["ym"] for m in (monthly or []) if m.get("median")][-1]
-    return f"{m[:4]}.{m[4:]}"
+    return ym_text([m["ym"] for m in (monthly or []) if m.get("median")][-1])
+
+def line_paths(ps, X, Y):
+    """[(달 순번, 값)] → (실선, 점선, 점) SVG path. 바로 다음 달끼리는 실선, 거래 없는 달을 건너뛴 구간은 점선.
+    매매 선(spark)과 전세 띠(jeonse_strip)가 같이 쓴다."""
+    solid, dashed = [], []
+    for (i0, v0), (i1, v1) in zip(ps, ps[1:]):
+        (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
+    return "".join(solid), "".join(dashed), "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in ps)
 
 def price_cell(a):
     """비교표 시세 칸. 몇 달째 거래가 끊겼으면 그 시세가 언제 것인지 같이 보여요."""
@@ -66,14 +77,8 @@ def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None, pending=Non
     last = (len(monthly) - 1) or 1
     X = lambda i: 6 + i / last * (w - 12)
     Y = lambda v: h - 8 - (v - glo) / span * (h - 16)
-    def lines(ps):
-        solid, dashed = [], []
-        for (i0, v0), (i1, v1) in zip(ps, ps[1:]):
-            (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
-        return "".join(solid), "".join(dashed)
-    solid, dashed = lines(pts)
-    dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in pts)
-    ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
+    solid, dashed, dots = line_paths(pts, X, Y)
+    ym = lambda k: ym_text(monthly[k]["ym"])
     gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed or any(b[0] - a[0] > 1 for a, b in zip(jpts, jpts[1:])) else ""
     idle = idle_months(monthly)
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
@@ -97,10 +102,7 @@ def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
     vs = [v for _, v in jpts]
     jlo, jhi = min(vs), max(vs)
     Y = lambda v: h - 6 - (v - jlo) / ((jhi - jlo) or 1) * (h - 12)
-    solid, dashed = [], []
-    for (i0, v0), (i1, v1) in zip(jpts, jpts[1:]):
-        (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
-    dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in jpts)
+    solid, dashed, dots = line_paths(jpts, X, Y)
     t = trend or {}
     # 앞·뒤를 두 덩어리로 묶어요. 한 덩어리면 모바일(390폭)에서 오른쪽으로 넘쳐 잘려요.
     # 화살표는 뒤 덩어리 앞에 둬요. 앞에 붙이면 줄이 바뀔 때 「→」가 줄 끝에 혼자 매달려요
@@ -109,7 +111,7 @@ def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
     return (f'<div class="jstrip"><p><b>전세 새 계약 중위</b>{move}'
             f'<span class="nw">갱신 계약 뺌, 전세끼리 눈금</span></p>'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 전세 새 계약 중위 추이">'
-            f'<path class="jline" d="{"".join(solid)}"/><path class="jgap" d="{"".join(dashed)}"/><path class="jdot" d="{dots}"/></svg></div>')
+            f'<path class="jline" d="{solid}"/><path class="jgap" d="{dashed}"/><path class="jdot" d="{dots}"/></svg></div>')
 
 def date_dot(text):
     """'2026-12-13' → '2026.12.13'(실거래 날짜와 같은 점 표기). 날짜 모양이 아니면 그대로."""

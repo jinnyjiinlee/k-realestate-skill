@@ -3204,5 +3204,18 @@ with _tf.TemporaryDirectory() as _h294:
 check("R295 초급 age_flag 풀이", "(초급은 「연한 임박(지은 지 25년+)」 풀이)" in skill
       and "25년 넘으면 「연한 임박」" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/rules/glossary.md").read_text(encoding="utf-8"))
 
+# R296 코드 품질: 매매 선·전세 띠의 실선/점선/점 path를 line_paths 하나로, 연월 표기 ym_text 하나로, watch 「이미 감시 중」 한 함수
+import report as _rp296
+_X296, _Y296 = (lambda i: i * 10.0), (lambda v: v / 2)
+check("R296 line_paths 실선·점선(건너뛴 달)·점", _rp296.line_paths([(0, 4), (1, 6), (3, 8)], _X296, _Y296)
+      == ("M0.0,2.0L10.0,3.0", "M10.0,3.0L30.0,4.0", "M0.0,2.0h0M10.0,3.0h0M30.0,4.0h0"))
+check("R296 ym_text·last_ym", _rp296.ym_text("202606") == "2026.06" and _rp296.last_ym([{"ym": "202605", "median": 1}, {"ym": "202606", "median": None}]) == "2026.05")
+_src296 = (_root / "scripts" / "report.py").read_text(encoding="utf-8")
+check("R296 report 선 그리기 한 곳", _src296.count("(solid if i1 - i0 == 1 else dashed)") == 1)
+_buf296 = io.StringIO()
+with contextlib.redirect_stdout(_buf296): _rc296 = _wt.say_watching({"area": "마포구", "apt": "마포래미안푸르지오", "size": 84})
+check("R296 이미 감시 중 한 줄·종료코드 0", _rc296 == 0 and _buf296.getvalue().strip() == "이미 감시 중인 단지예요: 마포구 마포래미안푸르지오 84㎡"
+      and (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("이미 감시 중인 단지예요") == 1)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -28,9 +28,9 @@ def scan(code, name, size):
         if abs(to_num(r["excluUseAr"]) - size) > SAME_SIZE_M2: continue
         groups.setdefault((apt_name(r), dong_name(r)), []).append(r)   # 같은 이름 다른 동 분리
     out = []
-    for (apt, _dong), rs in groups.items():
+    for (apt, dong), rs in groups.items():
         by = rs[0].get("buildYear")
-        out.append({"region": name, "dong": dong_name(rs[0]), "apt": apt,
+        out.append({"region": name, "dong": dong, "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
                     "median": med_price(rs), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
@@ -226,7 +226,7 @@ def main():
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
     if isinstance(out, dict): out["note"] = zero_note(out["note"], scanned, per_area, a.since, a.size, hit_groups)
-    elif pyeong_small_hint(size_raw): print("참고: " + pyeong_small_hint(size_raw), file=sys.stderr)   # --size 34 → 원룸 평형만 나온다
+    elif small := pyeong_small_hint(size_raw): print("참고: " + small, file=sys.stderr)   # --size 34 → 원룸 평형만 나온다
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 
