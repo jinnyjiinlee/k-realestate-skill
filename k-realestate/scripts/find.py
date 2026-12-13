@@ -43,6 +43,8 @@ def interleave(lists):
     """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
     return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
 
+FAR_OVER_PCT = 30   # 예산 넘는 가장 가까운 단지가 이보다 더 비싸면 「거리가 멀다」고 한 줄 더
+
 def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     """지역별 단지 목록 → 예산의 min_ratio~100% 단지를 지역마다 거래 많은 순으로 번갈아 top곳.
     0곳이면 빈 답 대신 {"results": [], "note", "closest_above"(예산 넘는 가장 가까운 5곳), "cheaper_options"(아래 3곳)}."""
@@ -59,6 +61,11 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
             + ("(넓은 평형이나 더 좋은 입지도 볼 수 있어요)" if not above else "") if below else
             f"{basis} 예산 안 단지가 없어요" if allr else
             f"최근 6개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+    if above and not below and above[0]["over_budget_pct"] > FAR_OVER_PCT:   # 강남 84㎡에 3억: 가장 싼 곳도 3배라 「조금 넘는 곳」이 아니다
+        x = above[0]["median"] / budget
+        gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
+        note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
+                 + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
     if pyeong_big_hint(size_raw): note += ". " + pyeong_big_hint(size_raw)
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}

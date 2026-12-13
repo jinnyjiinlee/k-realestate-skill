@@ -3,7 +3,7 @@
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped
-from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, suggest_sgg
+from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, load_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
@@ -150,7 +150,19 @@ def empty_note(word, months):
             return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'로 넓혀 보세요"
         return (f"'{word}' 이름으로는 시·군·구를 못 찾았고, 이 이름이 들어간 공고 주소도 최근 {months}개월에 없어요. "
                 "신도시·동 이름은 공고 주소에 안 들어갈 수 있으니 시·구 이름(예: 성남, 하남, 송파구)으로 다시 넣어 주세요")
-    return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"
+    # 넓힐 곳: 찾은 시군구들이 같이 속한 더 큰 지역(유성구 → 대전광역시, 수원 영통 → 경기도 수원시).
+    # 이미 시·도 전체(대전·세종·서울)면 더 넓힐 이름이 없어 기간만 늘리게 한다(「시·도 이름처럼 넓게」는 헛말)
+    hits, sgg = find_sgg(word), load_sgg()
+    names = [n.split() for _, n in hits]
+    wider = next((" ".join(names[0][:k]) for k in range(len(names[0]) - 1, 0, -1)
+                  if all(n[:k] == names[0][:k] for n in names)
+                  and sum(n.startswith(" ".join(names[0][:k]) + " ") or n == " ".join(names[0][:k]) for n in sgg.values()) > len(hits)), None)
+    if wider == "전남광주통합특별시":   # 통합시 전체는 너무 넓다: 옛 광주광역시 구면 광주광역시, 아니면 전라남도(addr_parts가 둘 다 찾게 해 둠)
+        wider = "광주광역시" if all(n[-1] in OLD_GWANGJU_GU for n in names) else "전라남도"
+    more = f"--months {min(36, months * 2)}처럼 기간을 늘려" if months < 36 else ""
+    head = f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. "
+    if wider: return head + f"'{wider}'로 넓히" + ("거나 " + more if more else "") + " 보세요"
+    return head + (more + " 보세요" if more else "가장 긴 기간으로 봐도 없으니 이웃 시·군 이름으로 넣어 보세요")
 
 def main(argv):
     argv = split_lumped(argv, ("--months",))

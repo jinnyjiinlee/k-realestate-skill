@@ -2058,5 +2058,15 @@ check("R142 가격 정해진 필요 현금도 cash_needed까지", "「이 집 �
 check("R142 답장에 내부 메모·예고 금지", "내부 메모" in _s142 and "「하나씩 여쭤볼게요」" in _s142)
 check("R142 트리거 임장", "임장" in _s142.split("---")[1])
 
+# R143 스크립트 정확성: 청약 0건 안내가 시·도 전체엔 「더 넓게」 대신 기간 늘리기, 구는 실제 상위 지역 이름으로. find 예산과 먼 지역 안내
+from subscription import empty_note as _en143
+check("R143 청약 0건: 시·도 전체면 기간 늘리기", "--months 6" in _en143("대전", 3) and "넓게" not in _en143("대전", 3) and "넓히" not in _en143("서울", 6))
+check("R143 청약 0건: 구는 상위 지역 이름으로", "'대전광역시'로 넓히" in _en143("유성구", 3) and "'경기도 수원시'" in _en143("수원 영통", 6)
+      and "'광주광역시'" in _en143("광주 북구", 6) and "'전라남도'" in _en143("광양", 6) and "--months" not in _en143("세종", 36))
+from find import pick as _pk143
+_n143 = _pk143([[{"median": 98500, "n6m": 1}]], 30000, 0.75, 84, 5)["note"]
+check("R143 find 예산과 먼 지역은 몇 배인지·평형 줄이기 안내", "예산의 3.3배라" in _n143 and "--size 59" in _n143
+      and "거리가 멀어요" not in _pk143([[{"median": 33000, "n6m": 1}]], 30000, 0.75, 84, 5)["note"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
