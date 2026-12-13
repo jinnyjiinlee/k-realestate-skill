@@ -1076,5 +1076,11 @@ try: check("R66 거래 0건 → error(종료코드 2 대상)", "error" in _an.an
 finally: _an.collect, _an.locate_complex = _oc, _ol
 check("R66 analyze CLI 못 찾음은 종료코드 2", "sys.exit(2)" in (_scripts / "analyze.py").read_text(encoding="utf-8"))
 
+_mc67 = [{"aptNm": n} for n in ("목동신시가지7", "목동신시가지1", "목동신시가지11", "목동신시가지11", "목동신시가지12")]
+check("R67 '7단지'로 불러도 '목동신시가지7' 찾기", _rt.match_complex(_mc67, "목동신시가지7단지") == [("목동신시가지7", 1)])
+check("R67 '1단지'가 11·12단지에 안 걸림", _rt.match_complex(_mc67, "목동신시가지1단지") == [("목동신시가지1", 1)]
+      and _rt.match_complex(_mc67, "목동신시가지1") == [("목동신시가지1", 1)])
+check("R67 analyze areas에 고른 평형 포함", "i < 6 or a == area" in (_scripts / "analyze.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

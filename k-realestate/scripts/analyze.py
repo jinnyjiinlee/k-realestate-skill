@@ -185,7 +185,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     try: rents, rent_err = collect("rent", code, 6), None
     except SystemExit as e: rents, rent_err = [], str(e)   # 전월세 API 미신청·접속 끊김: 매매 진단은 살리고 전세만 비운다
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong, "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
-            "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for a, r in areas[:6]],
+            "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for i, (a, r) in enumerate(areas) if i < 6 or a == area],
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
             "jeonse": {**jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,

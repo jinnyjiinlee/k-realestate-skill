@@ -1,6 +1,6 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
-import collections, json, sys, datetime, difflib, functools, statistics, unicodedata
+import collections, json, sys, datetime, difflib, functools, re, statistics, unicodedata
 from common import call_json, DATA_DIR, usage
 
 BASE = "https://apis.data.go.kr/1613000"
@@ -231,10 +231,17 @@ def name_key(s):
     for en, ko in BRAND_KO: k = k.replace(en, ko)
     return k
 
+def _name_hit(q, key):
+    """q가 key 안에 있는지. q가 숫자로 끝나면 바로 뒤에 숫자가 오면 안 된다('신시가지1'이 '신시가지11'에 걸리지 않게)."""
+    return re.search(re.escape(q) + (r"(?!\d)" if q[-1:].isdigit() else ""), key) is not None
+
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터"""
     q = name_key(name)
-    names = collections.Counter(n for n in map(apt_name, rows) if q in name_key(n))
+    names = collections.Counter(n for n in map(apt_name, rows) if _name_hit(q, name_key(n)))
+    short = re.sub(r"(단지|아파트)$", "", q)
+    if not names and short and short != q:   # '목동신시가지7단지'처럼 단지·아파트를 붙여 불렀는데 자료엔 '목동신시가지7'
+        names = collections.Counter(n for n in map(apt_name, rows) if _name_hit(short, name_key(n)))
     if not names:
         allnames = {apt_name(r) for r in rows}
         return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]
