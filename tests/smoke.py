@@ -833,5 +833,12 @@ except AmbiguousRegion as e: _m47 = str(e)
 check("R47 여러 곳 지역은 남은 수·구 이름 안내", "외 17곳" in _m47 and "구·시 이름까지" in _m47)
 check("R47 README 평 환산", "32~36평은 84㎡" in (_repo / "README.md").read_text(encoding="utf-8"))
 
+_k48 = _repo / "k-realestate"
+_lp48 = budget.R["land_permit_note"]
+check("R48 토허 실거주 유예(무주택·2027-12-31·2029)", "실거주 유예" in _lp48 and "2027-12-31까지 신청" in _lp48 and "2029" in _lp48 and "무주택" in _lp48)
+check("R48 토허 유예 출처(정책브리핑)", any("korea.kr" in u for u in budget.R["sources"]))
+check("R48 용어·원칙·상황에 실거주 유예", all("실거주 유예" in (_k48 / "rules" / f).read_text(encoding="utf-8") for f in ("glossary.md", "principles.md", "situations.md")))
+check("R48 트리거 세 낀 집", "세 낀 집 사도 돼?" in (_k48 / "SKILL.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
