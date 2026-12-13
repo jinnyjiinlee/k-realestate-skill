@@ -207,7 +207,16 @@ def report(a, region_name=""):
         out["note"] = (f"현금이 적어서 살 수 있는 최대 가격이 {out['max_price']:,}만원뿐이에요. 대출이 안 되는 부분과 "
                        "취득세·중개보수(집값의 약 1~2%)는 현금으로 내야 해서, 집을 사려면 현금을 더 모아야 해요")
     if a.price: out.update(price_check(a, code))
+    if note := stress_type_note(a, out): out["stress_type_note"] = note
     return out
+
+def stress_type_note(a, out):
+    """DSR이 한도를 정했으면: 스트레스 가산은 변동금리 기준(가장 보수적)이라는 안내 한 줄. 숫자는 그대로 둔다.
+    혼합형·주기형은 가산을 덜 받는다(금융위 스트레스 DSR 3단계, 2025-07-01) - 금리 유형별 비율은 확인 전이라 계산에 안 넣는다"""
+    binding = out.get("binding") or (loan_limit(out["max_price"], a)[1] if out.get("max_price") else "")
+    if not binding.startswith("DSR"): return None
+    return ("DSR 한도는 변동금리 기준으로 가산금리를 더해 가장 보수적으로 계산했어요. "
+            "5년 혼합형·주기형 금리는 가산을 덜 받아서 한도가 조금 더 나올 수 있으니 은행 사전심사에서 금리 유형별로 확인하세요")
 
 # 이보다 작으면 만원 단위를 억·천만 원으로 착각한 입력으로 본다(--cash 3 = 3만 원, --income 6 = 연 6만 원)
 TINY = {"--cash": 100, "--income": 500, "--price": 3000}

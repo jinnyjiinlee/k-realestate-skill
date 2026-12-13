@@ -2068,5 +2068,12 @@ _n143 = _pk143([[{"median": 98500, "n6m": 1}]], 30000, 0.75, 84, 5)["note"]
 check("R143 find 예산과 먼 지역은 몇 배인지·평형 줄이기 안내", "예산의 3.3배라" in _n143 and "--size 59" in _n143
       and "거리가 멀어요" not in _pk143([[{"median": 33000, "n6m": 1}]], 30000, 0.75, 84, 5)["note"])
 
+# R144 대출·세금 규칙 최신성: DSR이 한도를 정하면 스트레스 가산이 변동금리 기준(가장 보수적)이라는 안내
+_s144 = budget.report(ns(cash=30000, income=9000, region="11440", first=True))
+check("R144 DSR이 막으면 stress_type_note(변동금리 기준·혼합형·주기형)", "변동금리" in _s144.get("stress_type_note", "") and "주기형" in _s144["stress_type_note"])
+check("R144 LTV가 막으면 stress_type_note 없음", "stress_type_note" not in budget.report(ns(cash=80000, income=20000, region="11440", price=120000)))
+check("R144 대출이 없으면 stress_type_note 없음", "stress_type_note" not in budget.report(ns(cash=0, income=5000)))
+check("R144 문서에 stress_type_note", all("stress_type_note" in open(f, encoding="utf-8").read() for f in ("k-realestate/SKILL.md", "README.md")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
