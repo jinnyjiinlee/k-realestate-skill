@@ -1669,5 +1669,11 @@ check("R109 watch 거래 없는 평형 안내", "300㎡ 거래가 없어요" in 
 check("R109 watch add 거래 없는 평형은 등록 안 함", "raise ValueError(no_size_msg(" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
 check("R109 15개월 미만이면 지역 흐름 complexes None", _an.region_block([], _rt.months_back(3))["complexes"] is None)
 
+# R110: 동네 흐름 결론은 region_trend 한 줄(고른 단지 범위 금지)·초급 고점줄은 물을 때만·갈아타기 LTV 손곱셈 금지
+_sit110 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R110 동네 시세 범위를 고른 단지로 만들지 않음", "「○억~○억이에요」 범위를 만들어" in _sit110 and "첫 문장(결론)은 `region_trend` 한 줄" in _sit110)
+check("R110 동네 흐름 끝 요청은 하나만", "둘 중 하나만: 「단지 있으면" in _sit110)
+check("R110 초급 동네 흐름엔 고점 줄은 물을 때만", "「최고가 대비」 줄은 고점을 물었을 때만" in _sit110)
+check("R110 갈아타기 대출 예시는 ltv_note 문장, 손곱셈 금지", "`ltv_note` 문장 하나만" in _sit110 and "ltv_note" in (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
