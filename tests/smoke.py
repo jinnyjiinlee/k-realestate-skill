@@ -2553,5 +2553,13 @@ check("R184 윈도우 doctor $HOME 경로", 'python "$HOME\\.claude\\skills\\k-r
 check("R184 윈도우 Microsoft Store python 안내", _rd184.count("Python was not found") >= 3)
 check("R184 ZIP 업데이트 「첫 줄 대신」 모호 문구 없음", "첫 줄 대신" not in _rd184 and "`git -C … pull` 줄 대신" in _rd184)
 
+# R185 용어·원칙: KB시세(은행 담보가치) 용어·예시 계산·타임라인 연결, 갱신거절 판례는 「만기 2개월 전까지 등기」
+_gl185 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_tl185 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R185 KB시세 용어", "**KB시세 (은행이 보는 집값)**" in _gl185 and "아래 「KB시세」" in _gl185)
+check("R185 KB시세 예시 숫자(9억 5,000만 × 40%)", round(95000 * 0.40) == 38000 and "3억 8,000만 원" in _gl185 and "2,000만 원은" in _gl185)
+check("R185 타임라인 사전심사에 KB시세", "「KB시세」" in _tl185)
+check("R185 갱신거절 판례 2개월 전까지 등기", "만기 2개월 전" in _gl185 and "6개월~2개월 전 사이라면" not in _gl185 and "만기 2개월 전까지 등기" in _tl185)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
