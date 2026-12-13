@@ -3311,6 +3311,10 @@ check("R306 감시 목록도 '마포구 아현동' = '마포구'(중복 감시 X
 check("R306 동 이름만이면 시·군·구 안내(안동시 짐작 X)·여의도 동네 안내 유지", "동·읍·면 이름 같아요" in _err306("아현동") and "안동" not in _err306("아현동") and "송파구" in _err306("잠실동"))
 check("R306 긴 입력은 30글자+…로 되풀이", "…' 지역을 못 찾았어요" in _err306("가" * 100) and len(_err306("서울 마포구 아현동 래미안 사고 싶은데 어때요 정말로 궁금해요")) < 120)
 
+_sit307 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R307 첫 줄 「답장」「조회」 예고 금지", "(첫 줄에 「답장」「조회」 말 X)" in skill)
+check("R307 동네 흐름 「구 전체」는 첫 문장에 한 번", "동탄구 전체(모든 평형)는" in _sit307 and "표 아래 글머리로 또 쓰지 않는다" in _sit307)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
