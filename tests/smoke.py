@@ -1332,5 +1332,11 @@ check("R84 위험가중치 노트에 3주택 2.5배", "2.5배" in budget.R["bank
 _g84 = (budget.SKILL_DIR / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R84 용어집 취득세 중과 일시적 2주택 기한", "모두 조정대상지역이면 2026-10-01부터 2년" in _g84)
 
+# R86: 대화 품질 - 집값 예측 질문에 지역만 있으면 동네 흐름대로(유명 단지 기억으로 고르기 금지), find 단지 이름 줄이지 않기
+_sit86 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R86 예측 질문 지역만 있으면 동네 흐름·넓은 이름은 구 명시", "지역만 있으면 「동네 흐름」대로" in _sit86 and "「강남구 기준이에요」" in _sit86)
+check("R86 동네 흐름 유명 단지 기억으로 고르지 않기", "유명 단지를 기억으로 골라 넣지 않는다" in _sit86)
+check("R86 find 단지 이름 apt 그대로", "단지 이름은 `apt` 그대로, 줄이지 않는다" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
