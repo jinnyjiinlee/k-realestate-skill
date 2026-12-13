@@ -1,7 +1,7 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리. 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py"""
-import json, os, sys, datetime, urllib.request
-from common import CACHE_DIR, usage
+import json, os, sys, datetime, http.client, urllib.request
+from common import CACHE_DIR, save_cache, usage
 
 KEY = os.environ.get("ECOS_KEY", "sample")
 class RatesError(Exception): pass
@@ -39,10 +39,10 @@ def get_rates():
     except RatesError:
         if old: return {**old, "stale": True}
         raise
-    except (OSError, ValueError, KeyError, IndexError, TypeError) as e:   # URLError·타임아웃은 OSError
+    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError) as e:   # URLError·타임아웃은 OSError, 응답 도중 끊김은 HTTPException
         if old: return {**old, "stale": True}
         raise RatesError("한국은행에 접속하지 못했어요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 주세요") from e
-    CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(json.dumps(out), encoding="utf-8")
+    save_cache(cf, json.dumps(out))
     return out
 
 if __name__ == "__main__":

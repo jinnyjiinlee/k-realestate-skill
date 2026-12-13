@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request, hashlib
+import argparse, http.client, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request, hashlib
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -52,12 +52,12 @@ def _get(url, params, retries=3):
         last = i == retries - 1
         try:
             with urllib.request.urlopen(f"{url}?{q}", timeout=30) as r:
-                text = r.read().decode("utf-8")
+                text = r.read().decode("utf-8", errors="replace")   # 깨진 글자는 아래 JSON 읽기에서 친절한 한 줄로
         except urllib.error.HTTPError as e:
             if e.code in (401, 403): raise SystemExit(key_error(url))
             if e.code == 429: raise SystemExit(QUOTA_MSG)
             if last: raise SystemExit(f"공공데이터포털이 지금 응답하지 않아요(HTTP {e.code}). 잠시 뒤 다시 해 주세요")
-        except (urllib.error.URLError, OSError):
+        except (urllib.error.URLError, OSError, http.client.HTTPException):   # 응답 도중 끊김(IncompleteRead)도 재시도
             if last: raise SystemExit("공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
         else:
             err = api_error(url, text)
@@ -76,9 +76,16 @@ def call_json(url, params, cache_days=None):
     try: data = json.loads(text)
     except ValueError:
         raise SystemExit("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
-    if cache_days:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text, encoding="utf-8")
+    if cache_days: save_cache(cf, text)
     return data
+
+def save_cache(cf, text):
+    """캐시 저장. 쓸 수 없는 폴더·디스크 가득이어도 결과는 그대로 보여준다(다음에 다시 받을 뿐)."""
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text, encoding="utf-8")
+    except OSError:
+        try: cf.unlink(missing_ok=True)   # 반쯤 쓴 파일이 남으면 다음에 깨진 캐시로 읽힌다
+        except OSError: pass
 
 def int_opt(argv, name, default, lo, hi):
     """argv에서 '--name 숫자'를 읽는다. 값이 없거나 숫자가 아니거나 범위 밖이면 친절한 한 줄로 끝낸다."""
@@ -126,6 +133,8 @@ def man(s):
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
     if abs(v) >= WON_SUSPECT and m.group(2):   # '99999억'처럼 억을 붙였으면 원 단위 실수가 아니다
         raise argparse.ArgumentTypeError(f"금액 '{s}'는 1000억이 넘어요. 금액이 맞는지 확인해 주세요(예: 9억, 3억5000)")
+    if round(abs(v) / 10000) >= WON_SUSPECT:   # 원 단위로 봐도 1000억이 넘으면 바꿔 넣을 값을 권하지 않는다
+        raise argparse.ArgumentTypeError(f"금액 '{s}'는 원 단위로 봐도 1000억이 넘어요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
     if abs(v) >= WON_SUSPECT:   # 3억을 원 단위(300000000)로 넣으면 만원 단위로는 3조가 된다
         raise argparse.ArgumentTypeError(f"금액 '{s}'는 만원 단위로 1000억이 넘어요. 원 단위로 넣었다면 "
                                          f"{v / 10000:g}만원이니 {v / 10000:g} 또는 {v / 1e8:g}억으로 넣어 주세요")

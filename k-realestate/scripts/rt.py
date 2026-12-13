@@ -252,8 +252,11 @@ def match_complex(rows, name):
     if not names and short and short != q:   # '목동신시가지7단지'처럼 단지·아파트를 붙여 불렀는데 자료엔 '목동신시가지7'
         names = hits(short)
     if not names:
-        allnames = {apt_name(r) for r in rows}
-        return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]
+        # 비슷한 이름은 끝의 '아파트'를 떼고 견준다('없는이름아파트'가 '현대아파트'와 닮아 보이지 않게)
+        bare = lambda k: re.sub(r"아파트$", "", k) or k
+        allnames = {}
+        for n in map(apt_name, rows): allnames.setdefault(bare(name_key(n)), n)
+        return [(allnames[k], 0) for k in difflib.get_close_matches(bare(q), allnames, n=5, cutoff=0.4)]
     return names.most_common()   # 같은 수면 처음 나온 순서(sorted와 같음)
 
 if __name__ == "__main__":

@@ -1210,5 +1210,33 @@ check("R77 채권 예시 숫자 = 8억 × 3.1%", "2,480만" in _bond77 and round
 check("R77 용어 부대비 0.7%가 budget과 같음", "0.7%" in _bond77 and "price * 0.007" in _b77)
 check("R77 타임라인 채권·등기필정보", "국민주택채권" in _c77 and "등기필정보" in _c77 and "등기권리증 수령" not in _c77)
 check("R77 분양권 전매제한", "전매제한" in _g77.split("**분양권")[1][:300])
+# R78 에러·예외: 응답 도중 끊김 재시도·쓸 수 없는 캐시 폴더·원 단위로도 1000억 넘는 금액·음수 면적·'아파트' 붙인 이름 추천·watch 저장 실패
+import http.client as _hc
+_n78 = [0]
+def _cut78(*a, **k): _n78[0] += 1; raise _hc.IncompleteRead(b"")
+_o78s, _o78u = _cm.time.sleep, _cm.urllib.request.urlopen
+_cm.time.sleep = lambda s: None; _cm.urllib.request.urlopen = _cut78
+try: _cm._get("https://x/RTMSDataSvcAptTradeDev/get", {}); check("R78 응답 도중 끊김 → 한 줄", False)
+except SystemExit as e: check("R78 응답 도중 끊김 → 재시도 후 한 줄", "접속하지 못했어요" in str(e) and _n78[0] == 3)
+finally: _cm.time.sleep, _cm.urllib.request.urlopen = _o78s, _o78u
+with _tf.TemporaryDirectory() as _d78:
+    _ro78 = pathlib.Path(_d78) / "ro"; _ro78.mkdir(); _ro78.chmod(0o500)
+    _oc78 = _cm.CACHE_DIR; _cm.CACHE_DIR = _ro78
+    try: _cm.save_cache(_ro78 / "a.json", "{}"); check("R78 쓸 수 없는 캐시 폴더도 결과는 그대로", True)
+    except Exception: check("R78 쓸 수 없는 캐시 폴더도 결과는 그대로", False)
+    finally: _cm.CACHE_DIR = _oc78; _ro78.chmod(0o700)
+    _ow78 = _wt.CFG; _wt.CFG = _ro78 / "sub" / "watch.json"; _ro78.chmod(0o500)
+    try: _wt.save_items([]); check("R78 watch 저장 실패 → 한 줄", False)
+    except SystemExit as e: check("R78 watch 저장 실패 → 한 줄", "관심 단지 목록을 저장하지 못했어요" in str(e))
+    finally: _wt.CFG = _ow78; _ro78.chmod(0o700)
+try: _cm.man("99999999999"); check("R78 원 단위로도 1000억 초과", False)
+except Exception as e: check("R78 원 단위로도 1000억 초과 → e+ 표기 없이", "원 단위로 봐도" in str(e) and "e+" not in str(e))
+try: _cm.man("300000000"); check("R78 3억 원 단위 안내 유지", False)
+except Exception as e: check("R78 3억 원 단위 안내 유지", "30000 또는 3억" in str(e))
+try: parse_area("-5"); check("R78 음수 면적", False)
+except SystemExit as e: check("R78 음수 면적 → 0보다 큰", "0보다 큰" in str(e))
+_rows78 = [{"aptNm": n} for n in ("현대아파트", "우성아파트", "래미안대치팰리스")]
+check("R78 '아파트' 붙인 없는 이름에 아무 OO아파트를 권하지 않음", _rt.match_complex(_rows78, "존재안함아파트") == [])
+check("R78 오타 이름은 여전히 추천", _rt.match_complex(_rows78, "래미안대치펠리스아파트")[0][0] == "래미안대치팰리스")
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

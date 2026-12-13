@@ -30,8 +30,13 @@ def load_state():
     except (ValueError, OSError): return {}
     return st if isinstance(st, dict) else {}
 
+def _write(path, text, what):
+    """설정 파일 저장. 쓸 수 없으면(권한·디스크 가득) 오류 대신 한 줄로 끝낸다."""
+    try: path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text, encoding="utf-8")
+    except OSError as e: raise SystemExit(f"{what}을 저장하지 못했어요({path}: {e.strerror or e}). 폴더 권한이나 남은 디스크 용량을 확인해 주세요")
+
 def save_state(st):
-    STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+    _write(STATE, json.dumps(st, ensure_ascii=False), "지난 확인 기준")
 
 def load_items():
     """관심 목록. 파일이 없으면 빈 목록, 모양이 깨졌으면 한 줄로 끝낸다."""
@@ -78,7 +83,7 @@ def remove_items(items, name, size=None):
     return [x for x in items if x not in gone], gone
 
 def save_items(items):
-    CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    _write(CFG, json.dumps(items, ensure_ascii=False, indent=1), "관심 단지 목록")
 
 def deal_key(r):
     """거래 하나를 가리키는 키(watch_state.json에 저장되니 형식을 바꾸면 기준이 전부 새 거래로 보인다)."""

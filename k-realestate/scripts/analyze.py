@@ -232,6 +232,7 @@ def pyeong_mixup_hint(raw, areas):
 def parse_area(s):
     """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용, pyeong_to_m2) → 전용㎡ 숫자"""
     m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
+    if not m and re.match(r"^\s*-\s*\d", s or ""): raise SystemExit(f"전용면적은 0보다 큰 숫자로 넣어 주세요('{s}'). 예: 84 또는 34평")
     if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
     if m.group(2) in ("평", "평형"): v = pyeong_to_m2(v)
