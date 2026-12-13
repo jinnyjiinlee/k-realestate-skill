@@ -1765,5 +1765,12 @@ check("R117 물은 평형 거래 있으면 그 평형(거래 많은 옆 평형 X
       and _an.pick_area(_ar117, 43)[0] == 45)
 _d117 = (_root / "rules" / "situations.md").read_text(encoding="utf-8") + (_root.parent / "README.md").read_text(encoding="utf-8")
 check("R117 문서에 새 전세 흐름", _d117.count("새 전세 흐름") >= 3)
+# R118: SKILL.md 다듬기 - 단독 질문 뒤 물음 하나·초급 덧붙임 2줄 뜻·트리거
+_d118 = skill.split("---")[1]
+check("R118 단독 질문 뒤 「볼까요?」 겹질문 금지", "「내 숫자로 볼게요」" in skill and "「내 숫자로 볼까요?」 +" not in skill)
+check("R118 초급 덧붙임만 2줄", "표 + 이유 2개, 덧붙임은" in skill)
+check("R118 트리거 전세 올랐어·청약 vs 매매", "전세 올랐어" in _d118 and "청약이랑 매매" in _d118)
+check("R118 용어 예시만이면 면책 없음", "용어 사전 예시 숫자만 쓴 답장도" in skill)
+check("R118 SKILL 17.45KB 이하(여유)", len(skill.encode("utf-8")) <= 17450)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
