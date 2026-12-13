@@ -73,8 +73,9 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `max_price`는 현금을 다 쓰는 가격(남는 현금 없음). 이사·수리비 여유는 `--price`를 낮춰 다시
    - 동네를 모르거나 「서울」처럼 넓으면(「서울은 불가능이지?」) `rules/situations.md` 「넓은 지역 예산」대로(find 금지)
 2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84`(34평처럼 써도 됨) → 상위 3~5곳을 사용자와 고른다
-   - 결과가 비면 `closest_above`(조금 넘는 곳)·`cheaper_options`(더 작은 평형·더 싼 곳)로 「평형을 줄일지, 동네를 넓힐지, 예산을 올릴지」 고르게
-   - 지역 `error`+`candidates`·오타는 1번과 같이 번호 보기로 묻는다
+   - 신축이면 `--since 10년`. `build_year`·`age_flag`는 표에 같이
+   - 결과가 비면 `closest_above`(조금 넘는 곳)·`cheaper_options`(더 싼 곳)로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
+   - 지역 `error`+`candidates`·오타는 1번과 같이
    - `land_lease`가 붙은 단지(토지임대부, analyze에도 같은 키)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] > /tmp/a1.json`
    - find 결과로 진단할 땐 `area_m2`와 `dong`을 그대로 넘긴다

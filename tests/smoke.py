@@ -2293,4 +2293,14 @@ try: _wt.main(["check", "--days", "0"]); _m162b = ""
 except SystemExit as e: _m162b = str(e)
 check("R162 watch --옵션을 명령으로 읽지 않기", _m162b.startswith("watch.py에는 --옵션이 없어요: --days"))
 
+# R163 대화 품질: 「신축」 find --since, 나뉜 구 표기
+import find as _fd163, argparse as _ap163, datetime as _dt163
+check("R163 --since 연도·N년", _fd163.since_arg("2016") == 2016 and _fd163.since_arg("10년") == _dt163.date.today().year - 10 and _fd163.since_arg("2016년") == 2016)
+try: _fd163.since_arg("abc"); _m163 = ""
+except _ap163.ArgumentTypeError as e: _m163 = str(e)
+check("R163 --since 이상한 값 안내", "준공 연도" in _m163 and not _m163.startswith("--since"))
+check("R163 built_since 준공 모름은 뺌", _fd163.built_since([[{"build_year": 2020}, {"build_year": 1998}, {"build_year": None}]], 2016) == [[{"build_year": 2020}]])
+check("R163 SKILL 신축 --since·regions 나뉜 구 표기", "--since 10년" in (_root / "SKILL.md").read_text(encoding="utf-8")
+      and "검단구(옛 서구)」처럼 붙이지 않는다" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
+
 sys.exit(1 if fails else 0)

@@ -1,8 +1,8 @@
 """예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
-usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
+usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12] [--since 2016]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
-import argparse, collections, itertools, json, statistics, sys
+import argparse, collections, datetime, itertools, json, statistics, sys
 from common import KoParser, count, man, num
 from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
@@ -49,6 +49,20 @@ def ratio_arg(s):
     if "%" in str(s) or v >= 10: v /= 100
     elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'는 {s}%인지 {v * 100:g}%인지 헷갈려요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
     return v
+
+def since_arg(s):
+    """argparse용 --since: 2016(준공 연도) 또는 10년(올해부터 10년 안 준공)."""
+    t = str(s).strip().replace(" ", "")
+    try:
+        if t.endswith("년") and len(t) <= 4: return datetime.date.today().year - int(t[:-1])
+        y = int(t.rstrip("년"))
+    except ValueError: raise argparse.ArgumentTypeError(f"'{s}'는 준공 연도(2016) 또는 몇 년 안(10년)으로 넣어 주세요")
+    if not 1960 <= y <= datetime.date.today().year: raise argparse.ArgumentTypeError(f"{y}년은 준공 연도로 맞지 않아요(1960~올해). 예: --since 2016 또는 --since 10년")
+    return y
+
+def built_since(per_area, since):
+    """준공 연도가 since 이상인 단지만(준공 연도 모르면 뺀다)."""
+    return [[x for x in rows if to_num(x.get("build_year") or 0) >= since] for rows in per_area]
 
 def interleave(lists):
     """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
@@ -107,6 +121,7 @@ def main():
     ap.add_argument("--size", type=size_arg, default=84, metavar="㎡", help="전용면적(기본 84, 34평처럼 써도 돼요. ±5㎡까지 같은 평형)")
     ap.add_argument("--min-ratio", type=ratio_arg, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%, 75%%처럼 써도 돼요)")
     ap.add_argument("--top", type=count, default=12, metavar="개", help="최대 몇 곳 보여줄지(기본 12)")
+    ap.add_argument("--since", type=since_arg, metavar="연도", help="이 해 이후 준공 단지만(신축·준신축). 2016 또는 10년처럼")
     a = ap.parse_args()
     size_raw = next((v for k, v in zip(sys.argv, sys.argv[1:]) if k == "--size"), "")   # 84평 실수 안내용 원래 글자
     if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
@@ -119,8 +134,15 @@ def main():
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
     per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in area_hits(areas)]
+    scanned = per_area
+    if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
-    if isinstance(out, dict) and not any(per_area):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
+    if a.since and isinstance(out, dict) and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
+        out["note"] = (f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 중 {a.since}년 이후 준공 단지가 없어요. "
+                       f"--since를 낮추거나(예: --since {a.since - 10}) 빼서 구축까지 보세요")
+    elif a.since and isinstance(out, dict) and any(per_area):
+        out["note"] += f"({a.since}년 이후 준공 단지만 봤어요)"
+    if isinstance(out, dict) and not any(scanned):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
         out["note"] += other_sizes_text(size_counts([code for hits in area_hits(areas) for code, _ in hits]))
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
