@@ -822,6 +822,29 @@ check("R45 README summary·예약 실행", "watch.py summary" in _rd45 and "cron
 check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").read_text(encoding="utf-8"))
 
 
+# R69 새 기능: watch summary에 전세 최근가·전세가율(analyze jeonse_block과 같은 기준), 전월세 못 받으면 전세만 빠짐
+_j69 = {"jeonse_median": 52000, "n": 4, "ratio_pct": 56.5}
+check("R69 summary 전세 토막", _wt.summary_line(_it45, _rows45, _j69).endswith(" · 전세 5.20억(전세가율 56.5%, 최근 6개월 4건)"))
+check("R69 summary 이 평형 전세 없음", "전세(월세 0) 신고 없음" in _wt.summary_line(_it45, _rows45, {"jeonse_median": None, "n": 0, "ratio_pct": None}))
+check("R69 summary 전세 정보 없으면 생략", "전세" not in _wt.summary_line(_it45, _rows45))
+_oc69 = _wt.collect
+_rent69 = lambda ym, apt, d, dep, rent=0, seq="": {"ym": ym, "aptNm": apt, "umdNm": d, "excluUseAr": "84.9", "deposit": f"{dep:,}", "monthlyRent": str(rent), "aptSeq": seq}
+_ms69 = _wt.months_back(6)
+_sale69 = [{"aptNm": "래미안", "umdNm": "아현동", "excluUseAr": "84.9", "aptSeq": "S1"}]
+try:
+    _wt.collect = lambda kind, code, n: [_rent69(_ms69[0], "래미안", "아현동", 50000), _rent69(_ms69[1], "래미안전세이름", "아현동", 54000, seq="S1"),
+                                         _rent69(_ms69[1], "래미안", "아현동", 30000, 100), _rent69(_ms69[1], "래미안", "공덕동", 90000)]
+    _jj = _wt.jeonse_of("11440", _sale69, _sale69, 100000)
+    def _down69(*a): raise SystemExit("인터넷 연결 끊김")
+    _wt.collect = _down69
+    _jd = _wt.jeonse_of("11440", _sale69, _sale69, 100000)
+finally: _wt.collect = _oc69
+check("R69 jeonse_of 순수 전세·같은 동·단지 번호", _jj["jeonse_median"] == 52000 and _jj["n"] == 2 and _jj["ratio_pct"] == 52.0)
+check("R69 jeonse_of 전월세 못 받으면 None", _jd is None and _wt.jeonse_of("11440", _sale69, _sale69, 0) is None)
+check("R69 README·SKILL에 summary 전세가율", "전세가율(최근 6개월" in (_repo / "README.md").read_text(encoding="utf-8")
+      and "마지막 거래·전세가율 한 줄" in (_root / "SKILL.md").read_text(encoding="utf-8"))
+
+
 
 # R46: SKILL.md 다듬기 - 필요 현금 규칙 situations로, 예약 실행 모순 제거, as_of 점검을 흐름 맨 앞, 트리거
 _sit46 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
