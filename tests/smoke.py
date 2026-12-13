@@ -265,5 +265,17 @@ _rows = [{"HOUSE_TY": "084.3558 ", "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01",
          {"HOUSE_TY": "059.9445A", "SUBSCRPT_RANK_CODE": 2, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": 37, "REQ_CNT": "19", "CMPET_RATE": "-"}]
 check("R11 청약 미달은 음수 아닌 0.26", rank1_rates(_rows) == {"84": 0.26, "59A": 1.27})
 
+# R12 대출·세금 규칙 최신성: 2026-07-01 규제지역 추가(동탄·기흥·구리), 문서와 규칙 일치
+for _q in ("동탄", "기흥", "구리"):
+    check(f"R12 {_q} 규제지역", budget.is_regulated(budget.resolve_region(_q)[0]))
+check("R12 동탄 일반 LTV 40%", loan(50000, income=99999, region="41597")[2]["LTV"] == 20000)
+with contextlib.redirect_stdout(io.StringIO()):
+    check("R12 화성은 동탄만 규제라 구 고르기", exits(budget.resolve_region, "화성"))
+_readme = (_root.parent / "README.md").read_text(encoding="utf-8")
+_n_gg = sum(c.startswith("41") for c in budget.R["regulated_codes"])
+check("R12 README 규제지역 경기 수 = loan_rules", f"경기 {_n_gg}곳" in _readme)
+check("R12 토허 안내에 동탄·기흥·구리 기한", "2027-12-31" in budget.R["land_permit_note"])
+check("R12 README 기준일 = loan_rules as_of", f"지금 들어 있는 대출 기준 ({budget.R['as_of']})" in _readme)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
