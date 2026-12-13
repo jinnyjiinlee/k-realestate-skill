@@ -2692,5 +2692,19 @@ _sit235 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split(
 check("R235 외국인 복수국적·다음 질문 현금", "복수국적" in _sit235 and "3번 현금" in _sit235)
 check("R235 find 평형 가정 한 줄", "「84㎡(34평형) 기준이에요」" in (_root / "SKILL.md").read_text(encoding="utf-8").split("2. **후보 찾기**")[1][:600])
 
+# R236: 코드 품질 - 조사 고르기 common.josa 하나로(watch i_ga·find 인라인), find 0건 지역 안내 함수로·기간 문구 SCAN_MONTHS 따라
+check("R236 josa 받침 따라", _cm.josa("울릉군", "은", "는") == "은" and _cm.josa("수원시·마포", "은", "는") == "는"
+      and _cm.josa("래미안", "이", "가") == "이" and _cm.josa("현대", "이", "가") == "가" and _cm.josa("SK", "이", "가") == "가" and _cm.josa("", "이", "가") == "가")
+_hg = [[("47940", "경상북도 울릉군")], [("11440", "서울특별시 마포구")]]
+_n236 = _fd.empty_area_notice(_hg, [[], [{"x": 1}]], 84) or ""
+check("R236 find 일부 지역 0건 한 줄", _n236.startswith("울릉군은 최근 6개월 전용 84㎡±5 중개거래가 없어서")
+      and _fd.empty_area_notice(_hg, [[], []], 84) is None and _fd.empty_area_notice(_hg, [[1], [1]], 84) is None
+      and _fd.window_text(59) == f"최근 {_fd.SCAN_MONTHS}개월 전용 59㎡±5")
+check("R236 조사 계산 한 곳", not hasattr(_wt, "i_ga") and "0xAC00" not in (_root / "scripts" / "find.py").read_text(encoding="utf-8"))
+
+try: _wt.remove_items([], "래미안"); _m236 = ""
+except SystemExit as e: _m236 = str(e)
+check("R236 빈 목록 remove는 이름 빠진 문장 대신 빈 목록 안내", _m236 == _wt.EMPTY_MSG)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

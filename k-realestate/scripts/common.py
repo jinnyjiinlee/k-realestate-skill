@@ -300,3 +300,8 @@ def eok(man):
     if n < 0: return "-" + eok(-n)
     e, r = divmod(n, 10000)
     return f"{e}억 {r:,}만" if e and r else (f"{e}억" if e else f"{r:,}만")
+
+def josa(word, after_batchim, otherwise):
+    """한글 조사 고르기: 끝 글자에 받침이 있으면 앞 것('울릉군'+'은'), 없으면 뒤 것('현대'+'가'). 한글이 아니면 뒤 것."""
+    c = str(word).strip()[-1:]
+    return after_batchim if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else otherwise

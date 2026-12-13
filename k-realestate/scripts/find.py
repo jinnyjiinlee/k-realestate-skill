@@ -3,7 +3,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, collections, datetime, itertools, json, statistics, sys
-from common import KoParser, count, man, num
+from common import KoParser, count, man, num, josa
 from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
@@ -12,6 +12,10 @@ def age_flag(build_year):
     return AGE_LABEL.get(age_stage(build_year), "")
 
 SCAN_MONTHS = 6   # find가 보는 기간(scan·size_counts 공통, 이번 실행 안에서 같은 달은 다시 안 받는다)
+
+def window_text(size):
+    """안내 문장 머리 '최근 6개월 전용 84㎡±5'(scan이 보는 기간·평형 폭과 같게)."""
+    return f"최근 {SCAN_MONTHS}개월 전용 {size:g}㎡±5"
 
 def recent_broker_deals(code):
     """한 시군구의 최근 6개월 중개거래(해제 뺌)."""
@@ -80,12 +84,12 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     above = sorted([x for x in allr if x["median"] > budget], key=lambda x: x["median"])[:5]
     below = sorted([x for x in allr if x["median"] < budget * min_ratio], key=lambda x: -x["median"])[:3]
     for x in above: x["over_budget_pct"] = round((x["median"] / budget - 1) * 100, 1)
-    basis = f"최근 6개월 전용 {size:g}㎡±5 중개거래 기준"
+    basis = f"{window_text(size)} 중개거래 기준"
     # 예산보다 싼 단지만 있으면 「예산 안 단지가 없다」가 틀린 말: 거르는 범위(75~100%)에 없을 뿐이다(강남 200㎡ 200억 → 100억 단지만)
     note = (f"{basis} 예산의 {min_ratio * 100:g}~100% 가격대 단지가 없어요. 더 싼 단지는 cheaper_options에 있어요"
             + ("(넓은 평형이나 더 좋은 입지도 볼 수 있어요)" if not above else "") if below else
             f"{basis} 예산 안 단지가 없어요" if allr else
-            f"최근 6개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+            f"최근 {SCAN_MONTHS}개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
     if above and not below and above[0]["over_budget_pct"] > FAR_OVER_PCT:   # 강남 84㎡에 3억: 가장 싼 곳도 3배라 「조금 넘는 곳」이 아니다
         x = above[0]["median"] / budget
         gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
@@ -115,9 +119,25 @@ def area_hits(areas):
     return out
 
 def area_label(hits):
-    """[(코드, '경상북도 울릉군')] → '울릉군'(여러 구로 펼쳐진 시는 '수원시'처럼 앞 이름)."""
-    names = [n.split()[-1] if len(hits) == 1 else " ".join(n.split()[:2]).split()[-1] for _, n in hits]
-    return names[0]
+    """[(코드, '경상북도 울릉군')] → '울릉군'. 여러 구로 펼쳐진 시는 시 이름([…, '경기도 수원시 장안구', …] → '수원시')."""
+    words = hits[0][1].split()
+    return words[-1] if len(hits) == 1 else words[:2][-1]
+
+def empty_area_notice(hit_groups, per_area, size):
+    """여러 지역 중 일부만 이 평형 거래 0건이면 그 지역을 알리는 한 줄(결과 JSON엔 안 보이니 stderr로). 없으면 None."""
+    empty = [area_label(hits) for hits, rows in zip(hit_groups, per_area) if not rows]
+    if not empty or not any(per_area): return None
+    names = "·".join(empty)
+    return f"{names}{josa(names, '은', '는')} {window_text(size)} 중개거래가 없어서 목록에 없어요. 나머지 지역 단지만 보여 줘요"
+
+def check_args(a):
+    """숫자 옵션 범위 확인(API 부르기 전). 단위 실수면 사용자용 한 줄로 멈춘다."""
+    if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
+    if a.max < 1000:   # 1000만원 아래 아파트는 없다: 단위 실수(원·억 빠짐)로 보고 API를 부르지 않는다
+        raise SystemExit(f"--max {a.max:g}(={a.max:g}만원)은 집값으로 너무 작아요. 금액은 만원 단위라 9억이면 --max 90000 또는 --max 9억으로 넣어 주세요")
+    if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")
+    if not 0 <= a.min_ratio <= 1: raise SystemExit("--min-ratio는 0~1 사이(또는 75%처럼)로 넣어 주세요. 예: 0.75 = 예산의 75%~100% 단지")
+    if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
 
 def main():
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
@@ -130,27 +150,19 @@ def main():
     ap.add_argument("--since", type=since_arg, metavar="연도", help="이 해 이후 준공 단지만(신축·준신축). 2016 또는 10년처럼")
     a = ap.parse_args()
     size_raw = next((v for k, v in zip(sys.argv, sys.argv[1:]) if k == "--size"), "")   # 84평 실수 안내용 원래 글자
-    if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
-    if a.max < 1000:   # 1000만원 아래 아파트는 없다: 단위 실수(원·억 빠짐)로 보고 API를 부르지 않는다
-        raise SystemExit(f"--max {a.max:g}(={a.max:g}만원)은 집값으로 너무 작아요. 금액은 만원 단위라 9억이면 --max 90000 또는 --max 9억으로 넣어 주세요")
-    if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")
-    if not 0 <= a.min_ratio <= 1: raise SystemExit("--min-ratio는 0~1 사이(또는 75%처럼)로 넣어 주세요. 예: 0.75 = 예산의 75%~100% 단지")
-    if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
+    check_args(a)
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
     hit_groups = area_hits(areas)
     per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in hit_groups]
-    scanned = per_area
-    empty = [area_label(hits) for hits, rows in zip(hit_groups, scanned) if not rows]
-    if empty and any(scanned):   # 여러 지역 중 일부만 0건: 결과 목록(stdout)엔 안 보이니 한 줄 알린다(울릉군,마포구 → 마포구 단지만)
-        names = "·".join(empty)
-        print(f"{names}{'은' if (ord(names[-1]) - 0xAC00) % 28 else '는'} 최근 6개월 전용 {a.size:g}㎡±5 중개거래가 없어서 목록에 없어요. 나머지 지역 단지만 보여 줘요",
-              file=sys.stderr)
+    scanned = per_area   # --since로 거르기 전(거래 자체가 있었는지 판단용)
+    notice = empty_area_notice(hit_groups, scanned, a.size)   # 울릉군,마포구 → 마포구 단지만
+    if notice: print(notice, file=sys.stderr)
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
     if a.since and isinstance(out, dict) and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
-        out["note"] = (f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 중 {a.since}년 이후 준공 단지가 없어요. "
+        out["note"] = (f"{window_text(a.size)} 중개거래 중 {a.since}년 이후 준공 단지가 없어요. "
                        f"--since를 낮추거나(예: --since {a.since - 10}) 빼서 구축까지 보세요")
     elif a.since and isinstance(out, dict) and any(per_area):
         out["note"] += f"({a.since}년 이후 준공 단지만 봤어요)"

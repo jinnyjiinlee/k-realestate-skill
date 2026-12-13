@@ -11,7 +11,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, sys, pathlib
-from common import usage, split_lumped
+from common import usage, split_lumped, josa
 from rt import (load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
@@ -80,11 +80,6 @@ def same_region(a, b):
     if isinstance(ka, tuple) and isinstance(kb, tuple): return bool(set(ka) & set(kb))
     return str(a).strip() == str(b).strip()
 
-def i_ga(word):
-    """조사 이/가: 끝 글자에 받침이 있으면 '이'('래미안이'), 없으면 '가'('현대가')."""
-    c = word.strip()[-1:] or "가"
-    return "이" if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "가"
-
 def split_region(args, items):
     """remove 첫머리의 지역(「부산 중구」처럼 두세 단어도)을 떼어 낸다. 감시 중인 단지 이름에 든 말은 지역으로 보지 않는다.
     → (지역 또는 None, 남은 인자)"""
@@ -119,6 +114,7 @@ def remove_items(items, name, size=None, area=None, dong=None):
     → (남길 목록, 뺀 목록). 없으면 지금 목록이나 그 단지의 평형을 알려주며 끝낸다."""
     name = name.strip()
     pool = [x for x in items if (not area or same_region(area, x["area"])) and (not dong or same_dong(dong, x.get("dong")))]
+    if not items: raise SystemExit(EMPTY_MSG)   # 빈 목록에서 remove 래미안: 「에는 감시 중인…」처럼 이름 없는 문장이 되지 않게
     if not pool:
         where = " ".join(w for w in (area, dong) if w)
         raise SystemExit(f"{where}에는 감시 중인 단지가 없어요. 지금 목록: " + (", ".join(label(x) for x in items) or "비어 있음"))
@@ -127,7 +123,7 @@ def remove_items(items, name, size=None, area=None, dong=None):
         part = [x for x in pool if name in x["apt"]]
         apts = sorted({x["apt"] for x in part})
         if len(apts) > 1:
-            raise SystemExit(f"'{name}'{i_ga(name)} 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
+            raise SystemExit(f"'{name}'{josa(name, "이", "가")} 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
         same = part
     if not same:
         raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(label(x) for x in pool) or "비어 있음"))
@@ -142,7 +138,7 @@ def remove_items(items, name, size=None, area=None, dong=None):
         diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
         hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
                 else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
-        raise SystemExit(f"'{name}'{i_ga(name)} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
+        raise SystemExit(f"'{name}'{josa(name, "이", "가")} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
                          f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {items.index(gone[0]) + 1}처럼 빼도 돼요)")
     return [x for x in items if x not in gone], gone
 
