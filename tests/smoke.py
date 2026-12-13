@@ -474,5 +474,13 @@ for _won in ("300000000", "80000000"):
 check("R25 큰 만원 금액(999억)은 받음", _cm.man("999억") == 9990000)
 check("R25 여러 구 이름은 공통 앞부분", budget.resolve_region("창원")[1].startswith("경상남도 창원시 (") and budget.resolve_region("인천 서구")[1] == "인천광역시 서해구·검단구")
 
+# R26 대화 품질: 인구감소지역 없는 시·도(서울·제주 등)엔 300만 안내 빼기, 초급 덧붙임 2줄·손계산 비율 금지, 상황 기본값
+_rs = budget.report(ns(cash=30000, income=10000, region="11110", first=True, price=70000))
+check("R26 서울은 인구감소지역 300만 안내 없음", "acq_relief_note" in _rs and "300만" not in _rs["acq_relief_note"])
+check("R26 제주도 300만 안내 없음", "300만" not in budget.report(ns(cash=15000, income=6000, region="50110", first=True, price=48600)).get("acq_relief_note", "x300만"))
+check("R26 강화군은 300만 안내 유지", "300만" in budget.report(ns(cash=30000, income=6000, region="28710", first=True, price=30000)).get("acq_relief_note", ""))
+check("R26 SKILL 초급 덧붙임 2줄·손계산 비율 금지", "합쳐 2줄까지" in skill and "손으로 계산해 붙이지" in skill)
+check("R26 SKILL 상황 모르면 첫 집 기준", "첫 집 기준이에요" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

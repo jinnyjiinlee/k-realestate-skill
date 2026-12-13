@@ -114,6 +114,9 @@ def max_price(a):
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)
     return int(lo // 100) * 100   # 내림: 반올림하면 살 수 없는 가격이 나올 수 있다
 
+# 인구감소지역(행정안전부 89곳)이 한 곳도 없는 시·도: 서울·광주·울산·세종·제주. 여기선 300만 원 안내가 헛말이라 뺀다
+NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
+
 def report(a, region_name=""):
     out = {"as_of_rules": R["as_of"]}
     if getattr(a, "sell_price", None) is not None:
@@ -141,7 +144,8 @@ def report(a, region_name=""):
                     "land_permit": R["land_permit_note"] if reg else None})
         if a.first and a.price <= 120000:
             out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
-                                      "인구감소지역 집이면 300만 원까지 깎여요. 신고 전에 구청에 확인하세요")
+                                      + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
+                                      + "신고 전에 구청에 확인하세요")
         if bank_note := risk_weight_note(a.price, min(loan, max(0, need - a.cash)), a):
             out["bank_note"] = bank_note
     return out
