@@ -84,13 +84,13 @@ description: K-부동산 매매 스킬. 한국에서 아파트를 사려는 사�
    - 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
    - `same_name_other_dongs`면 같은 이름 단지가 다른 동에도 있다. 어느 동인지 확인해 `--dong`으로 다시. 동끼리 시세를 견줄 땐 같은 평형(`--size`)으로 돌린다(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 다시 고르게. `area_auto_note`는 표 앞에 그대로
-   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구에 있음)면 그 구로. `--dong`이 틀리면 `error`+`dongs`(그 단지 있는 동).
+   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구)면 그 구로, `--dong`이 틀리면 `dongs`로.
    - 여러 단지(1~4단지)는 합산하고 `included_names`를 보여준다. `price.thin`이면 「거래가 적어 시세가 흔들린다」, 직거래는 `direct_count_12m`로 따로
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 모든 평형, `basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
    - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 말고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`면 전월세 자료를 못 받은 것이니 이유와 `doctor.py` 점검
-   - 「전세 올라?」는 `jeonse.trend`(기간 같이)로
+   - 「전세 올라?」는 `jeonse.trend`(기간 같이)로, 몇 년 치는 `--jeonse-months 36`
    - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하게
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(1 미만이면 미달). `competition_note`(비었을 때)·`small_supply_note`·`undersubscribed_note`가 있으면 그 한 줄을 같이 말한다
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 몇 년 살지, 자금 여유)에 맞는 쪽과 이유

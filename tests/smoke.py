@@ -2706,5 +2706,31 @@ try: _wt.remove_items([], "래미안"); _m236 = ""
 except SystemExit as e: _m236 = str(e)
 check("R236 빈 목록 remove는 이름 빠진 문장 대신 빈 목록 안내", _m236 == _wt.EMPTY_MSG)
 
+# R237 새 기능: analyze --jeonse-months(12~36)로 전세 월별·흐름을 몇 년 치로
+_ms237 = _rt.months_back(36)
+check("R237 전세 월별 36개월로 늘림·기본은 12개월", len(_an.jeonse_monthly([], _ms237, 36)) == 36 and len(_an.jeonse_monthly([], _ms237)) == 12
+      and len(_an.jeonse_monthly([], _ms237[:24], 36)) == 24)
+_ms237b = [f"{y}{m:02d}" for y in (2026, 2025, 2024) for m in range(12, 0, -1)]
+_tr237 = _an.jeonse_trend([_r105("202401", 90000), _r105("202402", 92000), _r105("202611", 110000), _r105("202612", 112000)], _ms237b)
+check("R237 36개월 흐름은 맨 앞 3달 → 최근 3달", _tr237 and _tr237["from_months"] == "2024.01~2024.03" and _tr237["to_months"] == "2026.10~2026.12"
+      and _tr237["from"] == 91000 and _tr237["to"] == 111000)
+_seen237 = {}
+_orig237 = _an.analyze
+_an.analyze = lambda *a, **k: _seen237.update(a=a) or {"region": "x"}
+try:
+    with contextlib.redirect_stdout(io.StringIO()): _an.main(["마포구", "래미안", "84", "--jeonse-months", "36"])
+    _ok237 = _seen237["a"][:3] == ("마포구", "래미안", 84.0) and _seen237["a"][-1] == 36
+    _bad237 = []
+    for _v in ("6", "40", "abc"):
+        try: _an.main(["마포구", "래미안", "--jeonse-months", _v]); _bad237.append(None)
+        except SystemExit as e: _bad237.append(str(e))
+    try: _an.main(["마포구", "래미안", "--jeonse", "36"]); _typo237 = ""
+    except SystemExit as e: _typo237 = str(e)
+finally: _an.analyze = _orig237
+check("R237 --jeonse-months 값은 위치 인자로 안 읽고 analyze로 넘김", _ok237)
+check("R237 --jeonse-months 12~36 밖이면 한 줄", all(b and "12~36" in b for b in _bad237))
+check("R237 --jeonse 오타면 --jeonse-months 짚음", "--jeonse-months" in _typo237)
+check("R237 SKILL·README 사용법", "--jeonse-months 36" in skill and "--jeonse-months 36" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

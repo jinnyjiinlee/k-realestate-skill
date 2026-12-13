@@ -1,5 +1,5 @@
 """단지 하나(+평형)를 숫자로 진단 → JSON.
-usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34평] [--dong 정자동] [--months 36]
+usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34평] [--dong 정자동] [--months 36] [--jeonse-months 36]
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
@@ -151,6 +151,8 @@ def pure_jeonse(rent_rows, names, dong=None, seqs=()):
     return [r for r in rent_rows if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
             and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
 
+JEONSE_LINE_MONTHS = 12   # 전세 선·흐름은 기본 최근 12개월만(전월세 자료는 매매보다 많아 36개월을 다 받으면 호출이 크게 늘어요)
+JEONSE_MONTHS_MAX = 36    # --jeonse-months로 늘릴 수 있는 끝(「전세 3년 흐름」)
 JEONSE_MIN_FRESH = 2   # 신규 전세가 이만큼은 있어야 신규만으로 중위를 낸다
 
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
@@ -260,7 +262,7 @@ def older_hit(code, apt_q, months, probe_months=36):
     last = max((r for r in rows if apt_name(r) in names), key=deal_order)
     return {"apt": apt_name(last), "last": deal_date(last)}
 
-def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
+def analyze(area_q, apt_q, want_area=None, months=36, dong=None, jeonse_months=JEONSE_LINE_MONTHS):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
     try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
     except AmbiguousRegion as e: return {"error": str(e), "candidates": e.names}
@@ -285,7 +287,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     if use_dong is None:
         return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",
                 "dongs": list(dongs_all), "hint": "--dong을 빼거나 dongs에 있는 동 이름으로 다시 넣어 주세요"}
-    return diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months)
+    return diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months, jeonse_months)
 
 def narrow(trades, apt_q, cands, dong=None):
     """구 전체 거래를 이 단지·이 동으로 좁힌다 → (거래들, 합쳐 볼 이름들, 쓴 동, {동: 거래수}).
@@ -298,32 +300,31 @@ def narrow(trades, apt_q, cands, dong=None):
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
     return mine, [n for n in names if any(apt_name(r) == n for r in mine)], use_dong, dongs_all
 
-JEONSE_LINE_MONTHS = 12   # 리포트 그래프의 전세 선은 최근 12개월만(전월세 자료는 매매보다 많아 36개월을 다 받으면 호출이 크게 늘어요)
-
 def fresh_jeonse(rent_rows, names, area, dong=None, seqs=()):
     """같은 단지·같은 평형 순수 전세(월세 0) 새 계약. 갱신 계약은 5% 상한이라 흐름 볼 때 뺀다."""
     return [r for r in pure_jeonse(rent_rows, names, dong, seqs) if area_type(r) == area and r.get("contractType") != "갱신"]
 
-def jeonse_monthly(rows, ms):
-    """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근). 전월세를 받은 최근 12개월만 낸다(그 밖의 달을 n 0으로 적으면
+def jeonse_monthly(rows, ms, jm=JEONSE_LINE_MONTHS):
+    """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근). 전월세를 받은 최근 jm개월만 낸다(그 밖의 달을 n 0으로 적으면
     「2024년엔 전세 0건」으로 읽혀서). 신고가 없는 달은 median None(그래프에서 그 구간은 점선)."""
     by = {}
     for r in rows: by.setdefault(r["ym"], []).append(to_num(r["deposit"]))
-    return [{"ym": m, "median": med_won(by.get(m, [])), "n": len(by.get(m, []))} for m in reversed(ms[:JEONSE_LINE_MONTHS])]
+    return [{"ym": m, "median": med_won(by.get(m, [])), "n": len(by.get(m, []))} for m in reversed(ms[:jm])]
 
 JEONSE_TREND_MIN = 2   # 앞 3달·최근 3달에 새 전세가 이만큼은 있어야 흐름을 낸다
 
 def jeonse_trend(rows, ms12):
-    """최근 12개월 중 앞 3달 새 전세 중위 → 최근 3달 중위. 한 달 2~5건이라 달끼리 비교하면 흔들려서 3달씩 묶는다."""
+    """받은 기간(기본 12개월, --jeonse-months면 그만큼) 중 앞 3달 새 전세 중위 → 최근 3달 중위.
+    한 달 2~5건이라 달끼리 비교하면 흔들려서 3달씩 묶는다."""
     old, new = window(rows, ms12[-3:]), window(rows, ms12[:3])
-    if len(ms12) < 12 or len(old) < JEONSE_TREND_MIN or len(new) < JEONSE_TREND_MIN: return None
+    if len(ms12) < JEONSE_LINE_MONTHS or len(old) < JEONSE_TREND_MIN or len(new) < JEONSE_TREND_MIN: return None
     a, b = med_deposit(old), med_deposit(new)
     return {"from": a, "to": b, "change_pct": pct(b, a), "n_from": len(old), "n_to": len(new),
             "from_months": f"{ym_label(ms12[-1])}~{ym_label(ms12[-3])}", "to_months": f"{ym_label(ms12[2])}~{ym_label(ms12[0])}"}
 
-def rent_rows(code):
-    """최근 12개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
-    try: return collect("rent", code, JEONSE_LINE_MONTHS), None
+def rent_rows(code, jm=JEONSE_LINE_MONTHS):
+    """최근 jm개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
+    try: return collect("rent", code, jm), None
     except SystemExit as e: return [], str(e)
 
 def area_notes(want_area, area, areas):
@@ -338,7 +339,7 @@ def area_notes(want_area, area, areas):
         return f"전용 {want_area:g}㎡ 거래가 없어서 가까운 평형 중 거래가 많은 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
     return None, None
 
-def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months):
+def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months, jm=JEONSE_LINE_MONTHS):
     """좁힌 거래로 진단 결과(dict)를 만든다: 평형 고르기 → 시세·월별·거래량·구 흐름·전세·재건축."""
     build_year = mine[0].get("buildYear")
     apt = names[0] if len(names) == 1 else f"{merged_label(names, apt_q)} ({len(names)}개 단지 합산)"
@@ -347,14 +348,15 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     area_note, area_auto_note = area_notes(want_area, area, areas)
     ms = months_back(months)
     price = price_block(mine_a, ms)
-    rents, rent_err = rent_rows(code)
+    rents, rent_err = rent_rows(code, jm)
     seqs = complex_seqs(mine)
     jeonse = jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong, seqs)
     fresh = fresh_jeonse(rents, names, area, use_dong, seqs)
-    j_line = jeonse_monthly(fresh, ms)
+    j_line = jeonse_monthly(fresh, ms, jm)
     if sum(1 for m in j_line if m["median"]) >= 2: jeonse["monthly"] = j_line
-    trend = jeonse_trend(fresh, months_back(JEONSE_LINE_MONTHS))
+    trend = jeonse_trend(fresh, months_back(jm))
     if trend and not rent_err: jeonse["trend"] = trend
+    if jm != JEONSE_LINE_MONTHS: jeonse["months"] = jm
     if rent_err: jeonse["error"] = f"전세 자료를 못 받아 전세가율은 비워 뒀어요. 이유: {rent_err}"
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong,
             "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
@@ -404,27 +406,28 @@ def pyeong_big_hint(raw):
     if not 49 <= n <= 135 or pyeong_to_m2(n) <= 135: return ""
     return f"{n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡인 아주 큰 집이에요. 전용 {n:g}㎡(약 {round(n / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE)}평)를 말한 거면 '평'을 빼고 {n:g}만 넣어 주세요"
 
-USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]'
+VALUE_OPTS = ("--dong", "--months", "--jeonse-months")   # 뒤 한 칸이 값인 옵션
+USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] [--jeonse-months 36]'
 
 def size_to_positional(argv):
     """find.py처럼 --size 84로 넣어도 세 번째 자리(전용㎡)로 받는다 → 바꾼 argv. 단지명이 없으면 숫자를 단지명으로 읽지 않게 ['--help']."""
     if "--size" not in argv[:-1]: return argv
     i = argv.index("--size"); size = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
-    pos = positionals(argv, ("--dong", "--months"))
+    pos = positionals(argv, VALUE_OPTS)
     if len(pos) < 2: return ["--help"]
     if len(pos) > 2: raise SystemExit(f"전용면적이 두 번 들어갔어요({pos[2]}, --size {size}). 하나만 넣어 주세요")
     return argv + [size]   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
 
 def main(raw):
-    raw = split_lumped(raw, ("--dong", "--months", "--size"))
+    raw = split_lumped(raw, VALUE_OPTS + ("--size",))
     argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
-    a = positionals(argv, ("--dong", "--months"))
+    a = positionals(argv, VALUE_OPTS)
     asked_help = bool({"-h", "--help"} & set(raw))   # --size만 있고 단지명이 없을 때 넣는 '--help'는 오류(종료코드 1)로
     if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
     if len(a) < 2 or {"-h", "--help"} & set(argv): usage(USAGE, raw)
-    unknown_opts(argv, ("--dong", "--months", "--size"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
+    unknown_opts(argv, VALUE_OPTS + ("--size",), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     if len(a) == 3 and not re.match(r"^\s*(?:전용\s*)?-?\d", a[2]):   # 'abc'처럼 숫자가 아닌 세 번째 칸
         raise SystemExit(f"세 번째 칸은 전용면적 자리인데 '{a[2]}'를 못 읽었어요. 84 또는 34평처럼 넣어 주세요. "
@@ -432,7 +435,8 @@ def main(raw):
     if len(a) > 3:   # '창원 의창 유니시티 84'처럼 따옴표 없이 띄어 쓴 이름
         raise SystemExit(f"지역·단지 이름·전용㎡ 세 가지만 넣어 주세요(지금 {len(a)}개: {' / '.join(a)}). "
                          '이름에 띄어쓰기가 있으면 따옴표로 묶어 주세요. 예: python3 analyze.py "창원 의창" 유니시티 84')
-    r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
+    r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"),
+                int_opt(argv, "--jeonse-months", JEONSE_LINE_MONTHS, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX))
     if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
     print(json.dumps(r, ensure_ascii=False, indent=1))
     return 2 if r.get("error") and "region" not in r else 0   # 못 찾음: rt.exit_candidates와 같은 종료코드(전세만 빈 건 정상)
