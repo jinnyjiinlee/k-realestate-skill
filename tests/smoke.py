@@ -2839,6 +2839,10 @@ check("R251 한 건이라도 4층 이상이면 저층 안내 없음", "low_floor
 check("R251 4층 이상 거래 3건 미만이면 저층 안내 없음", "low_floor_note" not in _an.price_block([_d251(0, 47700, 2), _d251(1, 48500, 2), _d251(1, 47500, 3, 3)] + _hi251[:2], _ms251))
 check("R251 summary 최고가는 24개월", "24개월 최고가 10.00억 대비" in _s45)
 check("R251 리포트에 저층 안내", "low_floor_note" in (_root / "scripts" / "report.py").read_text(encoding="utf-8") and "low_floor_note" in skill)
+# R252 대출 규칙 최신성: 다주택자 수도권·규제지역 아파트 주담대 만기연장 제한(금융위 2026-04-01, 2026-04-17 시행)
+_lr252 = _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+check("R252 multi_home_note 만기연장 제한·출처", "2026-04-17" in _lr252["multi_home_note"] and "만기" in _lr252["multi_home_note"] and "https://www.fsc.go.kr/no010101/86606" in _lr252["sources"])
+check("R252 용어집 전입·처분 조건에 만기 연장", "2026-04-17부터 만기 때 연장" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
