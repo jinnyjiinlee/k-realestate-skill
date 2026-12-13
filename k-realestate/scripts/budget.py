@@ -242,8 +242,11 @@ def risk_weight_note(price, borrow, a):
     high_ltv = borrow / price > (RW_LTV_LOW if price <= RW_PRICE_SPLIT else RW_LTV_HIGH)
     dsr = (a.debt_yearly + monthly_payment(borrow, a.rate, a.years) * 12) / a.income if a.income > 0 else 1
     if not high_ltv and not (borrow > R["risk_weight_loan_over"] and dsr > RW_DSR): return None
-    why = "집값의 60%를 넘게 빌리면" if high_ltv and price <= RW_PRICE_SPLIT else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
-    return (f"{why} 2027년 1분기부터 은행 부담이 커져서 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
+    why = "집값의 60%를 넘게 빌리는 대출은" if high_ltv and price <= RW_PRICE_SPLIT else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
+    # 15억 이하 LTV 60% 초과(2배)는 개편 전과 같은 배수라는 보도(파이낸셜뉴스 2026-12-10)가 있어 「2027년부터 커진다」고 단정하지 않는다
+    when = ("은행이 위험하게 봐서(2027년 1분기 개편에도 들어가요)" if high_ltv and price <= RW_PRICE_SPLIT
+            else "2027년 1분기부터 은행 부담이 커져서")
+    return (f"{why} {when} 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
             "한도 규칙은 그대로니 은행 사전심사에서 금리를 꼭 비교하세요")
 
 def cap_term(a):

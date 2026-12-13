@@ -2737,5 +2737,11 @@ check("R237 SKILL·README 사용법", "--jeonse-months 36" in skill and "--jeons
 # R238: SKILL 트리거 DSR·오피스텔, 애매한 참조 문장 없음
 check("R238 트리거 DSR·오피스텔", all(w in _desc for w in ("DSR이 뭐야", "오피스텔")))
 check("R238 애매한 참조(「1번과 같이」「뺀 값」) 없음", "1번과 같이" not in skill and "뺀 값도" not in skill and "예산 단계와 같이" in skill)
+# R240 대출·세금 최신성: 15억 이하 LTV 60% 초과(2배)는 개편 전과 같은 배수라는 보도 → 「2027년부터 커진다」 단정 안 함, 4억+DSR은 2027년 그대로
+_rw240 = budget.risk_weight_note(50000, 40000, ns(cash=10000, income=8000, region="", price=50000))
+_dsr240 = budget.risk_weight_note(100000, 45000, ns(cash=60000, income=8000, region="", price=100000))
+check("R240 LTV 60% 초과 안내는 2027년부터 커진다고 단정 안 함", "60%" in _rw240 and "부터 은행 부담이 커져" not in _rw240)
+check("R240 4억+DSR 35% 초과는 2027년 1분기부터", "4억" in (_dsr240 or "") and "2027년 1분기부터" in _dsr240)
+check("R240 위험가중치 출처·용어에 「같은 2배」 보도", any("fnnews.com/news/202612101620479230" in u for u in budget.R["sources"]) and "같은 2배" in _g132)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
