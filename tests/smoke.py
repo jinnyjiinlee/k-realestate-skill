@@ -2982,6 +2982,9 @@ _s270 = _run("subscription.py", "--region"); _a270 = _run("analyze.py", "--regio
 check("R270 잘못 쓴 옵션 → 사용법보다 모르는 옵션 안내", "모르는 옵션이에요: --region" in _s270.stderr and "모르는 옵션이에요: --region --apt" in _a270.stderr
       and _run("analyze.py", "-h").returncode == 0 and _run("subscription.py", "--help").returncode == 0)
 
+_sit271 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R271 정책대출: 지역 모르면 「볼게요」 뒤 질문만 X·사전심사 안내 한 번", "「볼게요」라고 해 놓고 질문만 하지 말고" in _sit271 and "또 붙이지 않는다" in _sit271)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
