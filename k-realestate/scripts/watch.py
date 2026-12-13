@@ -287,7 +287,7 @@ def peak_skip_text(lone, wait):
     return f"({', '.join(parts)} 뺌)" if parts else ""
 
 def summary_line(item, mine, jeonse=None, num=None):
-    """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
+    """감시 단지 하나를 한 줄로: 최근 시세 · 24개월 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
     · 전세(jeonse = jeonse_block 결과, 없으면 생략). num을 주면 「- 」 대신 list 번호(「2. 」)로 시작한다."""
     t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
     head = (f"{num}. " if num else "- ") + label(item) + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
@@ -303,7 +303,7 @@ def summary_line(item, mine, jeonse=None, num=None):
     gap = (ref / peak - 1) * 100
     n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
     basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
-    return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 최고가 {eok_dec(peak)}' +
+    return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 24개월 최고가 {eok_dec(peak)}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             peak_skip_text(lone, wait) +
             f' · 마지막 거래 {deal_date(last)} {"·".join(eok_dec(deal_price(r)) for r in last_day)}'

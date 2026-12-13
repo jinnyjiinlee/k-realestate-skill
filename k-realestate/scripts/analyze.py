@@ -59,6 +59,19 @@ def recent_price(brk, ms):
     rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
     return med_price(rows), rows
 
+LOW_FLOOR = 3   # 1~3층은 보통 몇 % 싸게 거래돼, 최근 3건이 다 여기면 시세가 낮게 잡힌다
+
+def low_floor_note(recent_rows, brk6):
+    """시세에 쓴 최근 거래(2건+)가 모두 1~3층이고 최근 6개월 4층 이상 거래가 3건+면, 그 중위와 같이 보라는 한 줄.
+    (양평역한라비발디 84㎡ 2026-12: 최근 3건이 2·2·3층이라 시세 4.77억, 4층 이상 6개월 중위 4.95억)"""
+    fl = lambda r: to_num(r.get("floor") or 0)
+    if len(recent_rows) < 2 or any(fl(r) > LOW_FLOOR for r in recent_rows): return None
+    high = [r for r in brk6 if fl(r) > LOW_FLOOR]
+    if len(high) < 3: return None
+    floors = "·".join(str(int(fl(r))) for r in recent_rows)
+    return (f"최근 거래 {len(recent_rows)}건이 모두 저층({floors}층)이라 시세가 낮게 잡혔을 수 있어요. "
+            f"최근 6개월 4층 이상 {len(high)}건 중위는 {eok(med_price(high))}이에요")   # 억·만 모두 받침이라 「이에요」
+
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
     brk = broker_rows(rows)
@@ -77,6 +90,7 @@ def price_block(rows, ms):
             "peak_when": deal_ym(peak) if peak else None,
             "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
             **({"peak_note": peak_note(lone, wait)} if lone or wait else {}),
+            **({"low_floor_note": lf} if (lf := low_floor_note(recent_rows, brk6)) else {}),
             "last_deals": [{"when": deal_date(r),
                             "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
                             **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}

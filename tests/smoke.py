@@ -2828,6 +2828,17 @@ check("R248 금리·환율 캐시 처리 한 곳", (_root / "scripts" / "rates.p
 # R250 SKILL.md 다듬기: 트리거 중도금, 겹치는 「계약하려는데」 뺌, 본문·설명 여유
 check("R250 트리거 중도금·계약하려는데 중복 없음·하나만 여쭤볼게요 예고 금지", "하나만) 여쭤볼게요" in skill and "중도금" in _desc and "\"계약하려는데\"" not in _desc)
 check("R250 SKILL 본문 17.4KB 이하·설명 1020자 이하(여유)", len(skill.encode("utf-8")) <= 17400 and len(_desc) <= 1020)
+# R251 스크립트 정확성: 최근 3건이 다 1~3층이면 low_floor_note(양평역한라비발디 84㎡), summary 최고가는 24개월이라고 붙임
+_ms251 = _rt.months_back(36)
+def _d251(i, amt, fl, d=10):
+    return {"dealYear": int(_ms251[i][:4]), "dealMonth": int(_ms251[i][4:]), "dealDay": d, "dealAmount": f"{amt:,}", "ym": _ms251[i], "floor": str(fl), "dealingGbn": "중개거래", "excluUseAr": "84.9"}
+_hi251 = [_d251(3, 50000, 10), _d251(3, 49000, 7, 5), _d251(4, 51000, 12)]
+_pb251 = _an.price_block([_d251(0, 47700, 2), _d251(1, 48500, 2), _d251(1, 47500, 3, 3)] + _hi251, _ms251)
+check("R251 최근 3건 저층이면 4층 이상 중위 안내", "2·2·3층" in _pb251.get("low_floor_note", "") and "5억이에요" in _pb251["low_floor_note"] and "3건" in _pb251["low_floor_note"])
+check("R251 한 건이라도 4층 이상이면 저층 안내 없음", "low_floor_note" not in _an.price_block([_d251(0, 47700, 2), _d251(1, 48500, 9), _d251(1, 47500, 3, 3)] + _hi251, _ms251))
+check("R251 4층 이상 거래 3건 미만이면 저층 안내 없음", "low_floor_note" not in _an.price_block([_d251(0, 47700, 2), _d251(1, 48500, 2), _d251(1, 47500, 3, 3)] + _hi251[:2], _ms251))
+check("R251 summary 최고가는 24개월", "24개월 최고가 10.00억 대비" in _s45)
+check("R251 리포트에 저층 안내", "low_floor_note" in (_root / "scripts" / "report.py").read_text(encoding="utf-8") and "low_floor_note" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

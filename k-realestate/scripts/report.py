@@ -202,6 +202,7 @@ def candidate(c, rng=None):
     thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") and not stale else ""
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
+    if p.get("low_floor_note"): thin += f'<p class="note">{E(p["low_floor_note"])}</p>'
     if a.get("area_note"): thin += f'<p class="note">{E(a["area_note"])}</p>'
     if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
         thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
