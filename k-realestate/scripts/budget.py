@@ -212,7 +212,7 @@ def check_args(a):
     """말이 안 되는 입력(음수 금액·0원 집값·매도가 없는 남은 대출·갈아타기+생애최초·기간·금리 범위)은 한 줄로 끝낸다."""
     bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
                           ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
-    if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
+    if bad: raise SystemExit(f"{', '.join(bad)} 값은 0 이상으로 넣어 주세요(금액 단위 만원)")
     if a.price is not None and a.price <= 0: raise SystemExit("--price(집값)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --price 90000 (9억)")
     if a.sell_price is not None and a.sell_price <= 0: raise SystemExit("--sell-price(지금 집 매도가)는 0보다 큰 만원 단위 숫자로 넣어 주세요")
     if a.sell_loan is not None and a.sell_price is None:

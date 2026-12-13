@@ -114,6 +114,7 @@ def main():
     a = p.parse_args()
     on = a.date or datetime.date.today()
     if a.dependents < 0: p.error("argument --dependents: 0명 이상으로 넣어 주세요")
+    if a.dependents > 20: p.error(f"argument --dependents: {a.dependents}명이 맞나요? 부양가족은 본인을 뺀 사람 수로 0~20명 사이로 넣어 주세요")
     for name, d in (("--birth", a.birth), ("--account-since", a.account_since), ("--married", a.married),
                     ("--homeless-since", a.homeless_since), ("--spouse-account-since", a.spouse_account_since)):
         if d and d > on: p.error(f"argument {name}: 기준일({on.isoformat()})보다 뒤 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")

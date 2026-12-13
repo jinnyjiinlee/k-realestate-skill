@@ -288,6 +288,7 @@ def split_spaced(args):
 def cmd_add(items, args, dong=None):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
+    if len(args) == 1: raise SystemExit(f"단지 이름과 전용면적(㎡)이 빠졌어요. 지역 뒤에 차례로 넣어 주세요. {example}")
     if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
     if len(args) > 3: args = split_spaced(args)
     if not args[0].strip() or not args[1].strip():
@@ -326,6 +327,7 @@ def cmd_check(items):
     return 1 if stopped else 0
 
 def main(argv):
+    if argv[:1] == ["check"]: argv = argv[1:]   # 「watch check」도 기본 확인으로 받는다
     cmd = argv[0] if argv else ""
     if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
         if {"-h", "--help"} & set(argv): usage(USAGE, argv)

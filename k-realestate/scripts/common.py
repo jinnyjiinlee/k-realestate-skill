@@ -105,17 +105,34 @@ def usage(text, argv=None):
     if {"-h", "--help"} & set(sys.argv[1:] if argv is None else argv): print(text); sys.exit(0)
     raise SystemExit(text)
 
+# 위치 인자(지역·단지명)를 옵션처럼 넣는 실수: analyze·subscription·watch는 --region 없이 그대로 넣는다
+POSITIONAL_WORDS = ("region", "area", "areas", "apt", "name", "complex", "sgg", "city")
+
 def unknown_opts(argv, known, example):
     """손으로 argv를 읽는 스크립트용: 모르는 --옵션(오타 --month 등)이 조용히 무시되지 않게 한 줄로 끝낸다."""
     bad = [a for a in argv if a.startswith("--") and a not in known]
     if bad:
-        raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
+        hint = _close_hint(bad, known)
+        if not hint and bad[0].split("=")[0].lstrip("-").lower() in POSITIONAL_WORDS:
+            hint = " 지역·단지 이름은 옵션 없이 그대로 넣어 주세요."
+        raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}.{hint} 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
+
+# 오타는 아니지만 뜻으로 자주 헷갈리는 이름 → 실제 옵션(그 스크립트에 있을 때만 안내)
+OPT_SYNONYMS = {"budget": "max", "price": "max", "money": "cash", "region": "areas", "salary": "income",
+                "pyeong": "size", "term": "years", "interest": "rate", "debt": "debt-yearly"}
 
 def _close_hint(bad, known):
-    """오타 옵션에 가장 비슷한 옵션 하나(--cahs → --cash). 없으면 빈 문자열."""
+    """오타 옵션에 가장 비슷한 옵션 하나(--cahs → --cash, --budget → --max). 없으면 빈 문자열."""
     names = {k.lstrip("-"): k for k in known}   # 앞의 --까지 비교하면 --foo가 --top과 닮아 보인다
-    m = difflib.get_close_matches(bad[0].split("=")[0].lstrip("-"), list(names), n=1, cutoff=0.7)
+    word = bad[0].split("=")[0].lstrip("-").lower()
+    if OPT_SYNONYMS.get(word) in names: return f" 혹시 {names[OPT_SYNONYMS[word]]}인가요?"
+    m = difflib.get_close_matches(word, list(names), n=1, cutoff=0.7)
     return f" 혹시 {names[m[0]]}인가요?" if m else ""
+
+def _is_known_opt(tok, known):
+    """argparse처럼 --opt=값·앞부분 줄임(--min → --min-ratio)까지 아는 옵션으로 본다."""
+    w = tok.split("=")[0]
+    return w in known or any(k.startswith(w) for k in known)
 
 WON_SUSPECT = 10_000_000   # 만원 단위로 1000억: 이 이상이면 원 단위로 넣은 실수로 본다
 AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
@@ -169,7 +186,11 @@ class KoParser(argparse.ArgumentParser):
         return f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}"
     def error(self, message):
         m = re.search(r"required: (.+)", message)
-        if m:
+        known = [o for a in self._actions for o in a.option_strings]
+        stray_opts = [w for w in sys.argv[1:] if w.startswith("--") and not _is_known_opt(w, known)]
+        if m and stray_opts:   # --budget 9억처럼 이름을 잘못 쓰면 「빠졌어요」보다 「모르는 옵션」이 먼저다
+            msg = self._unknown_msg(stray_opts) + f"\n그래서 꼭 넣어야 할 옵션이 빠진 걸로 나와요: {m.group(1)}"
+        elif m:
             msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
             stray = sys.argv[1:2] and not sys.argv[1].startswith("-")
             if stray: msg += f". 값만 넣으면 어느 옵션인지 몰라요. 값마다 앞에 옵션 이름을 붙여 주세요(예: {m.group(1).split(',')[0].strip()} {sys.argv[1]})"

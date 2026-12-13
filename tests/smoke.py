@@ -1550,5 +1550,28 @@ check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기�
       and "fi && mkdir -p ~/.claude/skills && rm -rf" in _inst100 and "->" in _inst100 and "main.zip" in _inst100 and "다시 적지 않아요" in _inst100)
 check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 2)
 
+# R102 에러·예외: 뜻으로 헷갈린 옵션(--budget·--region) 안내가 「빠졌어요」보다 먼저, 위치 인자 옵션화, 조사, watch check·add 1개, 부양가족 상한
+with _tf.TemporaryDirectory() as _h102:
+    _r = _run("find.py", "--budget", "80000", "--areas", "마포구", home=_h102)
+    check("R102 find --budget → 모르는 옵션 + --max 안내", _r.returncode == 2 and _r.stderr.startswith("모르는 옵션이에요: --budget. 혹시 --max인가요?")
+          and "빠진 걸로 나와요: --max" in _r.stderr)
+    _r = _run("find.py", "--max", "9억", "--region", "마포구", home=_h102)
+    check("R102 find --region → --areas 안내", "혹시 --areas인가요?" in _r.stderr)
+    _r = _run("find.py", "--max", "9억", "--areas", "-", "--min", "0.8", "--top", "x", home=_h102)
+    check("R102 줄인 옵션(--min)은 모르는 옵션 아님", "모르는 옵션" not in _r.stderr)
+    _r = _run("subscription.py", "--region", "서울", home=_h102)
+    check("R102 subscription --region → 옵션 없이", "옵션 없이 그대로" in _r.stderr and _r.returncode != 0)
+    _r = _run("analyze.py", "--region", "마포구", "--apt", "래미안", home=_h102)
+    check("R102 analyze --region --apt → 옵션 없이", "옵션 없이 그대로" in _r.stderr and "Traceback" not in _r.stderr)
+    _r = _run("budget.py", "--cash", "3억", "--income", "-100", home=_h102)
+    check("R102 budget 음수 문구(는 조사 없음)", "--income 값은 0 이상으로" in _r.stderr)
+    _r = _run("watch.py", "check", home=_h102)
+    check("R102 watch check = 기본 확인", "모르는 명령" not in _r.stderr and "감시 중인 단지가 없어요" in _r.stderr)
+    _r = _run("watch.py", "add", "마포구", home=_h102)
+    check("R102 watch add 지역만 → 빠진 것 안내", "단지 이름과 전용면적" in _r.stderr)
+    _r = _run("score.py", "--birth", "1990-03", "--dependents", "99", "--account-since", "2015-01", home=_h102)
+    check("R102 부양가족 99명 거절", _r.returncode == 2 and "0~20명" in _r.stderr)
+check("R102 doctor 지난 금리는 표시", "지난번에 받아 둔 값" in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

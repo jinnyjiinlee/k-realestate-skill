@@ -97,7 +97,8 @@ def main(argv):
             print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
         try:
             from rates import get_rates, RatesError
-            r = get_rates(); print(f"통과  한국은행 금리 (주담대 평균 {r['mortgage']['value']}%, {r['mortgage']['month'][:4]}년 {int(r['mortgage']['month'][4:])}월 신규 대출 기준)")
+            r = get_rates(); print(f"통과  한국은행 금리 (주담대 평균 {r['mortgage']['value']}%, {r['mortgage']['month'][:4]}년 {int(r['mortgage']['month'][4:])}월 신규 대출 기준"
+                                   + (", 접속이 안 돼 지난번에 받아 둔 값" if r.get("stale") else "") + ")")
         except RatesError as e:
             print(f"안 됨 한국은행 금리 - {e}. 예산 계산은 기본 금리로 돌아가요")
     print()
