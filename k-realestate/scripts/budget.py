@@ -2,7 +2,7 @@
 금액 단위는 만원. usage:
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
-import copy, itertools, json, sys
+import copy, datetime, itertools, json, sys
 from common import SKILL_DIR, KoParser, count, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
@@ -163,10 +163,24 @@ def price_check(a, code):
         out["bank_note"] = bank_note
     return out
 
+RULES_STALE_DAYS = 30   # 규칙 기준일에서 이만큼 지나면 바뀐 대책이 있을 수 있다고 알린다(SKILL.md 「30일 넘었으면 검색」과 같은 기준)
+
+def rules_note(today=None):
+    """규칙 기준일(as_of)이 30일 넘게 지났거나 적어 둔 기한(review_by, 토허 지정기간 끝 등)이 지났으면 안내 한 줄. 아니면 None."""
+    today = today or datetime.date.today()
+    as_of = datetime.date.fromisoformat(R["as_of"])
+    review_by = datetime.date.fromisoformat(R.get("review_by", "9999-12-31"))
+    if (today - as_of).days <= RULES_STALE_DAYS and today <= review_by: return None
+    why = (f"이고, {review_by.isoformat()}에 끝나는 규칙(토지거래허가 지정기간 등)은 그 뒤 바뀌었을 수 있어요. " if today > review_by
+           else f"이라 {(today - as_of).days}일 지났어요. 그 뒤 바뀐 대책이 있을 수 있어요. ")
+    return (f"대출·세금 규칙은 {R['as_of']} 기준{why}"
+            "금융위원회·국토교통부 발표를 확인하고, 실제 한도는 은행 사전심사로 확인하세요")
+
 def report(a, region_name=""):
     """예산 진단 결과(dict). a는 바꾸지 않는다(갈아타기면 매도 후 현금으로 계산한 사본을 쓴다)."""
     a = copy.copy(a)
     out = {"as_of_rules": R["as_of"]}
+    if stale := rules_note(): out["rules_note"] = stale
     if getattr(a, "sell_price", None) is not None:
         out["sale"] = sale_plan(a.sell_price, a.sell_loan or 0, a.cash)
         a.cash = out["sale"]["cash_total"]

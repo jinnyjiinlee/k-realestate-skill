@@ -1,6 +1,7 @@
 {
   "as_of": "2026-12-13",
   "recheck": "매월 1회 또는 대책 발표 시 갱신. 실제 한도는 은행 사전심사가 최종.",
+  "review_by": "2026-12-31",
   "sources": [
     "https://www.law.go.kr/LSW//lsLawLinkInfo.do?lsJoLnkSeq=1000226905&lsId=001649&chrClsCd=010202&print=print",
     "https://mobile.newsis.com/view/NISX20251015_0003363453",
@@ -35,7 +36,8 @@
     "https://www.korea.kr/news/customizedNewsView.do?newsId=148970419",
     "https://www.newsis.com/view/NISX20250821_0003298616",
     "https://korea.legal/wiki/%EC%A7%80%EB%B0%A9%EC%84%B8%EB%B2%95-%EC%A0%9C11%EC%A1%B0/",
-    "https://www.olta.re.kr/explainInfo/judgeDecisionDetail.do?num=60097304"
+    "https://www.olta.re.kr/explainInfo/judgeDecisionDetail.do?num=60097304",
+    "https://www.newspim.com/news/view/20261113001166"
   ],
   "regulated_codes_prefix": [
     "11"

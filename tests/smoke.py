@@ -1783,5 +1783,17 @@ check("R119 띄어 쓴 지역 따옴표 안내", _r.returncode != 0 and "따옴�
 _r = _run("analyze.py", "마포구", "래미안", "--sise", "84")
 check("R119 --sise → --size 안내", _r.returncode != 0 and "--size" in _r.stderr)
 check("R119 레미안 오타", _rt.name_key("마포레미안푸르지오") == _rt.name_key("마포래미안푸르지오"))
+# R120 대출·세금 규칙 최신성: 기준일 30일 넘거나 review_by(토허 지정기간 끝) 지나면 rules_note
+import datetime as _dt120
+_as120 = _dt120.date.fromisoformat(budget.R["as_of"])
+check("R120 기준일 직후엔 rules_note 없음", budget.rules_note(_as120) is None)
+check("R120 review_by 지나면 rules_note", "토지거래허가" in (budget.rules_note(_dt120.date.fromisoformat(budget.R["review_by"]) + _dt120.timedelta(days=1)) or ""))
+_old120 = budget.R["review_by"]; budget.R["review_by"] = "9999-12-31"
+check("R120 30일 넘으면 rules_note(며칠 지났는지)", "31일 지났어요" in (budget.rules_note(_as120 + _dt120.timedelta(days=31)) or ""))
+budget.R["review_by"] = _old120
+check("R120 review_by는 as_of 뒤", _dt120.date.fromisoformat(budget.R["review_by"]) >= _as120)
+import report as _rp120
+check("R120 리포트에 규칙 안내", "기준이라" in _rp120.budget_notes({"rules_note": "대출·세금 규칙은 2026-12-13 기준이라 31일 지났어요."}))
+check("R120 문서에 rules_note", "rules_note" in skill and "rules_note" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -192,7 +192,7 @@ COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
 def budget_notes(b, over85=True):
     """budget 결과의 안내 문장들을 이름표와 함께 목록으로. 문장은 스크립트 그대로 써요."""
     sale = b.get("sale") or {}
-    items = [("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
+    items = [("규칙", b.get("rules_note")), ("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
              ("매도", sale.get("note")), ("양도세", sale.get("tax_note")), ("은행", b.get("bank_note")),
              ("취득세", b.get("acq_relief_note")),
              ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
