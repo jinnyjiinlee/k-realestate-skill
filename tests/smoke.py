@@ -1855,7 +1855,7 @@ _k125 = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
 _g125 = (_k125 / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R125 용어에 해제 거래·특별공급·등기필정보", all(f"**{w}" in _g125 for w in ("해제 거래", "특별공급", "등기필정보")))
 check("R125 해제 거래(cdealType=O)는 매매에서 뺌", len(_sr125([{"cdealType": "O"}, {"cdealType": " "}, {}])) == 2)
-check("R125 일시적 2주택 경과조치(8-03 계약금)·잔금일 기준", "2026-08-03까지 계약하고 계약금을 냈으면 3년" in _g125 and "기존 집 잔금일로 센다" in _g125)
+check("R125 일시적 2주택 경과조치(8-03 계약금)·잔금일 기준", "2026-08-03까지 계약하고 계약금을 냈으면 3년" in _g125 and "잔금까지 끝나야 한다" in _g125)
 check("R125 타임라인 등기필정보 → 용어 연결", "「등기필정보」" in (_k125 / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 # R126 에러·예외: 키 파일이 폴더·UTF-16(윈도우 메모장)·깨진 글자·한글 키면 traceback 대신 한 줄, summary 1건은 「중위」 아님
 import common as _cm126, doctor as _dr126
@@ -1981,5 +1981,11 @@ check("R136 README·setup 고친 흔적 확인 명령", _diff136 in _rd136 and _
 check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 5번 점검만" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
 check("R136 smoke 시간 표기(1초 X)", "키 없이 1초" not in _rd136 and "키 없이 30초 안" in _rd136)
 check("R136 README 슬래시 호출·데스크톱 FAQ·지우기 로그", "`/k-realestate`" in _rd136 and "**Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**" in _rd136 and "`~/k-realestate-watch.log`도 지워요" in _rd136)
+# R137 용어·원칙 콘텐츠
+_g137 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_t137 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R137 용어 DTI·중개대상물 확인·설명서·면적", "**DTI (총부채상환비율)**" in _g137 and "**중개대상물 확인·설명서**" in _g137 and "계약면적:" in _g137 and "공급면적:" in _g137)
+check("R137 특공 출산 추가·일시적2주택 기산", "2024-06-19 이후 아이를 낳은" in _g137 and "잔금일과 등기 접수일 중 빠른 날" in _g137 and "기존 집 잔금일로 센다" not in _g137)
+check("R137 타임라인 확인·설명서", "중개대상물 확인·설명서" in _t137)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
