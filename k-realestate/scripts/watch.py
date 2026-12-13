@@ -3,6 +3,7 @@
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
        python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름을 한 줄씩
+       python3 watch.py summary 2 | summary 래미안  → list 번호나 단지 이름(일부)으로 그 단지만
        python3 watch.py list | remove [지역] <단지명> [전용㎡] [--dong 동]  (전용㎡ 없이 넣으면 그 단지의 평형 전부,
          같은 이름이 다른 지역·동에도 있으면 지역이나 --dong으로 어느 쪽인지 정해야 뺀다)
        python3 watch.py remove 2 [3 …]  → list에 붙은 번호로 빼기(같은 이름이 여러 곳일 때 편함)
@@ -266,11 +267,11 @@ def peak_skip_text(lone, wait):
             ([f"뒤 거래로 확인 전인 튀는 최근 거래 {len(wait)}건"] if wait else [])
     return f"({', '.join(parts)} 뺌)" if parts else ""
 
-def summary_line(item, mine, jeonse=None):
+def summary_line(item, mine, jeonse=None, num=None):
     """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
-    · 전세(jeonse = jeonse_block 결과, 없으면 생략)."""
+    · 전세(jeonse = jeonse_block 결과, 없으면 생략). num을 주면 「- 」 대신 list 번호(「2. 」)로 시작한다."""
     t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
-    head = f'- {label(item)}' + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
+    head = (f"{num}. " if num else "- ") + label(item) + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
     brk = brokered(mine)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
@@ -307,22 +308,43 @@ def check(item, seen, mine=None):
 REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]  또는  remove <list 번호>"
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
-         "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄\n"
+         "        python3 watch.py summary [번호|단지명]  → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄(번호·이름을 주면 그 단지만)\n"
          "        python3 watch.py list                  → 감시 중인 단지를 번호와 함께 보기\n"
          "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
 
-def cmd_summary(items):
-    """단지마다 한 줄 요약. 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게. → 종료코드"""
+def summary_pick(args, items):
+    """summary 뒤 인자로 볼 단지 고르기 → [(list 번호, 단지)]. 없으면 전부, 숫자면 list 번호(remove와 같은 규칙),
+    아니면 [지역] 단지 이름(같은 이름 → 없으면 이름 일부가 든 단지 전부. 보기만 하니 여럿이어도 다 보여 준다), 지역만 주면 그 지역 단지 전부."""
+    args = [a.strip() for a in args if a.strip()]
+    if not args: return list(enumerate(items, 1))
+    nums = [a[:-1] if a.endswith("번") and a[:-1].isdigit() else a for a in args]   # 「2번」도 번호로
+    picked = pick_numbers(nums, items)
+    if picked is None:
+        area, rest = split_region(args, items)   # 「마포구 래미안」처럼 지역을 앞에 붙여도
+        pool = [x for x in items if not area or same_region(area, x["area"])] if rest else items
+        name = " ".join(rest if rest else args)
+        picked = [x for x in pool if x["apt"] == name] or [x for x in pool if name.replace(" ", "") in x["apt"].replace(" ", "")]
+        if not picked and not area and find_sgg(name):   # 「summary 수성구」: 그 지역 단지 전부
+            picked = [x for x in items if same_region(name, x["area"])]
+        if not picked:
+            what = f"{name}에는 감시 중인 단지가 없어요" if not area and find_sgg(name) else f"감시 목록에 없는 단지예요: {' '.join(args)}"
+            raise SystemExit(f"{what}. 번호나 이름으로 골라 주세요(예: summary 1). 지금 목록:\n" + numbered(items))
+    return [(items.index(x) + 1, x) for x in picked]
+
+def cmd_summary(items, args=()):
+    """단지마다 한 줄 요약(args로 list 번호·단지 이름을 주면 그 단지만). 기준(watch_state)은 건드리지 않는다:
+    요약을 봐도 다음 알림이 사라지지 않게. → 종료코드"""
     if not items: raise SystemExit(EMPTY_MSG)
-    for i, it in enumerate(items):
+    chosen = summary_pick(args, items)
+    for i, (n, it) in enumerate(chosen):
         try:
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
             ref = summary_ref(brokered(mine))[0] if mine else None
-            print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
-        except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
-        except SystemExit as e: print(stopped_line(items, i, e)); return 1
+            print(summary_line(it, mine, jeonse_of(code, rows, mine, ref), n))
+        except (AmbiguousRegion, ValueError) as e: print(f'{n}. [확인 필요] {it["apt"]}: {e}')
+        except SystemExit as e: print(stopped_line([x for _, x in chosen], i, e)); return 1
     print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. 새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
     return 0
 
@@ -436,6 +458,8 @@ def cmd_check(items):
 
 def main(argv):
     argv = split_lumped(argv, ("--dong", "--area"))
+    if argv and len(argv[0].split()) > 1 and argv[0].split()[0] in CMDS + ("check",):   # 「summary 2」가 따옴표로 한 덩어리
+        argv = argv[0].split() + argv[1:]
     if argv[:1] == ["check"]: argv = argv[1:]   # 「watch check」도 기본 확인으로 받는다
     cmd = argv[0] if argv else ""
     if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
@@ -457,7 +481,7 @@ def main(argv):
     items = load_items()
     if cmd == "list":
         print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else EMPTY_MSG); return 0
-    if cmd == "summary": return cmd_summary(items)
+    if cmd == "summary": return cmd_summary(items, argv[1:])
     if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)
     return cmd_check(items)

@@ -2326,5 +2326,29 @@ try:
 finally: _wt164.locate_complex, _wt164.collect, _wt164.sibling_gu_hit, _wt164.load_sgg = _o164
 check("R164 watch 옆 구 안내", _e164 == "완산구에서 '에코시티' 거래를 못 찾았어요. 같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요. 지역을 '전주시 덕진구'로 넣어 다시 add 해 주세요")
 
+# R165 새 기능: watch summary 2·summary 래미안·summary 수성구로 한 단지(지역)만, 줄 앞에 list 번호, 「summary 2」 한 덩어리도
+_it165 = [{"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}, {"area": "노원구", "apt": "상계주공7", "size": 41},
+          {"area": "대구 수성구", "apt": "수성효성해링턴플레이스", "size": 84}]
+_n165 = lambda *a: [n for n, _ in _wt.summary_pick(list(a), _it165)]
+check("R165 summary 고르기: 없음=전부·번호·2번·이름 일부·띄어쓴 이름·지역+이름·지역만",
+      _n165() == [1, 2, 3] and _n165("3", "1") == [1, 3] and _n165("2번") == [2] and _n165("래미안") == [1]
+      and _n165("상계", "주공7") == [2] and _n165("마포구", "래미안") == [1] and _n165("수성구") == [3] and _n165("대구") == [3])
+def _e165(*a):
+    try: _wt.summary_pick(list(a), _it165); return ""
+    except SystemExit as e: return str(e)
+check("R165 summary 없는 번호·이름·지역 안내에 번호 목록",
+      "9번은 목록에 없어요" in _e165("9") and "감시 목록에 없는 단지예요: 노원구 래미안" in _e165("노원구", "래미안")
+      and _e165("강남구").startswith("강남구에는 감시 중인 단지가 없어요") and "\n2. 노원구 상계주공7 41㎡" in _e165("없는단지"))
+check("R165 summary 줄 앞 list 번호(번호 없으면 「- 」 그대로)",
+      _wt.summary_line(_it45, _rows45, num=2).startswith("2. ") and _wt.summary_line(_it45, _rows45).startswith("- "))
+import json as _js165, tempfile as _tf165
+_h165 = _tf165.mkdtemp(); (pathlib.Path(_h165) / ".config" / "k-realestate").mkdir(parents=True)
+(pathlib.Path(_h165) / ".config" / "k-realestate" / "watch.json").write_text(_js165.dumps(_it165, ensure_ascii=False), encoding="utf-8")
+_rc, _o = _run90(str(_root / "scripts" / "watch.py"), "summary 9", home=_h165)
+check("R165 「summary 9」 한 덩어리도 명령으로(모르는 명령 X)", _rc == 1 and "9번은 목록에 없어요" in _o and "모르는 명령" not in _o)
+check("R165 문서: 사용법·situations·README에 summary 번호", "summary [번호|단지명]" in _wt.USAGE
+      and "`watch.py summary 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+      and "python3 watch.py summary 2 " in (_repo / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
