@@ -1947,5 +1947,18 @@ check("R131 find --min-ratio 1.5 → 헷갈려요(못 읽었어요 X)", "헷갈�
 _g132 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**은행 위험가중치 상향")[1].split("\n\n")[0]
 check("R132 용어 위험가중치 3주택·새 대출만", "3주택" in budget.R["bank_capital_note"] and "3주택" in _g132 and "새 대출에만" in _g132)
 check("R132 규칙 출처 중복 없음·12-10 발표 출처", len(set(budget.R["sources"])) == len(budget.R["sources"]) and any("2026/12/10" in u or "20261210" in u for u in budget.R["sources"]))
+# R133 스크립트 정확성: 도 줄임말(경남·충북) 지역 찾기, 청약 주소의 광주·전남 통합 전후·도 줄임말·인천 개편 구, 짐작 이름 중복
+from rt import resolve_sgg as _rs133, suggest_sgg as _sg133
+check("R133 경남 김해·충북 청주·경북 포항 북구 찾음", _rs133("경남 김해") == [("48250", "경상남도 김해시")]
+      and len(_rs133("충북 청주")) == 4 and _rs133("경북 포항 북구")[0][0] == "47113" and _rs133("충남 천안")[0][1].startswith("충청남도"))
+check("R133 짐작 이름 중복 없음", len(set(_sg133("김혜"))) == len(_sg133("김혜")))
+check("R133 청약 '광주'가 통합 후 주소(광주 구만)", addr_match("광주", "전남광주통합특별시 북구 용두동 296-1") and addr_match("광주 광산구", "전남광주통합특별시 광산구 하산동")
+      and not addr_match("광주", "전남광주통합특별시 광양시 중동") and addr_match("광주광역시", "전남광주통합특별시 남구 x"))
+check("R133 청약 도 줄임말·통합 전 주소", addr_match("경남 창원", "경상남도 창원시 성산구") and addr_match("충북", "충청북도 청주시")
+      and addr_match("전남", "전라남도 여수시 소호동") and addr_match("전남광주통합특별시", "광주광역시 서구 마륵동"))
+check("R133 청약 인천 옛 구 → 새 구", addr_match("인천 서구", "인천광역시 서해구 청라동") and addr_match("인천 중구", "인천광역시 영종구 운서동")
+      and not addr_match("서구", "인천광역시 서해구 청라동") and not addr_match("광주광역시", "경기도 광주시 탄벌동"))
+check("R133 '광주' 섞임 안내", _sb.mixed_gwangju_note("광주", [{"addr": "경기도 광주시 x"}, {"addr": "전남광주통합특별시 북구 y"}])
+      and not _sb.mixed_gwangju_note("광주", [{"addr": "경기도 광주시 x"}]) and not _sb.mixed_gwangju_note("경기 광주", [{"addr": "경기도 광주시 x"}, {"addr": "전남광주통합특별시 북구"}]))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

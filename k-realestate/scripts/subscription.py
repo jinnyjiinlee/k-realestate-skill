@@ -3,7 +3,7 @@
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped
-from rt import LAND_LEASE_NOTE, find_sgg, suggest_sgg
+from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
@@ -18,13 +18,40 @@ def _all(url, cond, cache_days, per=500):
         if not got or len(rows) >= int(j.get("matchCount", 0)): return rows
         page += 1
 
+PROVINCE_SHORT = {"경남": "경상남도", "경북": "경상북도", "충남": "충청남도", "충북": "충청북도", "전남": "전라남도", "전북": "전라북도"}
+OLD_GWANGJU_GU = {"동구", "서구", "남구", "북구", "광산구"}   # 전남광주통합특별시 안의 옛 광주광역시 구
+
+def addr_parts(addr):
+    """대표 주소(첫 쉼표 앞)의 낱말. 2026년 광주·전남 통합 전후 주소가 서로 찾아지게 옛·새 시·도 이름을 덧붙인다:
+    '전남광주통합특별시 북구' → +광주광역시, '전남광주통합특별시 광양시' → +전라남도, '광주광역시'·'전라남도' → +전남광주통합특별시."""
+    parts = addr.split(",")[0].split()
+    if parts and parts[0] == "전남광주통합특별시":
+        parts.append("광주광역시" if len(parts) > 1 and parts[1] in OLD_GWANGJU_GU else "전라남도")
+    elif parts and parts[0] in ("광주광역시", "전라남도"): parts.append("전남광주통합특별시")
+    return parts
+
+def word_variants(t, toks):
+    """낱말 하나로 맞춰 볼 이름들: 그대로, '서울시'·'제주도'의 시·도 뗀 꼴, '경남' → 경상남도,
+    인천 옛 구(서구) → 2026-07 개편 새 구(서해구·검단구). 새 구로 옛 주소를 찾는 건 동마다 갈라져 넣지 않는다."""
+    v = [t]
+    if len(t) > 2 and t.endswith(("시", "도")): v.append(t[:-1])
+    if t in PROVINCE_SHORT: v.append(PROVINCE_SHORT[t])
+    if ("인천", t) in RENAMED and any(x.startswith("인천") for x in toks): v += RENAMED[("인천", t)]
+    return v
+
 def addr_match(word, addr):
-    """모든 낱말이 주소에 있어야 한다. '서울시'·'제주도'처럼 줄임말 뒤 '시·도'는 떼고도 본다.
+    """모든 낱말이 주소에 있어야 한다(word_variants의 다른 이름도 인정).
     주소는 첫 쉼표 앞(대표 주소)만 본다: '인천광역시 계양구 귤현동, …, 서울특별시 강서구 오곡동 일원'이 서울로 잡히지 않게.
     낱말 앞부분으로 맞춘다: '대구'가 '부산광역시 해운대구'에 걸리지 않게."""
-    parts = addr.split(",")[0].split()
-    def hit(t): return any(p.startswith(t) for p in parts)
-    return all(hit(t) or (len(t) > 2 and t.endswith(("시", "도")) and hit(t[:-1])) for t in word.split())
+    parts, toks = addr_parts(addr), word.split()
+    return all(any(p.startswith(v) for v in word_variants(t, toks) for p in parts) for t in toks)
+
+def mixed_gwangju_note(word, out):
+    """'광주'만 넣으면 경기도 광주시와 옛 광주광역시 공고가 섞인다: 둘 다 나왔을 때 한 줄. 아니면 None."""
+    if word.split() != ["광주"]: return None
+    gg = {n["addr"].startswith("경기") for n in out}
+    return ("참고: '광주'에 경기도 광주시와 옛 광주광역시(전남광주통합특별시) 공고가 같이 나왔어요. "
+            "하나만 보려면 '경기 광주' 또는 '광주광역시'로 넣어 주세요") if gg == {True, False} else None
 
 def house_type(t):
     """'084.9800A' → '84A' (전용 84㎡ A타입)"""
@@ -132,6 +159,7 @@ def main(argv):
     for n in out[MAX_COMPETITION:]:   # 11번째부터는 API를 아끼느라 경쟁률을 안 붙인다: 비어 있는 이유를 같이 적는다
         n["competition_note"] = (f"경쟁률은 최근 공고 {MAX_COMPETITION}곳까지만 붙였어요. "
                                  "이 공고는 url의 청약홈 페이지에서 보거나, 지역을 좁히거나 --months를 줄여 다시 찾아 주세요")
+    if mixed_gwangju_note(words[0], out): print(mixed_gwangju_note(words[0], out), file=sys.stderr)
     print(json.dumps(out or {"results": [], "note": empty_note(words[0], months)}, ensure_ascii=False, indent=1))
     return 0
 

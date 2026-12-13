@@ -11,7 +11,10 @@ EP = {"trade": f"{BASE}/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
 
 ALIASES = {"광주광역시": "전남광주통합특별시", "전라남도": "전남광주통합특별시", "전남": "전남광주통합특별시",
            "서울시": "서울특별시", "부산시": "부산광역시", "대구시": "대구광역시", "인천시": "인천광역시",
-           "대전시": "대전광역시", "울산시": "울산광역시", "세종시": "세종특별자치시", "제주도": "제주특별자치도"}
+           "대전시": "대전광역시", "울산시": "울산광역시", "세종시": "세종특별자치시", "제주도": "제주특별자치도",
+           # 도 줄임말: '경남 김해'·'충북 청주'가 「못 찾았어요」가 되지 않게(전북·강원은 앞부분으로 이미 맞는다)
+           "경남": "경상남도", "경북": "경상북도", "충남": "충청남도", "충북": "충청북도",
+           "강원도": "강원특별자치도", "전라북도": "전북특별자치도"}
 
 # 2026-07 인천 행정구역 개편: 옛 이름 → 새 구
 RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"): ["제물포구", "영종구"], ("인천", "동구"): ["제물포구"]}
@@ -100,6 +103,7 @@ def suggest_sgg(word, n=3):
         last[jamo(w)] = w
         if len(w) > 2 and word[-1:] not in "구시군": last.setdefault(jamo(w[:-1]), w)
     close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n, cutoff=0.75)]
+    close = list(dict.fromkeys(close))   # '김해시'와 끝말 뗀 '김해'가 같은 곳을 두 번 내지 않게
     return [m for w in close for m in names if m.split()[-1] == w][:n]
 
 def resolve_sgg(query):
