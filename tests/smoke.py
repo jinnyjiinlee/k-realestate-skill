@@ -3291,6 +3291,15 @@ _su304 = open("k-realestate/rules/setup.md", encoding="utf-8").read()
 check("R304 README 지우기에 원본 폴더·리포트 폴더", "rm -rf ~/k-realestate-skill" in _rd304 and "$HOME\\k-realestate-skill" in _rd304 and "k-realestate-reports/" in _rd304)
 check("R304 setup.md 지우기·SKILL 포인터", "## 스킬 지우기" in _su304 and "rm -rf ~/.claude/skills/k-realestate" in _su304 and "rm -rf ~/k-realestate-skill" in _su304 and "업데이트·삭제는 `rules/setup.md`" in open("k-realestate/SKILL.md", encoding="utf-8").read())
 
+# R305 용어·원칙: 원칙의 지역 흐름 정의 한 번(시·군 포함, 「구 전체」 반복 X)·계약 전 중개사 등록·매도인 본인 확인·양도세 용어 이름
+_p305 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+_c305 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_s305 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_g305 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R305 원칙 지역 1년 흐름 정의(시·군)·구 전체 반복 X", "구 전체" not in _p305 and "「지역 1년 흐름」 = analyze.py" in _p305 and "시·군" in _p305.split("「지역 1년 흐름」")[1][:80])
+check("R305 계약 전 중개사 등록·매도인 본인 확인", "국가공간정보포털" in _c305 and "매도인 본인 확인" in _c305 and "인감증명서" in _c305)
+check("R305 situations 용어 참조 이름이 용어집 제목과 같음", all(f"**{n}" in _g305 for n in re.findall(r"「([^」]+)」", " ".join(re.findall(r"glossary\.md`((?:[ ·]?「[^」]+」)+)", _s305 + _c305)))))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
