@@ -3,7 +3,7 @@
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
 import copy, datetime, itertools, json, sys
-from common import SKILL_DIR, KoParser, count, man, num
+from common import SKILL_DIR, KoParser, count, josa, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
@@ -143,6 +143,9 @@ def max_price(a):
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)
     return int(lo // 100) * 100   # 내림: 반올림하면 살 수 없는 가격이 나올 수 있다
 
+# 이보다 작으면 만원 단위를 억·천만 원으로 착각한 입력으로 본다(--cash 3 = 3만 원, --income 6 = 연 6만 원)
+TINY = {"--cash": 100, "--income": 500, "--price": 3000}
+
 # 취득세·감면·중개보수 계산 근거(답장 출처 줄에 그대로 쓴다, 지어낸 출처 방지)
 ACQ_SOURCE = "지방세법·지방세특례제한법·공인중개사법 시행규칙(법제처 law.go.kr)"
 
@@ -225,13 +228,10 @@ def stress_type_note(a, out):
     return ("DSR 한도는 변동금리 기준으로 가산금리를 더해 가장 보수적으로 계산했어요. "
             "5년 혼합형·주기형 금리는 가산을 덜 받아서 한도가 조금 더 나올 수 있으니 은행 사전심사에서 금리 유형별로 확인하세요")
 
-# 이보다 작으면 만원 단위를 억·천만 원으로 착각한 입력으로 본다(--cash 3 = 3만 원, --income 6 = 연 6만 원)
-TINY = {"--cash": 100, "--income": 500, "--price": 3000}
-
 def unit_note(a):
     """금액이 말이 안 되게 작으면 단위 안내 한 줄. 0은 '없음'으로 본다."""
     vals = {"--cash": a.cash, "--income": a.income, "--price": a.price or 0}
-    tiny = [f"{k} {v:g}은 {v:g}만 원" for k, v in vals.items() if 0 < v < TINY[k]]
+    tiny = [f"{k} {v:g}{josa(f'{v:g}', '은', '는')} {v:g}만 원" for k, v in vals.items() if 0 < v < TINY[k]]
     if not tiny: return None
     return (f"{', '.join(tiny)}으로 계산했어요. 금액은 만원 단위라 3억이면 30000 또는 3억, "
             "연봉 6천만 원이면 6000으로 넣어 주세요")

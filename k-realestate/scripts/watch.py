@@ -177,8 +177,7 @@ def complex_pick(item, fix_name=False):
         if alt:
             city, gu = alt["region"].split()[-2:]
             more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
-        elif several_names(item["apt"]):   # '래미안푸르지오, 마포자이'를 한 칸에
-            parts = several_names(item["apt"])
+        elif parts := several_names(item["apt"]):   # '래미안푸르지오, 마포자이'를 한 칸에
             more = ". " + several_names_msg(parts, f'python3 watch.py add "{item["area"]}" "{parts[0]}" {item["size"]:g}')
         elif cands: more = f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})'
         else:   # analyze와 같이 거래 많은 단지로 이름 고르는 길을 준다
@@ -426,7 +425,7 @@ def baseline(it):
     except SystemExit as e:   # 키 없음·접속 끊김: 등록은 하고 이름 확인은 처음 실행할 때
         return f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
 
-def split_spaced(args):
+def split_add_args(args):
     """따옴표 없이 띄어 쓴 add 인자 → [지역, 단지명, 전용㎡]. 앞 두 낱말을 합친 지역이 앞 낱말 하나보다 좁게 잡히면
     (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84)."""
     if len(args) > 3:
@@ -440,7 +439,7 @@ def cmd_add(items, args, dong=None):
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
     if len(args) == 1: raise SystemExit(f"단지 이름과 전용면적(㎡)이 빠졌어요. 지역 뒤에 차례로 넣어 주세요. {example}")
     if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
-    if len(args) > 3: args = split_spaced(args)
+    if len(args) > 3: args = split_add_args(args)
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
     it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}

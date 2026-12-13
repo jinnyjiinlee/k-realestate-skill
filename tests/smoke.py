@@ -1539,9 +1539,9 @@ _sit96 = pathlib.Path(budget.__file__).resolve().parent.parent.joinpath("rules/s
 check("R96 외국인 토허 기간 2027-08-25", "2027-08-25" in _sit96 and "2027-08-25" in budget.R["foreign_permit_note"])
 
 # R97: watch add 띄어 쓴 지역(창원 성산구)·같은 이름 단지 여러 동이면 동 고정(--dong)·같은 구 다른 표기 중복, 청약 경쟁률 10곳 넘는 공고·접수 당일
-check("R97 watch add 띄어 쓴 지역 합치기", _wt.split_spaced(["창원", "성산구", "대동", "84"]) == ["창원 성산구", "대동", "84"]
-      and _wt.split_spaced(["서울", "중구", "남산", "타운", "59"]) == ["서울 중구", "남산 타운", "59"])
-check("R97 지역 아닌 낱말은 단지 이름으로", _wt.split_spaced(["마포구", "마포", "래미안", "푸르지오", "84"]) == ["마포구", "마포 래미안 푸르지오", "84"])
+check("R97 watch add 띄어 쓴 지역 합치기", _wt.split_add_args(["창원", "성산구", "대동", "84"]) == ["창원 성산구", "대동", "84"]
+      and _wt.split_add_args(["서울", "중구", "남산", "타운", "59"]) == ["서울 중구", "남산 타운", "59"])
+check("R97 지역 아닌 낱말은 단지 이름으로", _wt.split_add_args(["마포구", "마포", "래미안", "푸르지오", "84"]) == ["마포구", "마포 래미안 푸르지오", "84"])
 check("R97 같은 구 다른 표기는 이미 감시 중", _wt.already_watching([{"area": "노원구", "apt": "가", "size": 59}], {"area": "서울 노원구", "apt": "가", "size": 59})
       and not _wt.already_watching([{"area": "노원구", "apt": "가", "size": 59, "dong": "상계동"}], {"area": "노원구", "apt": "가", "size": 59, "dong": "중계동"}))
 check("R97 동 고정은 이름표·기준 키에", _wt.label({"area": "성산구", "apt": "대동", "size": 84, "dong": "사파동"}) == "성산구 대동(사파동) 84㎡"
@@ -2870,8 +2870,8 @@ check("R257 분양가상한제 용어·분양권에서 연결", "**분양가상�
 check("R257 확정일자 이중 부정 문장 없음", "경기도 밖 도의 군 지역만 빼고" not in _g257)
 check("R257 원칙 23 일시적 2주택 2년은 2026-08-04 이후", "2026-08-04 이후 조정대상지역" in (_root / "rules" / "principles.md").read_text(encoding="utf-8"))
 # R258 에러·예외: 띄어 쓴 여러 지역은 나누되 한 지역(수원 영통)은 그대로, 「국평」 = 84, 못 읽은 면적 조사, rates 통화만 쓰면 --fx 안내
-check("R258 띄어 쓴 여러 지역 나눔", _fd.split_spaced(["마포구 서대문구"]) == ["마포구", "서대문구"] and _fd.split_spaced(["수원 영통"]) == ["수원 영통"]
-      and _fd.split_spaced(["마포구 마표구"]) == ["마포구 마표구"])
+check("R258 띄어 쓴 여러 지역 나눔", _fd.split_area_words(["마포구 서대문구"]) == ["마포구", "서대문구"] and _fd.split_area_words(["수원 영통"]) == ["수원 영통"]
+      and _fd.split_area_words(["마포구 마표구"]) == ["마포구 마표구"])
 check("R258 국평·국민평형 = 84", _an.parse_area("국평") == 84 and _an.parse_area("국민 평형") == 84)
 def _msg258(f, *a):
     try: f(*a)
@@ -2886,6 +2886,28 @@ check("R258 rates 통화만 → --fx 안내·모르는 옵션", "--fx usd" in _r
 _sit259 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R259 작업 알림 조회 끝·구분선 금지", "「조회를 마쳤어요」·구분선도 X" in skill)
 check("R259 평형 보기 가까운 순 4개", "가까운 순으로 4개까지" in _sit259 and "가까운 순 4개까지" in skill)
+# R260: 코드 품질 - 같은 이름 다른 동작 함수 금지·상수는 쓰기 전에·죽은 except 없음
+import ast as _ast260, collections as _co260
+_dir260 = pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "scripts"
+_defs260 = _co260.defaultdict(list)
+for _f in _dir260.glob("*.py"):
+    for _n in _ast260.parse(_f.read_text(encoding="utf-8")).body:
+        if isinstance(_n, _ast260.FunctionDef): _defs260[_n.name].append(_f.name)
+_dup260 = {k: v for k, v in _defs260.items() if len(v) > 1 and k not in ("main", "check_args", "fetch")}
+check("R260 스크립트끼리 같은 이름 함수 없음", not _dup260)
+_bsrc260 = (_dir260 / "budget.py").read_text(encoding="utf-8")
+check("R260 TINY는 report보다 먼저", _bsrc260.index("TINY = ") < _bsrc260.index("def report("))
+check("R260 load_spec 인코딩 except 한 번", (_dir260 / "report.py").read_text(encoding="utf-8").count("except UnicodeDecodeError") == 1)
+import report as _rp260, tempfile as _tf260
+with _tf260.TemporaryDirectory() as _d260:
+    _bad260 = pathlib.Path(_d260) / "s.json"; _bad260.write_bytes("{\"a\": \"한\"}".encode("cp949"))
+    try: _rp260.load_spec(_bad260); _m260 = ""
+    except SystemExit as e: _m260 = str(e)
+check("R260 UTF-8 아닌 spec 친절한 한 줄", "UTF-8로 저장한" in _m260)
+from common import josa as _js260, ro as _ro260
+check("R260 숫자 조사", [_js260(w, "은", "는") for w in ("2", "3", "10", "0", "84")] == ["는", "은", "은", "은", "는"]
+      and [_ro260(w) for w in ("7", "3", "2")] == ["로", "으로", "로"])
+check("R260 unit_note 「2는」", "--cash 2는 2만 원" in (budget.unit_note(ns(cash=2)) or ""))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

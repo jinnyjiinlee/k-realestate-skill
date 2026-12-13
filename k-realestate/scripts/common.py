@@ -259,20 +259,21 @@ class KoParser(argparse.ArgumentParser):
         super().__init__(*a, **k); self.example = example
         self._optionals.title = "옵션"   # 3.9 'optional arguments', 3.10+ 'options' 둘 다 한국어로
         self.add_argument("-h", "--help", action="help", help="이 사용법을 보여줘요")
+    def _opts(self): return [o for a in self._actions for o in a.option_strings]   # 이 파서가 받는 옵션 이름 전부
     def parse_args(self, args=None, namespace=None):
         if args is None:   # error()·find.py가 sys.argv를 다시 보니 나눈 것을 sys.argv에도 반영
-            known = [o for a in self._actions for o in a.option_strings]
+            known = self._opts()
             sys.argv[1:] = split_lumped(sys.argv[1:], known)
         return super().parse_args(args, namespace)
     def format_usage(self): return super().format_usage().replace("usage:", "사용법:", 1)
     def format_help(self): return super().format_help().replace("usage:", "사용법:", 1)
     def _unknown_msg(self, bad):
         """모르는 옵션(값은 빼고) + 쓸 수 있는 옵션 목록 + 가장 비슷한 옵션 하나."""
-        known = [o for a in self._actions for o in a.option_strings if o.startswith("--") and o != "--help"]
+        known = [o for o in self._opts() if o.startswith("--") and o != "--help"]
         return f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}"
     def error(self, message):
         m = re.search(r"required: (.+)", message)
-        known = [o for a in self._actions for o in a.option_strings]
+        known = self._opts()
         stray_opts = [w for w in sys.argv[1:] if w.startswith("--") and not _is_known_opt(w, known)]
         if m and stray_opts:   # --budget 9억처럼 이름을 잘못 쓰면 「빠졌어요」보다 「모르는 옵션」이 먼저다
             msg = self._unknown_msg(stray_opts) + f"\n그래서 꼭 넣어야 할 옵션이 빠진 걸로 나와요: {m.group(1)}"
@@ -301,13 +302,19 @@ def eok(man):
     e, r = divmod(n, 10000)
     return f"{e}억 {r:,}만" if e and r else (f"{e}억" if e else f"{r:,}만")
 
+def _last_sound(word):
+    """조사를 고를 끝 글자. 숫자는 읽는 소리로 바꾼다('2' → '이', '84' → '사', '10' → '십')."""
+    w = str(word).strip()
+    c = w[-1:]
+    if c.isdigit(): return "십" if c == "0" and w[:-1].rstrip("0.").isdigit() else "영일이삼사오육칠팔구"[int(c)]
+    return c
+
 def josa(word, after_batchim, otherwise):
-    """한글 조사 고르기: 끝 글자에 받침이 있으면 앞 것('울릉군'+'은'), 없으면 뒤 것('현대'+'가'). 한글이 아니면 뒤 것."""
-    c = str(word).strip()[-1:]
+    """한글 조사 고르기: 끝 글자에 받침이 있으면 앞 것('울릉군'+'은', '3'+'은'), 없으면 뒤 것('현대'+'가', '2'+'는'). 한글·숫자가 아니면 뒤 것."""
+    c = _last_sound(word)
     return after_batchim if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else otherwise
 
-
 def ro(word):
-    """'으로'/'로' 고르기: 받침이 있으면 '으로'('래미안'+'으로'), 없거나 ㄹ 받침이면 '로'('센트레빌'+'로')."""
-    c = str(word).strip()[-1:]
+    """'으로'/'로' 고르기: 받침이 있으면 '으로'('래미안'+'으로'), 없거나 ㄹ 받침이면 '로'('센트레빌'+'로', '7'+'로')."""
+    c = _last_sound(word)
     return "로" if not ("가" <= c <= "힣") or (ord(c) - 0xAC00) % 28 in (0, 8) else "으로"

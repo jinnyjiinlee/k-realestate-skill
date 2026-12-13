@@ -405,7 +405,6 @@ def load_spec(src):
     except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
     if not text.strip(): raise SystemExit(f"spec 파일이 비어 있어요: {src}. analyze.py 결과를 넣어 다시 저장해 주세요{SPEC_HELP}")
     try: spec = json.loads(text)
-    except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
     except json.JSONDecodeError as e:
         raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄 {e.colno}번째 글자 근처). "
                          "쉼표 빠짐·따옴표 짝·마지막 쉼표를 확인해 주세요")
