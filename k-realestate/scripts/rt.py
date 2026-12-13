@@ -19,6 +19,8 @@ RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"
 class AmbiguousRegion(Exception):
     def __init__(self, query, cands, note="", guess=()):
         self.cands = cands
+        # JSON candidates에 낼 이름: 겹치는 지역들, 없으면 오타 짐작(「혹시 마포구?」라고 하고 candidates가 비면 보기를 못 만든다)
+        self.names = [n for _, n in cands] or list(guess)
         if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
         elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
                            + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8 else ""))
@@ -31,12 +33,12 @@ def load_sgg():
     """data/sgg.json(시군구 코드 → 이름). 한 실행에서 여러 번 불러도 파일은 한 번만 읽는다."""
     return json.loads((DATA_DIR / "sgg.json").read_text(encoding="utf-8"))
 
-def exit_candidates(msg, cands):
-    """지역을 하나로 못 정했을 때 CLI 공통 형식(JSON error + candidates, 종료코드 2)으로 끝낸다."""
-    print(json.dumps({"error": msg, "candidates": [n for _, n in cands]}, ensure_ascii=False, indent=1))
+def exit_candidates(msg, names):
+    """지역을 하나로 못 정했을 때 CLI 공통 형식(JSON error + candidates 이름 목록, 종료코드 2)으로 끝낸다."""
+    print(json.dumps({"error": msg, "candidates": list(names)}, ensure_ascii=False, indent=1))
     raise SystemExit(2)
 
-def exit_ambiguous(e): exit_candidates(str(e), e.cands)
+def exit_ambiguous(e): exit_candidates(str(e), e.names)
 
 def _tokens(query):
     toks = [ALIASES.get(t, t) for t in query.split()]

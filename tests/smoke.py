@@ -1643,5 +1643,21 @@ check("R106 트리거 가격 적정·등기부", "이 가격 비싼 거야?" in 
 check("R106 필요 현금 제목이 가격 있는 경우와 맞음", "가격·지역이 아직 없을 때" not in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 check("R106 손계산 금지는 한 곳에", _s106.count("손계산") == 1 and _s106.count("다시 계산하지") == 0)
 
+# R107 스크립트 정확성: 전세 월별은 받은 12개월만(밖의 달을 n 0으로 적지 않음), 지역 오타면 candidates에 짐작 이름
+_ms107 = _rt.months_back(36)
+_jm107 = _an.jeonse_monthly([], _ms107)
+check("R107 전세 월별은 최근 12개월만", len(_jm107) == 12 and _jm107[-1]["ym"] == _ms107[0] and _jm107[0]["ym"] == _ms107[11])
+try: resolve_sgg("마표구"); _e107 = None
+except AmbiguousRegion as e: _e107 = e
+check("R107 지역 오타 candidates = 혹시 이름", _e107 is not None and _e107.names == ["서울특별시 마포구"] and "혹시 서울특별시 마포구" in str(_e107))
+_o107 = io.StringIO()
+with contextlib.redirect_stdout(_o107):
+    try: _rt.exit_ambiguous(_e107)
+    except SystemExit as e: _c107 = e.code
+check("R107 exit_ambiguous JSON에 후보 이름", _c107 == 2 and _j.loads(_o107.getvalue())["candidates"] == ["서울특별시 마포구"])
+try: resolve_sgg("중구"); _e107b = None
+except AmbiguousRegion as e: _e107b = e
+check("R107 겹치는 구는 후보 그대로", _e107b is not None and "서울특별시 중구" in _e107b.names and len(_e107b.names) >= 5)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

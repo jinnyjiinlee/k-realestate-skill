@@ -32,7 +32,7 @@ def resolve_region(q):
         if not e.cands or not same_rules(e.cands): exit_ambiguous(e)
         hits = e.cands   # '서울'·'부산'·'인천 서구'처럼 여러 구여도 대출 규칙이 같으면 그대로 계산
     if not same_rules(hits):
-        exit_candidates(f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요", hits)
+        exit_candidates(f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요", [n for _, n in hits])
     if len(hits) == 1: return hits[0]
     same = itertools.takewhile(lambda w: len(set(w)) == 1, zip(*(n.split() for _, n in hits)))
     head = " ".join(w[0] for w in same) or q   # 앞에서부터 같은 낱말: '경상남도 창원시'

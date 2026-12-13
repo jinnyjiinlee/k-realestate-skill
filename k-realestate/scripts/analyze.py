@@ -198,7 +198,7 @@ def not_found(where, apt_q, months, cands):
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
     try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
-    except AmbiguousRegion as e: return {"error": str(e), "candidates": [n for _, n in e.cands]}
+    except AmbiguousRegion as e: return {"error": str(e), "candidates": e.names}
     trades = sale_rows(collect("trade", code, months))
     if not trades:
         return {"error": f"{sgg_name}에는 최근 {months}개월 아파트 매매 신고가 한 건도 없어요. --months를 늘리거나 이웃 지역을 넣어 보세요",
@@ -232,11 +232,11 @@ def fresh_jeonse(rent_rows, names, area, dong=None, seqs=()):
             and area_type(r) == area and r.get("contractType") != "갱신"]
 
 def jeonse_monthly(rows, ms):
-    """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근, ms와 같은 길이). 전월세를 받지 않은 달(최근 12개월 밖)·
-    신고가 없는 달은 median None(그래프에서 그 구간은 선이 없어요)."""
+    """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근). 전월세를 받은 최근 12개월만 낸다(그 밖의 달을 n 0으로 적으면
+    「2024년엔 전세 0건」으로 읽혀서). 신고가 없는 달은 median None(그래프에서 그 구간은 점선)."""
     by = {}
     for r in rows: by.setdefault(r["ym"], []).append(to_num(r["deposit"]))
-    return [{"ym": m, "median": med_won(by.get(m, [])), "n": len(by.get(m, []))} for m in reversed(ms)]
+    return [{"ym": m, "median": med_won(by.get(m, [])), "n": len(by.get(m, []))} for m in reversed(ms[:JEONSE_LINE_MONTHS])]
 
 JEONSE_TREND_MIN = 2   # 앞 3달·최근 3달에 새 전세가 이만큼은 있어야 흐름을 낸다
 
