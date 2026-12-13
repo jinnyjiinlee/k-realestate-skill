@@ -65,14 +65,14 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    ```
 
    윈도우(PowerShell)는 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기)의 PowerShell 명령을 써요(git이 없으면 그 아래 ZIP 명령). 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령이에요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요). PowerShell은 앞 줄이 실패해도 다음 줄을 치니, 한 줄씩 쳐서 오류가 나면 거기서 멈추고 오류 첫 줄을 전해요
-4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 바로 5번(doctor 점검)으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 아래 [2. 공공데이터포털 인증키 받기](#2-공공데이터포털-인증키-받기-무료) 4번의 PowerShell 줄. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 그 4번의 리눅스 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
+4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 바로 5번(doctor 점검)으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 [2단계](#2-공공데이터포털-인증키-받기-무료) 4번의 맥·리눅스 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
    ```
 
 5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요(윈도우 PowerShell은 파이썬에 넘기는 `~`를 홈 폴더로 바꿔 주지 않으니 `python "$HOME\.claude\skills\k-realestate\scripts\doctor.py"`). 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
-6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄의 API 이름을 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요
+6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄의 API 이름을 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요. 그 밖의 「안 됨」(키 모양·접속 실패·스킬 폴더 위치)은 그 줄의 안내대로 고친 뒤 5번을 다시 돌려요
 
 </details>
 
@@ -80,16 +80,21 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 이미 Claude Code와 파이썬이 있는 맥·리눅스라면 이게 전부예요. 처음이거나 윈도우면 아래 [설치 (10분)](#설치-10분)를 따라 하세요. 예전에 받은 적이 있으면 `git clone`이 「already exists」로 멈추니 [업데이트](#업데이트) 명령을 쓰세요.
 
+1. 스킬 넣기(홈 폴더에 받아요). 맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」를 누르고, 끝난 뒤 같은 줄을 다시 쳐요
+
 ```bash
-# 1. 스킬 넣기 (홈 폴더에 받아요)
-cd ~ && git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
-mkdir -p ~/.claude/skills && cp -r k-realestate-skill/k-realestate ~/.claude/skills/
+cd ~ && git clone https://github.com/jinnyjiinlee/k-realestate-skill.git && mkdir -p ~/.claude/skills && cp -r k-realestate-skill/k-realestate ~/.claude/skills/
+```
 
-# 2. data.go.kr에서 받은 인증키를 복사한 뒤 저장 (맥. 윈도우·리눅스는 아래 2단계 4번)
-mkdir -p ~/.config/k-realestate
-pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
+2. 인증키 저장: data.go.kr에서 키를 받아 두고([2단계](#2-공공데이터포털-인증키-받기-무료) 1~3번), 아래 줄을 먼저 쳐요. 「인증키 붙여넣고 엔터:」가 나오면 그때 키를 복사해 붙여넣고 엔터를 눌러요(화면에는 안 보여요). 키를 먼저 복사해 두면 명령을 복사할 때 클립보드가 바뀌어서 이 순서여야 해요
 
-# 3. 점검: 마지막 줄이 「다 됐어요」면 끝
+```bash
+mkdir -p ~/.config/k-realestate && printf '인증키 붙여넣고 엔터: ' && read -rs KEY && echo && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY && chmod 600 ~/.config/k-realestate/data_go_kr.key
+```
+
+3. 점검: 마지막 줄이 「다 됐어요」면 끝
+
+```bash
 python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 ```
 
@@ -190,17 +195,17 @@ python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 
 Claude Code에서 쓰는 스킬이에요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요. 맥에서 확인했고, 파이썬 기본 기능만 써서 윈도우·리눅스도 같은 방법으로 돼요. Python 3.9 이상이 필요하고, 따로 설치할 라이브러리는 없어요.
 
-먼저 터미널에서 파이썬이 있는지 봐요.
+먼저 터미널을 열어요(맥은 ⌘+스페이스로 「터미널」 검색, 윈도우는 시작 메뉴에서 「PowerShell」). 그리고 파이썬이 있는지 봐요. `Python 3.9` 이상이 나오면 돼요.
 
 ```bash
-python3 --version     # Python 3.9 이상이면 돼요
+python3 --version
 ```
 
 맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」를 누르고 끝난 뒤 다시 치면 돼요. 윈도우는 [python.org](https://www.python.org/downloads/)에서 설치하고(설치 첫 화면에서 「Add python.exe to PATH」 체크), `python3` 대신 `python`으로 쳐요. `python`을 쳤는데 Microsoft Store가 열리거나 「Python was not found」가 나오면 아직 설치가 안 된 거예요.
 
 ### 1. 스킬 폴더에 넣기
 
-홈 폴더에 받아 두면 나중에 업데이트할 때 찾기 쉬워요. `git`이 없으면 아래 「git이 없으면: ZIP으로 받기」 명령을 쓰거나, 이 페이지 위쪽 「Code → Download ZIP」으로 받아 홈 폴더에 압축을 풀고 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 아래 `git clone` 줄만 빼고 치면 돼요.
+홈 폴더에 받아 두면 나중에 업데이트할 때 찾기 쉬워요. `git`이 없으면 아래 「git이 없으면: ZIP으로 받기」 명령을 쓰거나, 이 페이지 위쪽 「Code → Download ZIP」으로 받아요. 받은 파일을 풀면 나오는 `k-realestate-skill-main` 폴더(보통 「다운로드」 폴더에 있어요)를 홈 폴더로 옮기고 이름을 `k-realestate-skill`로 바꾼 뒤, 아래에서 `git clone` 줄만 빼고 치면 돼요.
 
 ```bash
 cd ~
@@ -260,29 +265,21 @@ Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
    | 선택 | 법정동코드 (지역 코드 갱신용) | 행정안전부 |
 
 3. 마이페이지 → **개인 API 인증키**에서 「일반 인증키(Encoding)」를 복사해요. Decoding 키를 넣어도 돼요. 앞에 「Encoding」 같은 글자가 같이 복사돼도 키만 골라 읽어요
-4. 키를 파일 한 줄로 저장해요(대화창에 붙여넣지 않아도 돼요)
+4. 키를 파일 한 줄로 저장해요(대화창에 붙여넣지 않아도 돼요). 아래 명령을 **먼저** 치고, 「인증키 붙여넣고 엔터:」가 나오면 그때 키를 복사해 붙여넣고 엔터를 눌러요. 키를 먼저 복사해 두면 명령을 복사할 때 클립보드가 바뀌어서 이 순서여야 해요
 
-맥 (복사해 둔 키를 바로 저장):
-
-```bash
-mkdir -p ~/.config/k-realestate
-pbpaste > ~/.config/k-realestate/data_go_kr.key
-chmod 600 ~/.config/k-realestate/data_go_kr.key
-```
-
-리눅스 (명령을 치면 키를 붙여넣고 엔터):
+맥·리눅스 (붙여넣은 키는 화면에 안 보여요):
 
 ```bash
 mkdir -p ~/.config/k-realestate
-read -rs KEY && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY
+printf '인증키 붙여넣고 엔터: ' && read -rs KEY && echo && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY
 chmod 600 ~/.config/k-realestate/data_go_kr.key
 ```
 
-윈도우(PowerShell, 복사해 둔 키를 바로 저장):
+윈도우(PowerShell, 「인증키 붙여넣기」가 나오면 키를 붙여넣고 엔터):
 
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null
-Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
+$k = Read-Host "인증키 붙여넣기"; Set-Content "$HOME\.config\k-realestate\data_go_kr.key" $k; Remove-Variable k
 ```
 
 파일 대신 환경변수 `DATA_GO_KR_KEY`로 줘도 돼요.
@@ -291,17 +288,24 @@ Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
 
 ### 3. 확인
 
+한 번에 점검해요. 키 파일·스킬 위치·API별 활용신청 상태·금리를 봐요.
+
 ```bash
 cd ~/.claude/skills/k-realestate/scripts
-python3 doctor.py                                  # 한 번에 점검: 키 파일·스킬 위치·API별 활용신청 상태·금리
-python3 rates.py                                   # 한국은행 금리 (키 불필요)
-python3 budget.py --cash 30000 --income 9000 --region 11380 --first   # 예산: 현금 3억·연소득 9천·은평구·생애최초
-python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 확인
+python3 doctor.py
 ```
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-`doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. 이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
+`doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 설치는 끝이에요. API 줄만 「안 됨」이면 활용신청 직후라 승인이 아직 반영되지 않았을 수 있어요. 1~2시간 뒤 다시 돌려 보세요. 스크립트를 직접 돌려 보고 싶으면 같은 폴더에서 아래 세 줄도 쳐 봐요. 차례로 한국은행 금리(키 불필요), 예산(현금 3억·연소득 9천·은평구·생애최초), 실거래 조회예요.
+
+```bash
+python3 rates.py
+python3 budget.py --cash 30000 --income 9000 --region 11380 --first
+python3 analyze.py "은평구" "역촌센트레빌" 84
+```
+
+이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
 
 ```
 통과  파이썬 3.12
@@ -335,7 +339,7 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 | `command not found: python3`·`SyntaxError`·「Python was not found」(윈도우, Microsoft Store가 열림) | 파이썬이 없거나 3.9보다 오래됐어요. `python3 --version`으로 확인하고 설치 맨 위 안내대로 새로 설치하세요 |
 | `인증키가 없어요`·`있는데 비어 있어요` | 2단계 4번의 키 파일이 없거나 빈 파일이에요. 경로(`~/.config/k-realestate/data_go_kr.key`)와 파일 이름을 확인하세요 |
 | `인증키 파일(…)을 읽을 수 없어요`·`글자로 읽지 못했어요`·`파일이 아니라 폴더예요`·`한글이나 특수문자가 섞여 있어요` | 키 파일이 깨졌거나 권한이 막혔어요. 파일을 지우고 2단계 4번 명령으로 다시 저장하세요(윈도우 메모장의 「유니코드」 저장도 읽어요) |
-| `인증키를 받아주지 않았어요`·`승인 대기 중이에요`(doctor) | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
+| `인증키를 받아주지 않았어요`·`활용신청이 안 됐거나 승인 대기 중이에요`(doctor) | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
 | `한 겹 더 들어가 있어요`·`아직 Claude 스킬 폴더에 없어요`(doctor) | Claude는 `~/.claude/skills/k-realestate/SKILL.md`처럼 스킬 폴더 바로 아래만 찾아요. 안내에 적힌 폴더를 지우고 받은 폴더 안의 `k-realestate`만 다시 복사하세요([업데이트](#업데이트) 명령 그대로) |
 | `접속하지 못했어요` | 인터넷 연결을 확인하세요. 회사망에서 data.go.kr이 막혀 있을 수도 있어요 |
 | `참고: … 저장해 둔 자료로 보여줘요` | 인터넷이 끊겼거나 한도를 다 썼는데, 전에 본 지역이라 저장해 둔 자료로 결과를 냈어요. 그 뒤 신고된 거래는 빠졌을 수 있으니 연결되면 다시 돌려 보세요 |
@@ -381,11 +385,11 @@ Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
 
 ### 지우기
 
-스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요. 키 파일·관심 단지 목록·캐시까지 지우려면 아래 두 줄도 쳐요.
+스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요(첫 줄). 키 파일·관심 단지 목록·캐시까지 지우려면 둘째 줄도 쳐요.
 
 ```bash
 rm -rf ~/.claude/skills/k-realestate
-rm -rf ~/.config/k-realestate ~/.cache/k-realestate   # 키 파일·관심 단지·캐시
+rm -rf ~/.config/k-realestate ~/.cache/k-realestate
 ```
 
 윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`도 지워요. 매일 자동 확인을 넣었다면 `crontab -e`에서 그 줄을 지우고 `~/k-realestate-watch.log`도 지워요.
@@ -397,11 +401,9 @@ Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 �
 <details>
 <summary><b>예산: <code>budget.py</code></b></summary>
 
-```bash
-python3 budget.py --cash 40000 --income 11000 --region 11380 --first            # 최대 가격
-python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 78000  # 이 집이면?
-python3 budget.py --cash 5000 --income 9000 --region 마포구 --sell-price 90000 --sell-loan 30000  # 갈아타기: 지금 집 9억에 팔고 남은 대출 3억
-```
+- `python3 budget.py --cash 40000 --income 11000 --region 11380 --first`: 최대 가격
+- `python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 78000`: 이 집이면?
+- `python3 budget.py --cash 5000 --income 9000 --region 마포구 --sell-price 90000 --sell-loan 30000`: 갈아타기(지금 집 9억에 팔고 남은 대출 3억)
 
 | 옵션 | 뜻 |
 |---|---|
@@ -423,10 +425,8 @@ python3 budget.py --cash 5000 --income 9000 --region 마포구 --sell-price 9000
 <details>
 <summary><b>지역 코드</b></summary>
 
-```bash
-python3 rt.py 마포        # → [{"code": "11440", "name": "서울특별시 마포구"}]
-python3 rt.py 은평구 역촌센트레빌 3   # 최근 3개월 실거래 원자료 훑어보기(단지 이름 확인용)
-```
+- `python3 rt.py 마포`: 지역 코드 찾기. 결과는 `[{"code": "11440", "name": "서울특별시 마포구"}]`
+- `python3 rt.py 은평구 역촌센트레빌 3`: 최근 3개월 실거래 원자료 훑어보기(단지 이름 확인용)
 
 - 단어 단위로 맞춰요. 「남구」를 넣었다고 「강남구」가 잡히지 않아요
 - 「중구」「서구」「강서구」처럼 여러 도시에 있는 이름은 후보 목록을 돌려줘요 → 「서울 강서구」처럼 도시를 붙이면 돼요
@@ -452,11 +452,9 @@ python3 find.py --max 70000 --areas "은평구,서대문구" --size 84
 <details>
 <summary><b>단지 진단: <code>analyze.py</code></b></summary>
 
-```bash
-python3 analyze.py "분당" "파크뷰" 84
-python3 analyze.py "송파구" "현대" 84 --dong 문정동
-python3 analyze.py "마포구" "마포래미안푸르지오" 84 --jeonse-months 36   # 전세 흐름을 3년 치로
-```
+- `python3 analyze.py "분당" "파크뷰" 84`: 기본 진단
+- `python3 analyze.py "송파구" "현대" 84 --dong 문정동`: 같은 이름 단지가 여러 동에 있을 때 동 지정
+- `python3 analyze.py "마포구" "마포래미안푸르지오" 84 --jeonse-months 36`: 전세 흐름을 3년 치로
 
 - 「마포래미안푸르지오」처럼 1~4단지로 나뉜 곳은 같은 동의 단지를 합쳐서 봐요(`included_names`)
 - 이름이 똑같은 다른 단지가 다른 동에 있으면(송파 「현대」는 송파동·잠실동·문정동 3곳) 거래가 많은 동을 쓰고 `same_name_other_dongs`로 알려줘요 → `--dong`으로 지정
@@ -474,21 +472,19 @@ python3 analyze.py "마포구" "마포래미안푸르지오" 84 --jeonse-months 
 <details>
 <summary><b>그 밖의 스크립트</b></summary>
 
-```bash
-python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유)
-python3 rates.py                                   # 한국은행 최신 주담대 평균금리·기준금리(키 없이, 하루 캐시)
-python3 rates.py --fx usd --amount 300000          # 30만 달러는 원·만원으로 얼마?(한국은행 매매기준율, 최근 영업일. eur·jpy(100엔당)·cny도 돼요. --amount 30만·5천만처럼 써도 돼요)
-python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
-python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄 - 「래미안」처럼 짧게 넣어 여러 단지를 합치게 되면 공통 이름 「마포래미안푸르지오」로 저장해 목록에서 어느 단지인지 보이고 같은 곳을 두 번 넣지 않음, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
-python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
-python3 watch.py list                              # 번호 붙은 감시 목록
-python3 watch.py remove 2                          # 2번 감시 해제(아래 「감시 해제」 참고)
-python3 watch.py summary                           # 단지마다 최근 시세(analyze와 같은 최근 6개월 최신 3건 중위)·24개월 최고가 대비·마지막 거래·전세가율(최근 6개월 새 전세 계약 중위 ÷ 최근 시세)·새 전세 흐름(1년 중 앞 3달 → 최근 3달 새 계약 중위)을 한 줄씩
-python3 watch.py summary 2                         # 2번 단지만(이름 일부 「summary 래미안」, 지역 「summary 수성구」도 돼요)
-python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
-open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
-python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)
-```
+- `python3 subscription.py "성남" --months 6`: 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유)
+- `python3 rates.py`: 한국은행 최신 주담대 평균금리·기준금리(키 없이, 하루 캐시)
+- `python3 rates.py --fx usd --amount 300000`: 30만 달러는 원·만원으로 얼마?(한국은행 매매기준율, 최근 영업일. eur·jpy(100엔당)·cny도 돼요. --amount 30만·5천만처럼 써도 돼요)
+- `python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03`: 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
+- `python3 watch.py add 마포구 마포래미안푸르지오 84`: 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄 - 「래미안」처럼 짧게 넣어 여러 단지를 합치게 되면 공통 이름 「마포래미안푸르지오」로 저장해 목록에서 어느 단지인지 보이고 같은 곳을 두 번 넣지 않음, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
+- `python3 watch.py`: 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
+- `python3 watch.py list`: 번호 붙은 감시 목록
+- `python3 watch.py remove 2`: 2번 감시 해제(아래 「감시 해제」 참고)
+- `python3 watch.py summary`: 단지마다 최근 시세(analyze와 같은 최근 6개월 최신 3건 중위)·24개월 최고가 대비·마지막 거래·전세가율(최근 6개월 새 전세 계약 중위 ÷ 최근 시세)·새 전세 흐름(1년 중 앞 3달 → 최근 3달 새 계약 중위)을 한 줄씩
+- `python3 watch.py summary 2`: 2번 단지만(이름 일부 「summary 래미안」, 지역 「summary 수성구」도 돼요)
+- `python3 report.py ../templates/spec_example.json ~/리포트-예시.html`: 결정 리포트 예시 만들기
+- `open ~/리포트-예시.html`: 맥에서 열기(윈도우: start, 리눅스: xdg-open)
+- `python3 build_sgg.py`: 지역 코드 최신화(법정동코드 API 필요)
 
 **감시 해제**: `watch.py remove 2`처럼 `list`의 번호로 빼거나, `remove [지역] <단지명> [전용㎡]`로 빼요. 전용㎡를 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요. 같은 이름을 여러 지역에서 감시 중이면 `remove 마포구 래미안`처럼 지역을, 같은 구 다른 동이면 `--dong 공덕동`을 붙여요.
 
@@ -538,7 +534,7 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 스킬과 공공데이터포털 인증키는 무료예요. Claude Code 사용료만 들어요.
 
 **내 현금·소득 정보는 어디로 가나요?**
-예산 계산은 내 컴퓨터에서 해요. 공공데이터포털과 한국은행에는 지역 코드와 조회 기간만 보내요. 인증키도 내 컴퓨터의 `~/.config/k-realestate/`에만 저장돼요.
+예산 계산은 내 컴퓨터에서 해요. 공공데이터포털에는 인증키와 지역 코드·조회 기간만, 한국은행에는 조회할 통계와 기간만 보내고, 현금·소득은 보내지 않아요. 인증키는 내 컴퓨터의 `~/.config/k-realestate/`에만 저장돼요. 다만 대화에 적은 내용은 평소 Claude Code를 쓸 때처럼 Claude에게 전달돼요.
 
 **Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**
 Claude Code에서 쓰도록 만들었어요. 터미널의 Claude Code처럼 내 컴퓨터의 `~/.claude/skills` 폴더를 읽는 곳이면 돼요. 스크립트가 내 컴퓨터의 키 파일을 읽고 공공데이터포털에 접속해야 해서, 웹 채팅(claude.ai)에 스킬을 올려 쓰는 방식은 확인하지 않았어요.
@@ -570,11 +566,9 @@ Claude Code에서 쓰도록 만들었어요. 터미널의 Claude Code처럼 내 
 
 저장소 폴더(`k-realestate-skill`)에서 실행해요.
 
-```bash
-python3 tests/smoke.py              # 인터넷·키 없이 30초 안: 지역 매칭·대출 계산·리포트 규칙 점검
-python3 tests/run50.py              # 실제 API로 50개 상황 (키 필요, 몇 분 걸려요)
-python3 tests/run50.py --only 1,5,16   # 일부만 (--from 20이면 20번부터)
-```
+- `python3 tests/smoke.py`: 인터넷·키 없이 30초 안. 지역 매칭·대출 계산·리포트 규칙 점검
+- `python3 tests/run50.py`: 실제 API로 50개 상황(키 필요, 몇 분 걸려요)
+- `python3 tests/run50.py --only 1,5,16`: 일부만(`--from 20`이면 20번부터)
 
 이 테스트로 찾아서 고친 것들이에요.
 

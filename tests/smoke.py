@@ -2357,7 +2357,7 @@ _rc, _o = _run90(str(_root / "scripts" / "watch.py"), "summary 9", home=_h165)
 check("R165 「summary 9」 한 덩어리도 명령으로(모르는 명령 X)", _rc == 1 and "9번은 목록에 없어요" in _o and "모르는 명령" not in _o)
 check("R165 문서: 사용법·situations·README에 summary 번호", "summary [번호|단지명]" in _wt.USAGE
       and "`watch.py summary 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8")
-      and "python3 watch.py summary 2 " in (_repo / "README.md").read_text(encoding="utf-8"))
+      and "`python3 watch.py summary 2`" in (_repo / "README.md").read_text(encoding="utf-8"))
 
 # R166 SKILL.md 다듬기: description 빈 트리거(포기·가계약금·신축·영어), 포기할까 → 매수 시점
 _s166 = (_root / "SKILL.md").read_text(encoding="utf-8")
@@ -2853,6 +2853,17 @@ check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.ran
       and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
 # R254 대화 품질(페르소나): find 후보는 위에서부터(골라 빼지 않기), 「안팎」 같은 어림말 금지, 초급 원칙 줄은 숫자 하나
 check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나)" in skill)
+# R256 README·설치: 사람이 치는 키 저장은 명령을 먼저 치고 키를 붙여넣는 방식(명령을 복사하면 클립보드의 키가 바뀜),
+# pbpaste·Get-Clipboard는 Claude가 「키 복사했어」 뒤에 치는 줄에만 / FAQ는 인증키도 보낸다고 정확히 / doctor 승인 문구 그대로
+_rd256 = open("README.md", encoding="utf-8").read()
+_quick256 = _rd256.split("### 직접 설치하기")[1].split("## 이런 분께")[0]
+_step4_256 = _rd256.split("4. 키를 파일 한 줄로 저장해요")[1].split("### 3. 확인")[0]
+check("R256 사람이 치는 키 저장에 클립보드 명령 없음", all("pbpaste" not in t and "Get-Clipboard" not in t and ("read -rs KEY" in t or "Read-Host" in t) for t in (_quick256, _step4_256)))
+check("R256 키 입력 기다림을 문구로 보여 줌", _rd256.count("인증키 붙여넣고 엔터") >= 2 and "인증키 붙여넣고 엔터" in open("k-realestate/rules/setup.md", encoding="utf-8").read())
+check("R256 FAQ 인증키·대화 전달 정확히", "공공데이터포털에는 인증키와 지역 코드" in _rd256 and "Claude에게 전달돼요" in _rd256)
+_doc256 = open("k-realestate/scripts/doctor.py", encoding="utf-8").read()
+check("R256 에러표 doctor 승인 문구 = doctor.py", "활용신청이 안 됐거나 승인 대기 중이에요" in _doc256 and "`활용신청이 안 됐거나 승인 대기 중이에요`(doctor)" in _rd256)
+check("R256 README 명령 블록에 「# 설명」 없음(맥 zsh는 붙여넣은 줄의 #을 주석으로 안 봄)", not [l for b in __import__("re").findall(r"```bash\n(.*?)\n *```", _rd256, __import__("re").S) for l in b.splitlines() if " # " in l or l.lstrip().startswith("#")])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

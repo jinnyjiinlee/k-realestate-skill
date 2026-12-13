@@ -12,7 +12,7 @@ README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안�
 
 ## 키 저장 (Claude가 대신 해도 됨)
 - 사용자가 키를 복사해 두었다고 하면 맥은 `mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key`, 윈도우 PowerShell은 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`
-- 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장한다. 둘 다 없으면 사용자가 터미널에서 `read -rs KEY && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY`를 직접 치게 한다(키 입력을 기다려서 Claude가 대신 못 친다)
+- 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장한다. 둘 다 없으면 사용자가 터미널에서 `mkdir -p ~/.config/k-realestate && printf '인증키 붙여넣고 엔터: ' && read -rs KEY && echo && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY`를 직접 치게 한다(키 입력을 기다려서 Claude가 대신 못 친다)
 - 키를 대화창에 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장한다. 키를 답장에 다시 적지 않는다
 - 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝
 
