@@ -62,7 +62,7 @@ for i, (desc, cash, inc, reg, first, size) in enumerate(CASES, 1):
     if bj:
         rc2, o2, e2, _ = run(b + ["--price", str(mp or 10000)]); pj = js(o2); r["budget_at_max"] = pj
         if pj and pj["loan_limit"] > pj["price"]: r["issues"].append("대출>가격")
-        if pj and pj["shortfall"] > 300: r["issues"].append(f"최대가에서 부족액 {pj['shortfall']}")
+        if pj and mp and pj["shortfall"] > 300: r["issues"].append(f"최대가에서 부족액 {pj['shortfall']}")
     if mp >= 5000:
         rc, o, e, t = run(["find.py", "--max", str(mp), "--areas", reg, "--size", str(size), "--top", "5"]); fj = js(o)
         r["find"] = fj; r["find_sec"] = t

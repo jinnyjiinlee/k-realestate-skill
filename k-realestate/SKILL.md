@@ -37,8 +37,8 @@ description: K-부동산 매매 스킬 — 집을 사려는 사람에게 첫 질
 - 용어 질문("LTV가 뭐야?")은 언제든 `rules/glossary.md` 순서(한 줄 → 없으면 생기는 일 → 내 숫자 예시)로 답한다. 사용자 숫자가 있으면 그걸로 계산한다
 
 ## 흐름 (scripts/ 에서 실행, 금액 단위 만원)
-1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구코드> [--first] [--price <>]`
-   - 시군구코드: `python3 -c "from rt import resolve_sgg; print(resolve_sgg('마포'))"`
+1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
+   - `--region`은 「은평구」「수원 영통」처럼 이름도 된다. 결과 `region`(이름·규제 여부)을 사용자에게 확인시키고, `error`+`candidates`가 나오면 번호 보기로 묻는다
    - 「중구」「서구」「강서구」처럼 여러 도시에 있는 이름은 후보를 보여주고 고르게 한다(첫 번째로 정하지 않는다). 수원·화성·고양처럼 구가 있는 시는 구 코드로 펼쳐지는데, 규제지역 여부가 구마다 다르니(예: 수원 영통·장안·팔달만 규제) 예산 계산엔 구를 하나 정해 넣는다
    - 2026년 바뀐 이름: 인천 중구·동구 → 제물포구·영종구, 인천 서구 → 서해구·검단구, 광주광역시 → 전남광주통합특별시(스크립트가 옛 이름도 알아듣는다)
    - 생애최초 LTV는 수도권·규제지역 70%(한도 6억), 지방 비규제 80%. `--first`만 붙이면 지역에 맞춰 계산된다
@@ -49,9 +49,10 @@ description: K-부동산 매매 스킬 — 집을 사려는 사람에게 첫 질
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] > /tmp/a1.json`
    - find 결과로 진단할 땐 `area_m2`와 `dong`을 그대로 넘긴다
    - `same_name_other_dongs`가 있으면 같은 이름의 다른 단지가 있다는 뜻(송파 「현대」는 송파동·잠실동·문정동 3곳). 어느 동인지 확인하고 `--dong`으로 다시 돌린다
+   - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다(임의로 고르지 않는다)
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
-4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>"`
+4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률, 비어 있으면 아직 접수 전
 5. **판단 원칙 대입**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 답: 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 크롬으로 띄우기. 형식 `templates/spec_example.json`

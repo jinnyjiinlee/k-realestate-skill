@@ -137,7 +137,7 @@ python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 780
 | `--cash` | 쓸 수 있는 현금(예금·주식·돌려받을 전세보증금 포함) |
 | `--income` | 부부 합산 세전 연소득 |
 | `--debt-yearly` | 지금 갚는 대출의 1년 원리금 |
-| `--region` | 시군구 코드(아래 「지역 코드」 참고). 규제지역·수도권 판정에 써요 |
+| `--region` | 시군구 코드 또는 이름(`11380`, `"은평구"`, `"수원 영통"`). 규제지역·수도권 판정에 써요. 빼면 지방 비규제로 계산하고 `region_note`로 알려줘요. 「수원」처럼 구마다 규제가 다른 이름은 구를 고르라는 `error`+`candidates`가 나와요 |
 | `--first` | 생애최초(본인·배우자 모두 집을 가져본 적 없음) |
 | `--price` | 특정 가격으로 계산 |
 | `--rate` / `--years` | 금리(기본: 한국은행 최신 주담대 평균) / 기간(기본 30년) |
@@ -174,11 +174,13 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 - 「마포래미안푸르지오」처럼 1~4단지로 나뉜 곳은 같은 동의 단지를 합쳐서 봐요(`included_names`)
 - 이름이 똑같은 다른 단지가 다른 동에 있으면(송파 「현대」는 송파동·잠실동·문정동 3곳) 거래가 많은 동을 쓰고 `same_name_other_dongs`로 알려줘요 → `--dong`으로 지정
 - 시세는 **중개거래만**, 최근 6개월 중 최신 3건의 중위가예요. 거래가 3건 미만이면 `thin: true`(시세가 흔들릴 수 있음)
+- 면적은 `84`, `84㎡`, `34평`(공급 평형, 전용으로 바꿔 계산) 모두 돼요
+- 이름이 부분일치로도 안 잡히면 비슷한 단지로 바꿔 진단하지 않고 `error`와 `did_you_mean`(비슷한 이름)을 돌려줘요
 
 ### 그 밖의 스크립트
 
 ```bash
-python3 subscription.py "성남"                     # 근처 청약 공고·경쟁률
+python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록
 python3 watch.py                                   # 새 신고가·급매·직거래만 알림
 python3 report.py spec.json out.html               # 결정 리포트 (형식: templates/spec_example.json)

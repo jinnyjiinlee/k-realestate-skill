@@ -1,8 +1,9 @@
 """단지 하나(+평형)를 숫자로 진단 → JSON.
-usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84] [--dong 정자동] [--months 36]
+usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34평] [--dong 정자동] [--months 36]
+이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import json, sys, statistics, datetime, re
-from rt import collect, match_complex, months_back, _num, locate_complex, AmbiguousRegion
+from rt import collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion
 
 def med(xs): return statistics.median(xs) if xs else None
 def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
@@ -57,6 +58,7 @@ def volume_block(rows, ms):
     return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
 
 def region_block(all_rows, ms):
+    all_rows = [r for r in all_rows if not is_direct(r)]   # 단지 시세와 같은 기준: 중개거래만
     ppm = lambda rs: med([_num(r["dealAmount"]) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
     now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
     return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6]))}
@@ -100,7 +102,10 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     except AmbiguousRegion as e: return {"error": str(e), "candidates": [n for _, n in e.cands]}
     trades = sale_rows(collect("trade", code, months))
     cands = match_complex(trades, apt_q)
-    if not cands: return {"error": f"{sgg_name}에서 '{apt_q}' 거래를 못 찾았어요"}
+    if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
+        where = sgg_name if len(resolve_sgg(area_q)) == 1 else area_q
+        return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
+                "did_you_mean": [n for n, _ in cands]}
     names = pick_names(trades, apt_q, cands)
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     mine = [r for r in trades if str(r.get("aptNm")).strip() in names]
@@ -116,16 +121,24 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents = collect("rent", code, 6)
-    return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": pick_dong, "same_name_other_dongs": [d for d in dongs_all if d != pick_dong], "other_names": [c[0] for c in cands if not c[1]][:4],
+    return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": pick_dong, "same_name_other_dongs": [d for d in dongs_all if d != pick_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
             "area_m2": area, "pyeong_hint": round(area / 3.3058 * 1.33), "areas": [(a, len(r)) for a, r in areas[:6]],
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
             "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), pick_dong),
             "as_of": datetime.date.today().isoformat(), "months": months}
 
+def parse_area(s):
+    """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용 근사) → 전용㎡ 숫자"""
+    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
+    if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
+    v = float(m.group(1))
+    return round(v * 3.3058 / 1.33, 1) if m.group(2) in ("평", "평형") else v
+
 if __name__ == "__main__":
     argv = sys.argv[1:]
     opt = lambda k: argv[argv.index(k) + 1] if k in argv else None
     a = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or not argv[i - 1].startswith("--"))]
-    r = analyze(a[0], a[1], float(a[2]) if len(a) > 2 else None, int(opt("--months") or 36), opt("--dong"))
+    if len(a) < 2: raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] [--months 36]')
+    r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int(opt("--months") or 36), opt("--dong"))
     print(json.dumps(r, ensure_ascii=False, indent=1))

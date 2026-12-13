@@ -1,32 +1,58 @@
-"""근처 청약: 최근·예정 분양(청약홈) + 경쟁률. usage: python3 subscription.py "성남" [--months 6]"""
-import sys, json, datetime
+"""근처 청약: 최근·예정 분양(청약홈) + 1순위 경쟁률. usage: python3 subscription.py "성남" [--months 6]
+지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 최근 공고부터 10곳까지 경쟁률을 붙인다.
+competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률. 아직 접수 전이면 비어 있다."""
+import sys, json, datetime, re
 from common import call_json
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
 
+def _all(url, cond, cache_days, per=500):
+    """odcloud 페이지를 끝까지 넘겨 data를 모은다(한 페이지에 다 안 들어오는 경우 대비)."""
+    rows, page = [], 1
+    while True:
+        j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days)
+        got = j.get("data", [])
+        rows += got
+        if not got or len(rows) >= int(j.get("matchCount", 0)): return rows
+        page += 1
+
+def addr_match(word, addr):
+    """모든 낱말이 주소에 있어야 한다. '서울시'·'제주도'처럼 줄임말 뒤 '시·도'는 떼고도 본다."""
+    return all(t in addr or (len(t) > 2 and t.endswith(("시", "도")) and t[:-1] in addr) for t in word.split())
+
+def house_type(t):
+    """'084.9800A' → '84A' (전용 84㎡ A타입)"""
+    m = re.match(r"^0*(\d+)(?:\.\d+)?([A-Z가-힣]*)", str(t).strip())
+    return f"{m.group(1)}{m.group(2)}" if m else str(t)
+
 def notices(region_word, months=6):
     since = (datetime.date.today() - datetime.timedelta(days=30 * months)).isoformat()
-    j = call_json(DETAIL, {"page": 1, "perPage": 300, "cond[RCRIT_PBLANC_DE::GTE]": since}, cache_days=0.5)
-    rows = [r for r in j.get("data", []) if region_word in (r.get("HSSPLY_ADRES") or "")]
+    rows = _all(DETAIL, {"cond[RCRIT_PBLANC_DE::GTE]": since}, 0.5)
+    rows = [r for r in rows if addr_match(region_word, r.get("HSSPLY_ADRES") or "")]
+    rows.sort(key=lambda r: r.get("RCRIT_PBLANC_DE") or "", reverse=True)
     return [{"name": r["HOUSE_NM"], "addr": r["HSSPLY_ADRES"], "notice": r["RCRIT_PBLANC_DE"],
              "rank1": r.get("GNRL_RNK1_CRSPAREA_RCPTDE"), "households": r.get("TOT_SUPLY_HSHLDCO"),
              "move_in": r.get("MVN_PREARNGE_YM"), "no": r["PBLANC_NO"], "url": r.get("PBLANC_URL")} for r in rows]
 
 def competition(pblanc_no):
-    j = call_json(CMPET, {"page": 1, "perPage": 100, "cond[PBLANC_NO::EQ]": pblanc_no}, cache_days=1)
     best = {}
-    for r in j.get("data", []):
-        if r.get("SUBSCRPT_RANK_CODE") != 1: continue
+    for r in _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1):
+        if str(r.get("SUBSCRPT_RANK_CODE")) != "1": continue
         rate = str(r.get("CMPET_RATE", "")).replace("(", "").replace(")", "").replace("△", "-")
         try: v = float(rate)
         except ValueError: continue
-        t = r["HOUSE_TY"]; best[t] = max(best.get(t, v), v)
+        t = house_type(r["HOUSE_TY"]); best[t] = max(best.get(t, v), v)
     return best
 
 if __name__ == "__main__":
-    a = [x for x in sys.argv[1:] if not x.startswith("--")]
-    out = notices(a[0])
+    argv = sys.argv[1:]
+    months = int(argv[argv.index("--months") + 1]) if "--months" in argv else 6
+    words = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or argv[i - 1] != "--months")]
+    if not words: raise SystemExit('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"')
+    out = notices(words[0], months)
     for n in out[:10]:
         n["competition_rank1"] = competition(n["no"])
+    if not out:
+        out = {"results": [], "note": f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"}
     print(json.dumps(out, ensure_ascii=False, indent=1))

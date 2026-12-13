@@ -49,5 +49,35 @@ rows = [{"aptNm": f"마포래미안푸르지오{i}단지", "umdNm": "아현동"}
 got = pick_names(rows, "마포래미안푸르지오", [(r["aptNm"], 1) for r in rows])
 check("마래푸 4개 단지 합산", len(got) == 4)
 
+# R1: 예산 지역 이름 해석(이름을 코드처럼 넣으면 비규제로 잘못 계산되던 문제), 입력 검사
+check("budget 이름→코드", budget.resolve_region("은평구") == ("11380", "서울특별시 은평구"))
+check("budget 코드 그대로", budget.resolve_region("41135")[0] == "41135")
+check("budget 빈 지역", budget.resolve_region("") == ("", ""))
+def exits(f, *a):
+    try: f(*a); return False
+    except SystemExit: return True
+import io, contextlib
+with contextlib.redirect_stdout(io.StringIO()):
+    check("budget 수원은 구 고르기", exits(budget.resolve_region, "수원"))
+    check("budget 없는 코드", exits(budget.resolve_region, "99999"))
+rep = budget.report(ns(region=""))
+check("budget 지역 없음 안내", "region_note" in rep and rep["region"]["regulated"] is False)
+
+# R1: 면적 입력(84㎡, 34평), 청약 주택형·주소, 감시 태그
+from analyze import parse_area
+check("면적 84㎡", parse_area("84㎡") == 84)
+check("면적 34평→전용", 83 <= parse_area("34평") <= 86)
+check("면적 이상값 거절", exits(parse_area, "넓은거"))
+from subscription import house_type, addr_match
+check("주택형 084.9800A→84A", house_type("084.9800A") == "84A")
+check("청약 주소 서울시", addr_match("서울시", "서울특별시 서초구 서초동"))
+check("청약 주소 분당", addr_match("분당구", "경기도 성남시 분당구 정자동") and not addr_match("분당구", "경기도 성남시 중원구"))
+from watch import tag_of
+r = lambda p, d="중개거래": {"dealAmount": str(p), "dealingGbn": d}
+check("감시 신고가", tag_of(r(100000), 95000, 90000) == "신고가")
+check("감시 급매", tag_of(r(80000), 95000, 90000) == "급매")
+check("감시 직거래", tag_of(r(50000, "직거래"), 95000, 90000) == "직거래")
+check("감시 보통", tag_of(r(89000), 95000, 90000) == "거래")
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

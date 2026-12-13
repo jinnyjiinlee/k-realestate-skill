@@ -1,13 +1,31 @@
 """내 예산 진단: 대출 가능액(LTV·가격별 상한·스트레스 DSR 중 최소), 월 상환액, 살 수 있는 최대 가격.
 금액 단위는 만원. usage:
-  python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135] [--first] [--price 120000] [--rate 4.2] [--years 30]"""
+  python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]"""
 import json, argparse
-from common import SKILL_DIR
+from common import SKILL_DIR, DATA_DIR
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text())
 
 def is_regulated(code): return code[:2] in R["regulated_codes_prefix"] or code in R["regulated_codes"]
 def is_capital(code): return code[:2] in R["capital_area_prefix"]
+
+def resolve_region(q):
+    """시군구 코드(5자리) 또는 이름 → (코드, 이름). 비우면 ("", ""): 지방 비규제로 계산.
+    이름이 여러 곳이고 규제 여부가 갈리면 SystemExit(후보 목록)."""
+    q = (q or "").strip()
+    if not q: return "", ""
+    sgg = json.loads((DATA_DIR / "sgg.json").read_text())
+    if q.isdigit():
+        if q not in sgg: raise SystemExit(f"시군구 코드 '{q}'를 못 찾았어요. 지역 이름(예: 마포구)으로 넣어도 돼요")
+        return q, sgg[q]
+    from rt import resolve_sgg, AmbiguousRegion
+    try: hits = resolve_sgg(q)
+    except AmbiguousRegion as e:
+        print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False)); raise SystemExit(2)
+    if len({(is_regulated(c), is_capital(c)) for c, _ in hits}) > 1:
+        print(json.dumps({"error": f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요",
+                          "candidates": [n for _, n in hits]}, ensure_ascii=False)); raise SystemExit(2)
+    return hits[0]
 
 def monthly_payment(principal, rate_pct, years):
     r, n = rate_pct / 100 / 12, years * 12
@@ -49,10 +67,14 @@ def max_price(a):
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)
     return round(lo / 100) * 100
 
-def report(a):
+def report(a, region_name=""):
     out = {"as_of_rules": R["as_of"], "max_price": max_price(a)}
+    code = a.region or ""
+    out["region"] = {"code": code, "name": region_name, "regulated": bool(code) and is_regulated(code),
+                     "capital_area": bool(code) and is_capital(code)}
+    if not code: out["region_note"] = "지역을 안 넣어서 지방 비규제 지역 기준으로 계산했어요. 서울·경기·인천이면 한도가 더 낮아요"
     if out["max_price"] == 0:
-        out["note"] = "현금이 없으면 취득세·중개보수(집값의 약 1.7% 이상)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
+        out["note"] = "현금이 없으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
     if a.price:
         loan, binding, limits, reg = loan_limit(a.price, a)
         need = a.price + acq_cost(a.price, first=a.first)
@@ -70,6 +92,11 @@ if __name__ == "__main__":
     ap.add_argument("--first", action="store_true"); ap.add_argument("--price", type=float)
     ap.add_argument("--rate", type=float, default=None); ap.add_argument("--years", type=int, default=R["default_term_years"])
     a = ap.parse_args()
+    bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0)) if v < 0]
+    if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
+    if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
+    if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
+    a.region, region_name = resolve_region(a.region)
     if a.rate is None:
         try:
             from rates import get_rates
@@ -78,5 +105,5 @@ if __name__ == "__main__":
             a.rate, src = R["default_rate_pct"], "기본값(한국은행 조회 실패)"
     else:
         src = "직접 입력"
-    out = report(a); out["rate_pct"] = a.rate; out["rate_source"] = src
+    out = report(a, region_name); out["rate_pct"] = a.rate; out["rate_source"] = src
     print(json.dumps(out, ensure_ascii=False, indent=1))
