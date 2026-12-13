@@ -2,7 +2,7 @@
 관심 목록: ~/.config/k-realestate/watch.json  [{"area":"마포구","apt":"마포래미안푸르지오","size":84}]
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
-       python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율을 한 줄씩
+       python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름을 한 줄씩
        python3 watch.py list | remove <단지명> [전용㎡]  (전용㎡ 없이 넣으면 그 단지의 평형 전부)
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
@@ -11,7 +11,8 @@ import collections, difflib, json, sys, pathlib
 from common import usage
 from rt import (months_back, collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs
+from analyze import (pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs,
+                     fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -171,19 +172,30 @@ def eok_dec(v):
     return f"{v / 10000:.2f}억"
 
 def jeonse_of(code, rows, mine, ref):
-    """summary용 전세: analyze와 같은 jeonse_block(최근 6개월 순수 전세 중위, 같은 동·같은 평형, 단지 번호도 봄).
+    """summary용 전세: analyze와 같은 jeonse_block(최근 6개월 순수 전세 중위, 같은 동·같은 평형, 단지 번호도 봄)
+    + analyze와 같은 jeonse_trend(최근 12개월 중 앞 3달 → 최근 3달 새 전세 중위, 건수가 모자라면 없음).
     rows = 같은 단지 모든 평형, mine = 감시 평형, ref = 최근 시세. 전월세를 못 받으면(미신청·끊김) None."""
     if not mine or not ref: return None
-    try: rents = collect("rent", code, 6)
+    try: rents = collect("rent", code, JEONSE_LINE_MONTHS)   # analyze와 같은 12개월이라 캐시를 같이 쓴다
     except SystemExit: return None   # 전세만 빼고 매매 요약은 그대로 보여 준다
-    return jeonse_block(rents, {apt_name(r) for r in rows}, area_type(mine[0]), ref, months_back(6),
-                        dong_name(rows[0]), complex_seqs(rows))
+    names, area, dong, seqs = {apt_name(r) for r in rows}, area_type(mine[0]), dong_name(rows[0]), complex_seqs(rows)
+    out = jeonse_block(rents, names, area, ref, months_back(6), dong, seqs)
+    trend = jeonse_trend(fresh_jeonse(rents, names, area, dong, seqs), months_back(JEONSE_LINE_MONTHS))
+    if trend: out["trend"] = trend
+    return out
 
 def jeonse_text(j):
     """전세 한 토막: ' · 전세 5.20억(전세가율 56.5%, 최근 6개월 4건)'. 이 평형 전세 신고가 없으면 그렇다고."""
     if not j: return ""
     if not j.get("jeonse_median"): return " · 최근 6개월 이 평형 전세(월세 0) 신고 없음"
-    return f' · 전세 {eok_dec(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건)'
+    return f' · 전세 {eok_dec(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건)' + jeonse_trend_text(j.get("trend"))
+
+def jeonse_trend_text(t):
+    """새 전세 흐름 한 토막: ' · 새 전세 2026.01~2026.03 5.00억 → 2026.10~2026.12 5.20억(+4.0%)'. 건수가 모자라 흐름이 없으면 빈 문자열."""
+    if not t or t.get("change_pct") is None: return ""
+    c = t["change_pct"]
+    move = "그대로" if abs(c) < 0.5 else f"{c:+.1f}%"
+    return f' · 새 전세 {t["from_months"]} {eok_dec(t["from"])} → {t["to_months"]} {eok_dec(t["to"])}({move})'
 
 def peak_skip_text(lone, wait):
     """최고가에서 뺀 거래 안내를 괄호 하나로: '(앞뒤 시세보다 15% 넘게 비싼 1건, 뒤 거래로 확인 전인 튀는 최근 거래 1건 뺌)'."""
@@ -229,7 +241,7 @@ def check(item, seen, mine=None):
 
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
-         "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율 한 줄\n"
+         "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄\n"
          "        python3 watch.py list                  → 감시 중인 단지 보기\n"
          "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
 CMDS = ("add", "list", "remove", "summary")
@@ -245,7 +257,7 @@ def cmd_summary(items):
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
         except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
         except SystemExit as e: print(stopped_line(items, i, e)); return 1
-    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세")
+    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. 새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
     return 0
 
 def cmd_remove(items, args):

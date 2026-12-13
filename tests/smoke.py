@@ -879,7 +879,7 @@ finally: _wt.collect = _oc69
 check("R69 jeonse_of 순수 전세·같은 동·단지 번호", _jj["jeonse_median"] == 52000 and _jj["n"] == 2 and _jj["ratio_pct"] == 52.0)
 check("R69 jeonse_of 전월세 못 받으면 None", _jd is None and _wt.jeonse_of("11440", _sale69, _sale69, 0) is None)
 check("R69 README·situations에 summary 전세가율", "전세가율(최근 6개월" in (_repo / "README.md").read_text(encoding="utf-8")
-      and "마지막 거래·전세가율 한 줄" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+      and "마지막 거래·전세가율·새 전세 흐름 한 줄" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
 
 
@@ -1747,5 +1747,23 @@ check("R116 fresh_jeonse는 같은 평형 새 계약만", _an.fresh_jeonse(_r116
 check("R116 84평 안내 평수 그대로", "(약 34평)" in _an.pyeong_big_hint("84평"))
 _a116 = (_root / "scripts" / "analyze.py").read_text(encoding="utf-8") + (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
 check("R116 단지 번호·연월 표기 중복 없음", _a116.count('r.get("aptSeq") for r in') == 1 and "[:4]}.{" not in _a116 and "3.3058 *" not in _a116)
+# R117 새 기능: watch summary에 새 전세 흐름(analyze jeonse_trend와 같은 계산), analyze는 물은 평형이 있으면 그 평형
+_ms117 = _rt.months_back(12)
+_rent117 = [{"aptNm": "가", "umdNm": "갑동", "monthlyRent": "0", "excluUseAr": "84.9", "deposit": d, "ym": m}
+            for m, d in [(_ms117[-1], "50,000"), (_ms117[-2], "52,000"), (_ms117[0], "55,000"), (_ms117[1], "57,000"), (_ms117[2], "56,000")]]
+_sale117 = [{"aptNm": "가", "umdNm": "갑동", "excluUseAr": "84.9", "aptSeq": "1-1"}]
+_wcol, _wt.collect = _wt.collect, (lambda kind, code, n: _rent117 if n == 12 else [])
+try: _j117 = _wt.jeonse_of("11440", _sale117, _sale117, 100000)
+finally: _wt.collect = _wcol
+check("R117 watch 전세 흐름 = analyze jeonse_trend", _j117.get("trend") == _an.jeonse_trend(_an.fresh_jeonse(_rent117, {"가"}, 84, "갑동"), _ms117)
+      and _j117["trend"]["from"] == 51000 and _j117["trend"]["to"] == 56000)
+_t117 = _wt.jeonse_text(_j117)
+check("R117 summary 줄에 새 전세 흐름", "새 전세" in _t117 and "5.10억 → " in _t117 and "(+9.8%)" in _t117)
+check("R117 흐름 없거나 변화 작으면", _wt.jeonse_trend_text(None) == "" and "(그대로)" in _wt.jeonse_trend_text({**_j117["trend"], "change_pct": 0.2}))
+_ar117 = [{"excluUseAr": "45.9"}] * 5 + [{"excluUseAr": "41.3"}] * 2
+check("R117 물은 평형 거래 있으면 그 평형(거래 많은 옆 평형 X)", _an.pick_area(_ar117, 41)[0] == 41 and _an.pick_area(_ar117, 41.3)[0] == 41
+      and _an.pick_area(_ar117, 43)[0] == 45)
+_d117 = (_root / "rules" / "situations.md").read_text(encoding="utf-8") + (_root.parent / "README.md").read_text(encoding="utf-8")
+check("R117 문서에 새 전세 흐름", _d117.count("새 전세 흐름") >= 3)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

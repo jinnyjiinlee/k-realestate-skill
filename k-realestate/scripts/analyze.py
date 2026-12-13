@@ -32,7 +32,9 @@ AGE_LABEL = {"due": "재건축 연한 도래", "near": "연한 임박"}   # find
 def pick_area(rows, want):
     by = {}
     for r in rows: by.setdefault(area_type(r), []).append(r)
-    if want:
+    if want and int(want + 1e-9) in by:
+        best = int(want + 1e-9)   # 물은 평형 거래가 있으면 그 평형(상계주공7 41㎡를 물었는데 거래 많은 45㎡로 바꾸지 않게, watch와 같은 평형)
+    elif want:
         near = [a for a in by if abs(a - want) <= SAME_SIZE_M2]   # find.py와 같은 기준: ±5㎡ 안에서 거래 많은 평형
         best = max(near, key=lambda a: (len(by[a]), -abs(a - want))) if near else min(by, key=lambda a: abs(a - want))
     else:
@@ -269,8 +271,11 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
-    area_note = (f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
-                 if want_area and abs(area - want_area) > SAME_SIZE_M2 else None)
+    area_note = None
+    if want_area and abs(area - want_area) > SAME_SIZE_M2:
+        area_note = f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
+    elif want_area and area != int(want_area + 1e-9):
+        area_note = f"전용 {want_area:g}㎡ 거래가 없어서 가까운 평형 중 거래가 많은 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
     others = [f"{a:g}㎡ {len(r)}건" for a, r in areas if a != area][:2]
     area_auto_note = (f"평형을 정하지 않아 거래가 가장 많은 전용 {area:g}㎡로 봤어요"
                       + (f". 다른 평형: {', '.join(others)}" if others else "")) if not want_area else None
