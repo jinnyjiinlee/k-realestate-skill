@@ -966,5 +966,12 @@ check("R56 중단 한 줄", _wt.stopped_line([{"apt": "A"}, {"apt": "B"}, {"apt"
 _mc56 = [{"aptNm": n} for n in ("래미안B", "래미안A", "래미안A", "래미안C", "래미안B", "푸르지오")]
 check("R56 단지 이름 거래 많은 순·같으면 먼저 나온 순", _rt.match_complex(_mc56, "래미안") == [("래미안B", 2), ("래미안A", 2), ("래미안C", 1)])
 check("R56 watch 빈 목록 문구 한 곳", (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("먼저 python3 watch.py add") == 1)
+# R58: SKILL.md 다듬기 - 7번 질문 둘로 나누기(질문 하나 규칙), binding 위치, 감시 단락, 트리거
+_s58 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_q58 = [l for l in _s58.splitlines() if re.match(r"^\d\. ", l) and l.count("?") + l.count("？") > 0 and "**" not in l]
+check("R58 인터뷰 질문마다 물음표 하나", _q58 and all(l.count("?") == 1 for l in _q58))
+check("R58 질문 순서에 8번 이사 시기", "→ 7 → 8." in _s58 and "8. 언제 이사" in _s58 and "8번 이사 시기" in _s58)
+check("R58 binding 안내가 예산 첫 줄", _s58.split("1. **예산**")[1].split("\n")[1].strip().startswith("- 결과의 `binding`"))
+check("R58 트리거 감시 빼 줘", "감시 빼 줘" in _s58.split("---")[1])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
