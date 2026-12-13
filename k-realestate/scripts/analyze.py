@@ -410,6 +410,14 @@ def pyeong_mixup_hint(raw, areas):
     if not any(abs(a - n) <= SAME_SIZE_M2 for a, _ in areas): return ""
     return f". 전용 {n:g}㎡를 말한 거면 '평' 없이 {n:g}로 넣어 주세요({n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡예요)"
 
+def pyeong_small_hint(raw):
+    """'34'·'24'처럼 단위 없이 흔한 평형 숫자를 넣어 전용 34㎡(원룸 크기)로 읽힌 경우 한 줄. 34평·24평이 대표 평형(84·59)일 때만."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*", str(raw or ""))
+    if not m: return ""
+    n = float(m.group(1)); m2 = pyeong_to_m2(n)
+    if m2 not in (59, 84): return ""
+    return f"단위 없이 넣은 {n:g}{josa(f'{n:g}', '은', '는')} 전용 {n:g}㎡(원룸 크기)로 읽었어요. {n:g}평(전용 약 {m2}㎡)을 말한 거면 {n:g}평 또는 {m2}로 넣어 주세요"
+
 NATIONAL_SIZE = re.compile(r"\s*(?:국평|국민\s*평형|국민\s*주택\s*규모)\s*")
 
 def parse_area(s):
@@ -464,6 +472,8 @@ def main(raw):
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"),
                 int_opt(argv, "--jeonse-months", JEONSE_LINE_MONTHS, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX))
     if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
+    small = pyeong_small_hint(a[2]) if len(a) > 2 else ""
+    if small and r.get("area_note"): r["area_note"] += ". " + small   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
     print(json.dumps(r, ensure_ascii=False, indent=1))
     return 2 if r.get("error") and "region" not in r else 0   # 못 찾음: rt.exit_candidates와 같은 종료코드(전세만 빈 건 정상)
 

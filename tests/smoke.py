@@ -3017,6 +3017,14 @@ check("R274 situations 첫 답장 find 예외", "첫 답장에 find 금지(시·
 check("R274 경기처럼 구마다 규칙 다르면 한 숫자 X", "한 숫자로 「○억까지예요」라고 하지 않는다" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "이유 문장까지 빌리는 돈은 `borrow`만" in _s274)
 check("R274 SKILL --first 가정 뜻", "`--first`로 계산·「생애최초(세대원 모두 집을 가진 적 없음) 기준이에요」" in _s274)
 
+# R275 스크립트 정확성: 단위 없이 34·24(평 숫자)를 넣으면 전용 34㎡로 읽혔다고 한 줄(analyze·find·watch)
+_h275 = _an.pyeong_small_hint("34")
+check("R275 34 → 34평(84㎡) 안내", "34평(전용 약 84㎡)" in _h275 and "34평 또는 84로" in _h275 and "34는" in _h275)
+check("R275 24 → 59㎡, 대표 평형 아니면 없음", "24평(전용 약 59㎡)" in _an.pyeong_small_hint("24")
+      and [_an.pyeong_small_hint(x) for x in ("84", "59", "34평", "84㎡", "28", "40", "")] == [""] * 7)
+check("R275 find·watch가 안내를 씀", "pyeong_small_hint(size_raw)" in (_root / "scripts" / "find.py").read_text(encoding="utf-8")
+      and "pyeong_small_hint(args[2])" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

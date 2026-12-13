@@ -4,7 +4,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, collections, datetime, itertools, json, statistics, sys
 from common import KoParser, count, man, num, josa
-from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
+from analyze import parse_area, pyeong_big_hint, pyeong_small_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, province_name, province_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
@@ -96,7 +96,7 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
         note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
                  + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 and x < 2 else
                     "평형을 줄여도 메우기 어려운 차이라 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
-    big = pyeong_big_hint(size_raw)
+    big = pyeong_big_hint(size_raw) or pyeong_small_hint(size_raw)
     if big: note += ". " + big
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
@@ -206,6 +206,7 @@ def main():
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
     if isinstance(out, dict): out["note"] = zero_note(out["note"], scanned, per_area, a.since, a.size, hit_groups)
+    elif pyeong_small_hint(size_raw): print("참고: " + pyeong_small_hint(size_raw), file=sys.stderr)   # --size 34 → 원룸 평형만 나온다
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 

@@ -14,7 +14,7 @@ import collections, difflib, json, sys, pathlib
 from common import usage, split_lumped, josa, ro
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -447,9 +447,11 @@ def cmd_add(items, args, dong=None):
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
     except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
     big = pyeong_big_hint(args[2])
+    small = pyeong_small_hint(args[2])   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
     try: note = baseline(it)
     except SystemExit as e:
-        raise SystemExit(f"{e}. {big}" if big else e)
+        extra = big or (small if "거래 있는 평형" in str(e) else "")
+        raise SystemExit(f"{e}. {extra}" if extra else e)
     if big and note.startswith("등록은 했지만"):   # 인터넷이 안 돼 거래로 못 거른 84평 같은 실수: 등록은 하되 바로 알린다
         note += f"\n{big}(remove 하고 다시 add)"
     if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
