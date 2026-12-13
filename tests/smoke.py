@@ -1950,7 +1950,10 @@ check("R128 med_price·med_deposit 짝수 반올림·빈 값 None",
 _ar128 = [(84, [1] * 9), (59, [1] * 4), (114, [1] * 2)]
 check("R128 area_notes 평형 안 물음 → auto 안내·다른 평형 2개", _an128.area_notes(None, 84, _ar128) == (None, "평형을 정하지 않아 거래가 가장 많은 전용 84㎡로 봤어요. 다른 평형: 59㎡ 4건, 114㎡ 2건"))
 check("R128 area_notes 먼 평형·가까운 평형·같은 평형", "가장 가까운 114㎡" in _an128.area_notes(100, 114, _ar128)[0]
-      and "거래가 많은 45㎡" in _an128.area_notes(44, 45, _ar128)[0] and _an128.area_notes(84.9, 84, _ar128) == (None, None))
+      and "가장 가까운 45㎡" in _an128.area_notes(44, 45, _ar128)[0] and _an128.area_notes(84.9, 84, _ar128) == (None, None))
+_ar314 = [(66, [1] * 68), (101, [1] * 47), (74, [1] * 15), (89, [1] * 2)]
+check("R314 area_notes 가까운 평형이 하나뿐이면 「거래가 많은」 X(목동7 84→89㎡ 2건)", "가장 가까운 89㎡" in _an128.area_notes(84, 89, _ar314)[0]
+      and "거래가 많은 45㎡" in _an128.area_notes(44, 45, [(45, [1] * 9), (41, [1] * 3)])[0])
 check("R128 doctor 점검 달 = 지난달", _dr128.api_checks()[0][3]["DEAL_YMD"] == _rt128.months_back(2)[1])
 _err129 = io.StringIO()
 with contextlib.redirect_stderr(_err129):
@@ -3399,6 +3402,7 @@ _c313 = _sw309.plan(_D(2027, 3, 31), "11200", "", "11440", "", _t309, sell_date=
 check("R313 먼저 팔면 메울 돈 말 X·12억 이하면 안내 X", any("12억 넘는 몫" in n and "안 뺐어요" not in n for n in _b313["notes"])
       and not any("12억 넘는 몫" in n for n in _c313.get("notes", [])) and any("12억 이하라고 가정" in x for x in _c313["assumptions"]))
 
+check("R314 집 하나 더 첫 문장 = multi_home_note(결론 요약 줄 X)", "답장 첫 문장이 곧 `multi_home_note` 첫 문장" in _sit)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

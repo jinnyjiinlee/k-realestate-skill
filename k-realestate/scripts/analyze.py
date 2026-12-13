@@ -364,7 +364,9 @@ def area_notes(want_area, area, areas):
     if abs(area - want_area) > SAME_SIZE_M2:
         return f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
     if area != int(want_area + 1e-9):
-        return f"전용 {want_area:g}㎡ 거래가 없어서 가까운 평형 중 거래가 많은 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
+        near = [a for a, _ in areas if abs(a - want_area) <= SAME_SIZE_M2]   # 가까운 평형이 하나뿐이면 「거래가 많은」이 아니다(목동7 89㎡ 2건)
+        how = "가까운 평형 중 거래가 많은" if len(near) > 1 else "가장 가까운"
+        return f"전용 {want_area:g}㎡ 거래가 없어서 {how} {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
     return None, None
 
 def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months, jm=JEONSE_LINE_MONTHS):
