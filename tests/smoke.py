@@ -300,5 +300,11 @@ _wt.collect = lambda *a: _rows13
 _msgs, _ = _wt.check({"area": "x", "apt": "가", "size": 84}, {_wt.key(_rows13[0])})
 check("R13 감시 새 거래끼리 신고가 순서", [m.split("]")[0] for m in _msgs] == ["[신고가", "[거래"])
 
+# R14: 페르소나 대화 규칙(반말 사용자에게도 해요체, 동네 흐름은 스크립트 숫자로)
+check("R14 SKILL 반말에도 해요체", "반말로 물어도 해요체" in skill and "반말로 맞춘다" not in skill)
+check("R14 SKILL 동네 흐름은 손 집계 금지", "손으로 모아 세지 않는다" in skill and "region_trend.yoy_pct" in skill)
+check("R14 analyze 출력에 region_trend·volume 키", all(k in _an.region_block([], _rt.months_back(12)) for k in ("yoy_pct", "trades_last6m"))
+      and "last6m" in _an.volume_block([], _rt.months_back(12)))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
