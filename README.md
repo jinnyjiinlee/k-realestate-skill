@@ -478,7 +478,7 @@ python3 find.py --max 70000 --areas "은평구,서대문구" --size 84
 <details>
 <summary><b>그 밖의 스크립트</b></summary>
 
-- `python3 subscription.py "성남" --months 6`: 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유)
+- `python3 subscription.py "성남" --months 6`: 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유). `중구`·`남구`처럼 여러 시·도에 있는 이름이면 섞여 나온다고 한 줄 알려 주니 `"대구 중구"`처럼 시·도를 붙여 다시 찾으세요
 - `python3 rates.py`: 한국은행 최신 주담대 평균금리·기준금리(키 없이, 하루 캐시)
 - `python3 rates.py --fx usd --amount 300000`: 30만 달러는 원·만원으로 얼마?(한국은행 매매기준율, 최근 영업일. eur·jpy(100엔당)·cny도 돼요. --amount 30만·5천만처럼 써도 돼요)
 - `python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03`: 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)

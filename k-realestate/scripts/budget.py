@@ -237,10 +237,20 @@ def stress_type_note(a, out):
 def unit_note(a):
     """금액이 말이 안 되게 작으면 단위 안내 한 줄. 0은 '없음'으로 본다."""
     vals = {"--cash": a.cash, "--income": a.income, "--price": a.price or 0}
-    tiny = [f"{k} {v:g}{josa(f'{v:g}', '은', '는')} {v:g}만 원" for k, v in vals.items() if 0 < v < TINY[k]]
-    if not tiny: return None
-    return (f"{', '.join(tiny)}으로 계산했어요. 금액은 만원 단위라 3억이면 30000 또는 3억, "
-            "연봉 6천만 원이면 6000으로 넣어 주세요")
+    small = [(k, v) for k, v in vals.items() if 0 < v < TINY[k]]
+    if not small: return None
+    tiny = [f"{k} {v:g}{josa(f'{v:g}', '은', '는')} {v:g}만 원" for k, v in small]
+    exs = [unit_example(k, v) for k, v in small]
+    ex = ", ".join(exs) if all(exs) else "3억이면 30000 또는 3억, 연봉 6천만 원이면 6000"
+    return f"{', '.join(tiny)}으로 계산했어요. 금액은 만원 단위라 {ex}{josa(ex, '으로', '로')} 넣어 주세요"
+
+def unit_example(k, v):
+    """작게 넣은 금액을 억(현금·집값 0.5 → 0.5억)이나 천만(연봉 8 → 8천만)으로 읽은 예시. 10 이상이면 짐작 안 하고 None.
+    (--cash 0.5에 「3억이면 30000」만 보여 주면 자기 숫자로 바꿔 생각해야 했다)"""
+    if v >= 10: return None
+    if k == "--income":
+        return f"연봉 {v:g}천만 원이면 {v * 1000:g}" if v >= 1 else f"연봉 {v:g}억이면 {v * 10000:g}"
+    return f"{v:g}억이면 {v * 10000:g} 또는 {v:g}억"
 
 def risk_weight_note(price, borrow, a):
     """2027년 1분기부터 은행 위험가중치가 오르는 주담대(금융위 2026-12-10)면 안내 한 줄. 한도 계산은 그대로"""

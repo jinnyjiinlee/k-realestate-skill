@@ -2,7 +2,7 @@
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 성남시분당구처럼 붙여 써도 시군구로 맞춘다. 최근 공고부터 10곳까지 경쟁률을 붙인다.
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷해당지역 배정 세대수, 청약홈 발표값과 같음, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
-from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped, ro
+from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped, ro, josa
 from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, guess_text, load_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
@@ -73,6 +73,27 @@ def mixed_gwangju_note(word, out):
     gg = {n["addr"].startswith("경기") for n in out}
     return ("참고: '광주'에 경기도 광주시와 옛 광주광역시(전남광주통합특별시) 공고가 같이 나왔어요. "
             "하나만 보려면 '경기 광주' 또는 '광주광역시'로 넣어 주세요") if gg == {True, False} else None
+
+SHORT_PROVINCE = {v: k for k, v in PROVINCE_SHORT.items()}
+
+def short_province(addr):
+    """공고 주소의 시·도 짧은 이름(대구광역시 → 대구, 충청남도 → 충남). 통합시는 옛 광주 구면 광주, 아니면 전남."""
+    parts = addr_parts(addr)
+    if not parts: return ""
+    p = parts[0]
+    if p == "전남광주통합특별시": return "광주" if len(parts) > 1 and parts[1] in OLD_GWANGJU_GU else "전남"
+    if p in SHORT_PROVINCE: return SHORT_PROVINCE[p]
+    for suf in ("특별자치시", "특별자치도", "특별시", "광역시", "도"):
+        if p.endswith(suf) and len(p) > len(suf) + 1: return p[:-len(suf)]
+    return p
+
+def mixed_region_note(word, out):
+    """'중구'·'남구'처럼 여러 시·도에 있는 이름이면 공고가 섞여 나온다: 시·도가 2곳 이상이면 한 줄(광주는 mixed_gwangju_note). 아니면 None."""
+    if word.split() == ["광주"]: return mixed_gwangju_note(word, out)
+    provs = [p for p in dict.fromkeys(short_province(n.get("addr") or "") for n in out) if p]
+    if len(provs) < 2: return None
+    return (f"참고: '{word}'{josa(word, '이', '가')} 들어간 주소가 여러 시·도({', '.join(provs)})에 있어 공고가 같이 나왔어요. "
+            f"하나만 보려면 '{provs[0]} {word}'처럼 시·도 이름을 앞에 붙여 주세요")
 
 def house_type(t):
     """'084.9800A' → '84A' (전용 84㎡ A타입)"""
@@ -229,7 +250,7 @@ def main(argv):
     for n in out[MAX_COMPETITION:]:   # 11번째부터는 API를 아끼느라 경쟁률을 안 붙인다: 비어 있는 이유를 같이 적는다
         n["competition_note"] = (f"경쟁률은 최근 공고 {MAX_COMPETITION}곳까지만 붙였어요. "
                                  "이 공고는 url의 청약홈 페이지에서 보거나, 지역을 좁히거나 --months를 줄여 다시 찾아 주세요")
-    mixed = mixed_gwangju_note(words[0], out)
+    mixed = mixed_region_note(words[0], out)
     if mixed: print(mixed, file=sys.stderr)
     print(json.dumps(out or {"results": [], "note": empty_note(words[0], months)}, ensure_ascii=False, indent=1))
     return 0

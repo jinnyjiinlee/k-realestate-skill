@@ -3144,5 +3144,18 @@ check("R288 전세대출 문구 뜻 분명", "한 번도 안 산" not in _rules2
 check("R288 README 2027 줄에 전세대출·감면 기한", "전세대출이 원칙적으로 막힘" in _readme288 and "2028년 말까지 사는 집) |" in _readme288)
 check("R288 stress_type_note는 loan_rules 키 아님", "stress_type_note" not in budget.R and "결과의 `stress_type_note`" in skill)
 
+# R289 스크립트 정확성: 청약 '중구'·'남구'처럼 여러 시·도에 있는 이름이면 섞임 안내(광주는 기존 안내 그대로)
+_mx289 = _sb.mixed_region_note("중구", [{"addr": "대구광역시 중구 동인동1가 9"}, {"addr": "서울특별시 중구 중림동 157-2"}, {"addr": "대구광역시 중구 x"}])
+check("R289 청약 여러 시·도 섞임 안내", _mx289 is not None and "(대구, 서울)" in _mx289 and "'대구 중구'처럼" in _mx289 and "'중구'가" in _mx289)
+check("R289 한 시·도면 안내 X·광주는 기존 문구", _sb.mixed_region_note("대구 중구", [{"addr": "대구광역시 중구 x"}]) is None
+      and "경기 광주" in (_sb.mixed_region_note("광주", [{"addr": "경기도 광주시 x"}, {"addr": "전남광주통합특별시 북구 y"}]) or "")
+      and _sb.short_province("전남광주통합특별시 북구 y") == "광주" and _sb.short_province("전남광주통합특별시 광양시 y") == "전남"
+      and _sb.short_province("충청남도 천안시 x") == "충남" and _sb.short_province("강원특별자치도 춘천시") == "강원")
+
+check("R289 unit_note 예시가 넣은 숫자로", "0.5억이면 5000 또는 0.5억으로" in (budget.unit_note(ns(cash=0.5)) or "")
+      and "연봉 8천만 원이면 8000으로" in (budget.unit_note(ns(income=8)) or "")
+      and "3억이면 30000 또는 3억, 연봉 6천만 원이면 6000으로" in (budget.unit_note(ns(cash=3, income=6)) or "")
+      and "연봉 6천만 원이면 6000으로" in (budget.unit_note(ns(cash=50)) or ""))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
