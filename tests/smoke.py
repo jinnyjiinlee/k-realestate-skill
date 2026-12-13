@@ -2424,5 +2424,24 @@ check("R173 특이 = 양쪽(코드·용어·SKILL)", _rt173.is_unusual(130, 100)
 check("R173 등기부 신탁", "- 신탁: 갑구에 「신탁」" in _g173 and "가처분·신탁 있는지" in _c173)
 check("R173 등기소 방문 수수료", "등기소 방문 1,600원" in _g173)
 
+# R174 에러·예외: 짧은 --months로 못 찾은 실제 단지, 중단 줄 중복 이름, report budget 오류·숫자 칸
+def _r174(apt, ym, day=5): return {"aptNm": apt, "umdNm": "아현동", "excluUseAr": "84.9", "dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": day,
+                                    "dealAmount": "100,000", "ym": ym, "floor": 3, "dealingGbn": "중개거래"}
+_oc174 = _an.collect
+try:
+    _an.collect = lambda kind, code, n: [_r174("마포래미안푸르지오3단지", "202611", 28), _r174("마포래미안푸르지오1단지", "202608")] if n >= 36 else []
+    _o174 = _an.older_hit("11440", "마포래미안푸르지오", 1)
+    check("R174 짧은 기간에 없는 실제 단지 → 마지막 거래 안내", _o174 == {"apt": "마포래미안푸르지오3단지", "last": "2026.11.28"}
+          and _an.older_hit("11440", "없는이름", 1) is None and _an.older_hit("11440", "마포래미안푸르지오", 36) is None
+          and _an.older_hit("11440", "아파트", 1) is None)
+finally: _an.collect = _oc174
+check("R174 중단 줄 같은 단지 한 번만", _wt.stopped_line([{"apt": "A"}, {"apt": "A"}, {"apt": "B"}], 0, "키") == "[중단] 확인하지 못한 단지: A, B. 이유: 키")
+_s174 = _j150.loads(_j150.dumps(_sp150)); _s174["budget"] = {"error": "지역 못 찾음"}
+check("R174 budget 오류 결과는 빈 예산 칸 대신 안내", "budget이 오류 결과" in (_rp150.written_problem(_s174) or ""))
+_s174 = _j150.loads(_j150.dumps(_sp150)); _s174["budget"] = 5
+check("R174 budget 숫자면 모양 안내", "budget은 budget.py 결과" in (_rp150.written_problem(_s174) or ""))
+_s174 = _j150.loads(_j150.dumps(_sp150)); _s174["candidates"][0]["verdict"] = 3
+check("R174 verdict 숫자도 그림", _rp150.written_problem(_s174) is None and "<span class=\"verdict ok\">3</span>" in _rp150.render(_s174))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

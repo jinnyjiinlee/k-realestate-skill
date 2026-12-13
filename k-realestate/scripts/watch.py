@@ -71,7 +71,8 @@ def already_watching(items, it):
 
 def stopped_line(items, i, err):
     """인터넷 끊김·한도 초과로 i번째부터 못 본 단지들을 한 줄로."""
-    return f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {err}'
+    names = dict.fromkeys(x["apt"] for x in items[i:])   # 같은 단지 다른 평형을 두 번 적지 않게
+    return f'[중단] 확인하지 못한 단지: {", ".join(names)}. 이유: {err}'
 
 def same_region(a, b):
     """두 지역 이름이 같은 곳을 가리키나('마포구'·'서울 마포구'). '중구'처럼 여러 곳이면 그중 하나라도 겹치면 같다고 본다."""

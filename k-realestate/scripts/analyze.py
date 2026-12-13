@@ -252,6 +252,16 @@ def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
         if hit and (best is None or hit[1] > best["n"]): best = {"region": n, "region_code": c, "apt": hit[0], "n": hit[1]}
     return best
 
+def older_hit(code, apt_q, months, probe_months=36):
+    """--months를 짧게 줘서 못 찾았을 때, 36개월 안에는 그 이름 거래가 있는지 → {"apt", "last"} 또는 None.
+    없는 이름처럼 「비슷한 이름도 없어요」로 안내하지 않으려고. 기본 36개월이면 다시 부르지 않는다."""
+    if months >= probe_months or is_generic_name(apt_q): return None
+    rows = sale_rows(collect("trade", code, probe_months))
+    names = {n for n, k in match_complex(rows, apt_q) if k}
+    if not names: return None
+    last = max((r for r in rows if apt_name(r) in names), key=deal_order)
+    return {"apt": apt_name(last), "last": deal_date(last)}
+
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
     try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
@@ -268,6 +278,10 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
             city, gu = alt["region"].split()[-2:]
             out["hint"] = (f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 12개월 {alt['n']}건). "
                            f"지역을 '{city} {gu}'로 넣어 다시 진단해 주세요")
+        elif (older := older_hit(code, apt_q, months)):
+            out["error"] = f"'{apt_q}' 단지는 있지만 최근 {months}개월에는 매매 거래가 없어요"
+            out["hint"] = f"마지막 거래는 {older['last']}({older['apt']})예요. --months를 빼거나(기본 36개월) 늘려서 다시 진단해 주세요"
+            out["did_you_mean"] = []
         return out
     mine, names, use_dong, dongs_all = narrow(trades, apt_q, cands, dong)
     if use_dong is None:

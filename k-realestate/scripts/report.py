@@ -334,6 +334,11 @@ def written_problem(spec):
         elif is_text(v): owner[k] = [str(v)]
         elif not isinstance(v, list) or not all(is_text(x) for x in v):
             return f"spec의 {'recommendation.' if owner is rec else ''}{k}는 글자 목록이어야 해요(예: [\"은행 2곳 사전심사\", \"등기부 확인\"])"
+    b = spec.get("budget")
+    if b is not None and not isinstance(b, dict):
+        return "spec의 budget은 budget.py 결과 묶음({ ... }) 그대로여야 해요(예산 칸이 필요 없으면 빼도 돼요)"
+    if isinstance(b, dict) and "error" in b:
+        return f"spec의 budget이 오류 결과예요({b['error']}). budget.py를 고쳐 다시 돌린 결과를 넣거나 budget을 빼 주세요"
     subs = spec.get("subscription")
     if subs is None: spec["subscription"] = []
     elif not isinstance(subs, list) or not all(isinstance(s, dict) and is_text(s.get("name")) for s in subs):
@@ -342,6 +347,7 @@ def written_problem(spec):
         for k in ("verdict", "verdict_tone", "summary"):
             if c.get(k) is None: c[k] = ""
             elif not is_text(c[k]): return f"{i}번째 후보의 {k}는 글자여야 해요"
+            else: c[k] = str(c[k])   # 숫자로 써도 글자로(그냥 두면 그리다 멈춰 엉뚱한 안내가 나가요)
         checks = c.get("checks")
         if checks is None: c["checks"] = []
         elif not isinstance(checks, list) or not all(isinstance(x, dict) and all(is_text(x.get(f)) for f in ("principle", "result", "why")) for x in checks):
