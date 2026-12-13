@@ -747,6 +747,17 @@ check("R42 갈아타기 빚 초과 문구", "모자라요" in _n42 and "20,220�
 _wt.STATE = pathlib.Path(_tf.mkdtemp()) / "st.json"; _wt.STATE.write_text("[1, 2]")
 check("R42 watch_state가 목록이어도 빈 기준", _wt.load_state() == {})
 
+# R43 대화 품질: 필요 현금은 소득·지역 질문, 증여 상황, 받은 숫자 빼기 금지, 공식 출처만, 띄어쓴 값 안내
+_sit43 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R43 필요 현금이면 소득·지역부터", "cash_needed`는 가진 현금과 상관없고" in skill and "수도권·규제지역" in skill)
+check("R43 증여 상황·트리거", "부모님 도움(증여)" in _sit43 and "증여세는 계산하지 않는다" in skill and "증여세" in skill.split("---")[1])
+check("R43 받은 숫자끼리 빼지 않기", "빼거나 더한 값" in skill and "cash_total" in skill)
+check("R43 출처는 공식 자료만", "블로그" in skill and "블로그" in _sit43)
+_r = _run("budget.py", "--cash", "0", "--income", "8000", "--region", "성남", "분당")
+check("R43 띄어쓴 값은 따옴표 안내", _r.returncode == 2 and "따옴표로 묶어" in _r.stderr and "모르는 옵션" not in _r.stderr)
+_r = _run("budget.py", "--cash", "0", "--income", "8000", "--region", "마포구", "--cahs", "3")
+check("R43 오타 옵션은 그대로 모르는 옵션", _r.returncode == 2 and "모르는 옵션이에요: --cahs" in _r.stderr)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

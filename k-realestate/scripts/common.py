@@ -134,6 +134,11 @@ class KoParser(argparse.ArgumentParser):
         elif (m := re.match(r"argument ([^:]+): expected one argument", message)): msg = f"{m.group(1).split('/')[-1]} 뒤에 값을 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): invalid \w+ value: '(.*)'", message)): msg = f"{m.group(1).split('/')[-1]} 값을 못 읽었어요('{m.group(2)}'). 숫자로 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"
-        elif (m := re.search(r"unrecognized arguments: (.+)", message)): msg = f"모르는 옵션이에요: {m.group(1)}"
+        elif (m := re.search(r"unrecognized arguments: (.+)", message)):
+            words = m.group(1).split()
+            if any(w.startswith("-") for w in words): msg = f"모르는 옵션이에요: {m.group(1)}"
+            else:   # --region 성남 분당, --cash 3억 5천처럼 값에 띄어쓰기가 있어 뒤 단어가 남은 경우
+                msg = (f"'{m.group(1)}' 부분이 어느 옵션 값인지 모르겠어요. 값에 띄어쓰기가 있으면 "
+                       f"따옴표로 묶어 주세요(예: --region \"성남 분당\", --cash \"3억 5천\")")
         else: msg = message
         self.exit(2, msg + (f"\n예: {self.example}" if self.example else "") + "\n")
