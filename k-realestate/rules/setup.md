@@ -25,6 +25,12 @@ README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안�
 - 윈도우 PowerShell: `cd ~; git -C k-realestate-skill pull; Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"; Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"` (지우지 않고 `Copy-Item`하면 폴더 안에 한 겹 더 들어간다). PowerShell은 앞 명령이 실패해도 다음을 실행하니 한 줄씩 치고, `pull`에서 오류가 나면 멈춘다. git이 없으면 `Invoke-WebRequest https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip -OutFile k-realestate-skill.zip; Expand-Archive k-realestate-skill.zip -DestinationPath . -Force`, 있던 `k-realestate-skill`을 지우고 `Rename-Item k-realestate-skill-main k-realestate-skill` 뒤 위의 스킬 폴더 지우기·복사 두 명령
 - 키 파일·관심 단지 목록(`~/.config/k-realestate/`)은 그대로 남는다. 끝나면 `python3 doctor.py`를 한 번 돌리고 「Claude Code를 새로 열면 새 버전이 잡혀요」라고 전한다
 
+## 스킬 지우기 (「k-realestate 스킬 지워 줘」)
+- 지우기 전에 무엇을 지울지 한 번 묻는다(1. 스킬만 2. 키·관심 단지·캐시까지 3. 받아 둔 원본까지 전부). 키 파일은 지우면 data.go.kr에서 다시 복사해야 한다
+- 1: `rm -rf ~/.claude/skills/k-realestate` / 2: 더해서 `rm -rf ~/.config/k-realestate ~/.cache/k-realestate` / 3: 더해서 `rm -rf ~/k-realestate-skill`. 윈도우는 같은 경로를 `Remove-Item -Recurse -Force "$HOME\..."`로
+- 매일 자동 확인을 넣었다면 `crontab -e`에서 그 줄을 지우라고 전한다(`~/k-realestate-watch.log`도). 만든 리포트(대화하던 폴더의 `k-realestate-reports/`)는 따로 남는다고 알려 준다
+- 지운 뒤 Claude Code를 새로 열면 스킬이 더 이상 잡히지 않는다
+
 ## 매일 자동 확인 (사용자가 직접 넣게 안내)
 `crontab -e`를 열고 한 줄을 넣으면 매일 아침 9시에 관심 단지를 확인하고 결과를 `~/k-realestate-watch.log`에 쌓는다.
 

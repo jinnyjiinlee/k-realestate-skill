@@ -390,14 +390,15 @@ Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
 
 ### 지우기
 
-스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요(첫 줄). 키 파일·관심 단지 목록·캐시까지 지우려면 둘째 줄도 쳐요.
+스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요(첫 줄). 키 파일·관심 단지 목록·캐시까지 지우려면 둘째 줄, 홈 폴더에 받아 둔 원본(`k-realestate-skill`)까지 지우려면 셋째 줄도 쳐요. Claude Code에게 「k-realestate 스킬 지워 줘」라고 해도 돼요.
 
 ```bash
 rm -rf ~/.claude/skills/k-realestate
 rm -rf ~/.config/k-realestate ~/.cache/k-realestate
+rm -rf ~/k-realestate-skill
 ```
 
-윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`도 지워요. 매일 자동 확인을 넣었다면 `crontab -e`에서 그 줄을 지우고 `~/k-realestate-watch.log`도 지워요.
+윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`·`$HOME\k-realestate-skill`도 지워요. 매일 자동 확인을 넣었다면 `crontab -e`에서 그 줄을 지우고 `~/k-realestate-watch.log`도 지워요. 만든 리포트는 대화하던 폴더의 `k-realestate-reports/`에 남아 있으니, 필요 없으면 그 폴더도 지워요.
 
 ## 직접 실행하기 (스크립트 사용법)
 

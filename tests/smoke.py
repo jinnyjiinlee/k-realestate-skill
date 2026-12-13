@@ -1749,8 +1749,8 @@ check("R112 ZIP으로 받은 폴더 pull 실패 안내", "not a git repository" 
 check("R112 윈도우 이미 넣었으면 업데이트 블록", "이미 넣은 적이 있으면 [업데이트](#업데이트)" in _rd112)
 _set112 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 check("R112 setup.md 업데이트 절차 = README 명령", "## 스킬 업데이트" in _set112 and "not a git repository" in _set112
-      and "rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/" in _set112 and _set112.count("Remove-Item") == 1)
-check("R112 SKILL 업데이트 트리거·포인터", "스킬 업데이트해 줘" in skill and "키 저장·스킬 업데이트는 `rules/setup.md`" in skill)
+      and "rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/" in _set112 and _set112.split("## 스킬 지우기")[0].count("Remove-Item") == 1)
+check("R112 SKILL 업데이트 트리거·포인터", "스킬 업데이트해 줘" in skill and "키 저장·업데이트·삭제는 `rules/setup.md`" in skill)
 # R113 용어·원칙: 부부 공동명의 용어, 자가 거주기간 2024 조사, 갭투자 줄 나누기
 _g113 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _p113 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
@@ -3284,6 +3284,12 @@ check("R302 금리만 답장 면책 X·사전심사 O", "금리만 보여준 답
 # R303 리포트 디자인: 좁은 화면 꼬리말 출처는 한 줄씩 세우고 구분점 숨김(390폭에서 「· 청약:」이 줄 첫머리로 내려감)
 _css303 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/templates/report.css").read_text(encoding="utf-8")
 check("R303 좁은 화면 꼬리말 출처 한 줄씩·구분점 숨김", "footer .src{display:block}footer .src .sep{display:none}" in _css303 and _html.split("<footer>")[1].count('class="nw src"') >= 2)
+
+# R304 README·설치: 지우기에 받아 둔 원본(~/k-realestate-skill)·리포트 폴더, 스킬 안 setup.md에도 지우기(README는 스킬 폴더에 안 들어감)
+_rd304 = open("README.md", encoding="utf-8").read().split("### 지우기")[1].split("## 직접 실행하기")[0]
+_su304 = open("k-realestate/rules/setup.md", encoding="utf-8").read()
+check("R304 README 지우기에 원본 폴더·리포트 폴더", "rm -rf ~/k-realestate-skill" in _rd304 and "$HOME\\k-realestate-skill" in _rd304 and "k-realestate-reports/" in _rd304)
+check("R304 setup.md 지우기·SKILL 포인터", "## 스킬 지우기" in _su304 and "rm -rf ~/.claude/skills/k-realestate" in _su304 and "rm -rf ~/k-realestate-skill" in _su304 and "업데이트·삭제는 `rules/setup.md`" in open("k-realestate/SKILL.md", encoding="utf-8").read())
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
