@@ -1607,5 +1607,32 @@ _a104 = types.SimpleNamespace(cash=30000, income=9000, debt_yearly=0, region="11
 check("R104 price_check 키가 report에 그대로", set(budget.price_check(_a104, "11440")) <= set(budget.report(_a104, "마포구"))
       and "cash_needed" in budget.report(_a104, "마포구"))
 
+# R105 새 기능: 전세 새 계약 월별 흐름(jeonse.monthly)·리포트 매매 그래프 아래 전세 띠
+_ms105 = ["202612", "202611", "202610", "202609"]
+_r105 = lambda ym, dep, kind="신규", apt="가", rent="0", ar="84.9": {"ym": ym, "aptNm": apt, "umdNm": "동", "excluUseAr": ar,
+                                                                   "deposit": f"{dep:,}", "monthlyRent": rent, "contractType": kind}
+_fr105 = _an.fresh_jeonse([_r105("202612", 50000), _r105("202612", 52000), _r105("202612", 40000, "갱신"), _r105("202611", 30000, rent="100"),
+                            _r105("202610", 48000, apt="나"), _r105("202609", 47000, ar="59.9"), _r105("202609", 46000)], {"가"}, 84)
+_jm105 = _an.jeonse_monthly(_fr105, _ms105)
+check("R105 전세 월별 중위: 새 계약·같은 단지·같은 평형·월세 0만, 오래된 달부터",
+      [m["median"] for m in _jm105] == [46000, None, None, 51000] and [m["ym"] for m in _jm105] == list(reversed(_ms105)))
+check("R105 전월세는 12개월 받음", _an.JEONSE_LINE_MONTHS == 12)
+_mm105 = [{"ym": f"2026{k:02d}", "median": 200000 + k * 1000, "n": 2} for k in range(1, 13)]
+_jj105 = [{"ym": f"2026{k:02d}", "median": (100000 + k * 500 if k >= 6 and k != 9 else None), "n": 1} for k in range(1, 13)]
+_sv105 = spark(_mm105, jeonse=_jj105)
+_ms12 = [f"2026{k:02d}" for k in range(12, 0, -1)]
+_tr105 = _an.jeonse_trend([_r105("202601", 100000), _r105("202602", 104000), _r105("202603", 90000), _r105("202611", 110000), _r105("202612", 112000)], _ms12)
+check("R105 전세 흐름은 앞 3달 vs 최근 3달 중위(새 계약)", _tr105 == {"from": 100000, "to": 111000, "change_pct": 11.0, "n_from": 3, "n_to": 2,
+      "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
+check("R105 한쪽 1건이면 흐름 안 냄", _an.jeonse_trend([_r105("202601", 1), _r105("202602", 1), _r105("202612", 2)], _ms12) is None
+      and _an.jeonse_trend([], _ms12[:6]) is None)
+check("R105 전세 띠: 흐름 문구·없으면 마지막 달", "2026.01~2026.03 10억 → 2026.10~2026.12 11억 1,000만 (+11.0%)" in spark(_mm105, jeonse=_jj105, jtrend=_tr105)
+      and "마지막 달 10억 6,000만 (2026.12)" in _sv105)
+check("R105 전세 띠: 같은 가로축·점선 안내", 'class="jstrip"' in _sv105
+      and "M300.0" not in _sv105 and "점선은 거래가 없던 달" in _sv105)
+check("R105 전세 1점 이하·없으면 띠 없음", 'jstrip' not in spark(_mm105, jeonse=_jj105[:6]) and 'jstrip' not in spark(_mm105))
+check("R105 전세 띠는 매매 눈금을 바꾸지 않음", spark(_mm105, jeonse=_jj105).split('class="jstrip"')[0] == spark(_mm105).split("</svg></div>")[0] + "</svg></div><div ")
+check("R105 예시 리포트에 전세 띠 2개", _html.count('class="jstrip"') == 2 and ".spark .jstrip" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

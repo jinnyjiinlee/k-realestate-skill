@@ -17,12 +17,21 @@ def sgn(v, unit="%"):
     if v is None: return "-"
     return f"{'+' if v > 0 else ''}{v}{unit}"
 
-def spark(monthly, w=600, h=140, rng=None):
+def jeonse_pts(monthly, jeonse):
+    """전세 월별 중위(jeonse.monthly)를 매매 그래프 가로축(monthly의 달)에 맞춘 점 목록 [(칸, 값)]. 2점 미만이면 []."""
+    at = {m["ym"]: i for i, m in enumerate(monthly)}
+    pts = [(at[m["ym"]], m["median"]) for m in (jeonse or []) if m.get("median") and m.get("ym") in at]
+    return pts if len(pts) >= 2 else []
+
+def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None):
     """월별 중위가 선. 가로축은 조회 기간 전체(거래 없는 끝 달도 빈칸으로 보여요),
     거래 없는 달을 건너뛴 구간은 점선. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
+    jeonse(analyze jeonse.monthly)를 주면 아래에 같은 가로축의 전세 띠 그래프(회색, 자기 눈금)를 붙여요.
+    같은 눈금에 겹치면 서울처럼 전세가율 40%대인 곳은 매매 선이 납작해져 흐름이 안 보여서 따로 그려요.
     글자는 SVG 밖 HTML에 둬서 화면 폭과 상관없이 같은 크기로 보여요."""
     pts = [(i, m["median"]) for i, m in enumerate(monthly) if m.get("median")]
     if len(pts) < 2: return '<p class="muted">거래가 적어 그래프를 그리지 않았어요</p>'
+    jpts = jeonse_pts(monthly, jeonse)
     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
     lo, hi = min(ys), max(ys)
     own = rng == "own"   # 가격대가 많이 달라 후보마다 자기 눈금
@@ -31,12 +40,15 @@ def spark(monthly, w=600, h=140, rng=None):
     last = (len(monthly) - 1) or 1
     X = lambda i: 6 + i / last * (w - 12)
     Y = lambda v: h - 8 - (v - glo) / span * (h - 16)
-    solid, dashed = [], []
-    for (i0, v0), (i1, v1) in zip(pts, pts[1:]):
-        (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
+    def lines(ps):
+        solid, dashed = [], []
+        for (i0, v0), (i1, v1) in zip(ps, ps[1:]):
+            (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
+        return "".join(solid), "".join(dashed)
+    solid, dashed = lines(pts)
     dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in pts)
     ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
-    gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed else ""
+    gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed or any(b[0] - a[0] > 1 for a, b in zip(jpts, jpts[1:])) else ""
     idle = len(monthly) - 1 - xs[-1]  # 마지막 거래 달 뒤로 빈 달 수(이번 달 포함)
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
              if idle >= 3 else "")
@@ -45,11 +57,29 @@ def spark(monthly, w=600, h=140, rng=None):
     same = (f'{sep}<span class="nw">가격대가 달라 단지마다 눈금이 달라요</span>' if own
             else f'{sep}<span class="nw">후보끼리 같은 눈금</span>' if rng else "")
     scale = (f'<span class="yt">{eok(ghi)}</span><span class="yb">{eok(glo)}</span>' if rng else "")
+    jstrip = jeonse_strip(jpts, ym, X, w, jtrend) if jpts else ""
     return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span>{sep}'
             f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
-            f'<path class="grid" d="M0,8H{w}"/><path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg></div>'
+            f'<path class="grid" d="M0,8H{w}"/><path class="line" d="{solid}"/><path class="gap" d="{dashed}"/><path class="dot" d="{dots}"/></svg></div>{jstrip}'
             f'<div class="axis"><span>{ym(0)}</span>{gap}<span>{ym(len(monthly) - 1)}</span></div>{stale}</figure>')
+
+def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
+    """매매 그래프 바로 아래 전세 띠 그래프: 같은 가로 위치(X), 세로는 전세끼리의 눈금. 위에 한 줄 설명."""
+    vs = [v for _, v in jpts]
+    jlo, jhi = min(vs), max(vs)
+    Y = lambda v: h - 6 - (v - jlo) / ((jhi - jlo) or 1) * (h - 12)
+    solid, dashed = [], []
+    for (i0, v0), (i1, v1) in zip(jpts, jpts[1:]):
+        (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
+    dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in jpts)
+    t = trend or {}
+    move = (f'<span class="nw">{E(t.get("from_months", "앞 3달"))} {eok(t["from"])} → {E(t.get("to_months", "최근 3달"))} {eok(t["to"])} ({sgn(t.get("change_pct"))})</span>' if t.get("from") and t.get("to")
+            else f'<span class="nw">마지막 달 {eok(jpts[-1][1])} ({ym(jpts[-1][0])})</span>')
+    return (f'<div class="jstrip"><p><b>전세 새 계약 중위</b>{move}'
+            f'<span class="nw">갱신 계약 뺌, 전세끼리 눈금</span></p>'
+            f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 전세 새 계약 중위 추이">'
+            f'<path class="jline" d="{"".join(solid)}"/><path class="jgap" d="{"".join(dashed)}"/><path class="jdot" d="{dots}"/></svg></div>')
 
 def ym_dot(text):
     """'한국은행 주담대 평균금리 202610' → '... 2026.10'(6자리 연월만 바꿔요)"""
@@ -137,7 +167,7 @@ def candidate(c, rng=None):
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
-  {spark(a.get("monthly") or [], rng=rng)}
+  {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"))}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''

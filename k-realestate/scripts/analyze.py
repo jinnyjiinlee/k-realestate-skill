@@ -223,9 +223,35 @@ def narrow(trades, apt_q, cands, dong=None):
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
     return mine, [n for n in names if any(apt_name(r) == n for r in mine)], use_dong, dongs_all
 
+JEONSE_LINE_MONTHS = 12   # 리포트 그래프의 전세 선은 최근 12개월만(전월세 자료는 매매보다 많아 36개월을 다 받으면 호출이 크게 늘어요)
+
+def fresh_jeonse(rent_rows, names, area, dong=None, seqs=()):
+    """같은 단지·같은 평형 순수 전세(월세 0) 새 계약. 갱신 계약은 5% 상한이라 흐름 볼 때 뺀다."""
+    return [r for r in rent_rows if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
+            and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0
+            and area_type(r) == area and r.get("contractType") != "갱신"]
+
+def jeonse_monthly(rows, ms):
+    """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근, ms와 같은 길이). 전월세를 받지 않은 달(최근 12개월 밖)·
+    신고가 없는 달은 median None(그래프에서 그 구간은 선이 없어요)."""
+    by = {}
+    for r in rows: by.setdefault(r["ym"], []).append(to_num(r["deposit"]))
+    return [{"ym": m, "median": med_won(by.get(m, [])), "n": len(by.get(m, []))} for m in reversed(ms)]
+
+JEONSE_TREND_MIN = 2   # 앞 3달·최근 3달에 새 전세가 이만큼은 있어야 흐름을 낸다
+
+def jeonse_trend(rows, ms12):
+    """최근 12개월 중 앞 3달 새 전세 중위 → 최근 3달 중위. 한 달 2~5건이라 달끼리 비교하면 흔들려서 3달씩 묶는다."""
+    old, new = window(rows, ms12[-3:]), window(rows, ms12[:3])
+    if len(ms12) < 12 or len(old) < JEONSE_TREND_MIN or len(new) < JEONSE_TREND_MIN: return None
+    a, b = med_won([to_num(r["deposit"]) for r in old]), med_won([to_num(r["deposit"]) for r in new])
+    d = lambda m: f"{m[:4]}.{m[4:]}"
+    return {"from": a, "to": b, "change_pct": pct(b, a), "n_from": len(old), "n_to": len(new),
+            "from_months": f"{d(ms12[-1])}~{d(ms12[-3])}", "to_months": f"{d(ms12[2])}~{d(ms12[0])}"}
+
 def rent_rows(code):
-    """최근 6개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
-    try: return collect("rent", code, 6), None
+    """최근 12개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
+    try: return collect("rent", code, JEONSE_LINE_MONTHS), None
     except SystemExit as e: return [], str(e)
 
 def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months):
@@ -244,6 +270,11 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     rents, rent_err = rent_rows(code)
     jeonse = jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
                           {r.get("aptSeq") for r in mine if r.get("aptSeq")})
+    fresh = fresh_jeonse(rents, names, area, use_dong, {r.get("aptSeq") for r in mine if r.get("aptSeq")})
+    j_line = jeonse_monthly(fresh, ms)
+    if sum(1 for m in j_line if m["median"]) >= 2: jeonse["monthly"] = j_line
+    trend = jeonse_trend(fresh, months_back(JEONSE_LINE_MONTHS))
+    if trend and not rent_err: jeonse["trend"] = trend
     if rent_err: jeonse["error"] = f"전세 자료를 못 받아 전세가율은 비워 뒀어요. 이유: {rent_err}"
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong,
             "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],

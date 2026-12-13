@@ -83,8 +83,8 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지 1년 변화 중간값, `complexes`곳)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말한다
    - 거래량 증감은 `volume.settled`로 말하고 `volume.note`를 붙인다
-   - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함). `jeonse.basis_note`도 붙인다
-   - `jeonse.error`가 있으면 전월세 자료를 못 받은 것. 전세가율은 말하지 말고 이유와 `doctor.py` 점검을 안내한다
+   - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 말고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`면 전월세 자료를 못 받은 것: 전세가율 대신 이유와 `doctor.py` 점검
+   - 「전세 올라?」는 `jeonse.trend`(새 전세 앞 3달→최근 3달 중위, 기간 같이)로
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). `competition_note`(비었을 때 이유)·`small_supply_note`(공급 5세대 이하라 수요 신호 아님)·`undersubscribed_note`(미달)가 있으면 그 한 줄을 같이 말한다
    - 청약 가점: `score.py`(`rules/situations.md` 「청약 가점」)
