@@ -54,9 +54,10 @@ def dsr_cap(a):
     return max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years)
 
 def acq_tax_rate(price):
-    """1주택 취득세율: 6억 이하 1%, 9억 초과 3%, 그 사이는 (억×2/3 - 3)% 직선 구간."""
+    """1주택 취득세율: 6억 이하 1%, 9억 초과 3%, 그 사이는 (억×2/3 - 3)×1/100 직선 구간.
+    그 사이 세율은 소수점 다섯째 자리에서 반올림해 넷째 자리까지(지방세법 11조 1항 8호 나목) - 7억이면 0.0167(1.67%)"""
     eok = price / 10000
-    return 0.01 if eok <= 6 else 0.03 if eok > 9 else (eok * 2 / 3 - 3) / 100
+    return 0.01 if eok <= 6 else 0.03 if eok > 9 else round((eok * 2 / 3 - 3) / 100, 4)
 
 def acq_detail(price, area_over_85=False, first=False):
     """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등(0.7%와 중개보수 상한 중 큰 값) 항목별(만원).

@@ -1454,5 +1454,14 @@ check("R95 리포트 월 상환 칸에 빌리는 돈", "대출 없이" in _rp93.
       and _rp93.borrow_text({}) == "")
 check("R95 SKILL에 jeonse.basis_note", "jeonse.basis_note" in skill)
 
+# R96: 6~9억 취득세율은 소수점 넷째 자리까지(지방세법 11조 1항 8호 나목), 외국인 토허 기간
+check("R96 7억 세율 0.0167", budget.acq_tax_rate(70000) == 0.0167)
+check("R96 8억 세율 0.0233", budget.acq_tax_rate(80000) == 0.0233)
+check("R96 7.5억 세율 0.02", budget.acq_tax_rate(75000) == 0.02)
+check("R96 7억 취득세 1169만", budget.acq_detail(70000)["취득세"] == 1169)
+check("R96 경계 6억 1%·9억 3%", budget.acq_tax_rate(60000) == 0.01 and budget.acq_tax_rate(90000) == 0.03)
+_sit96 = pathlib.Path(budget.__file__).resolve().parent.parent.joinpath("rules/situations.md").read_text()
+check("R96 외국인 토허 기간 2027-08-25", "2027-08-25" in _sit96 and "2027-08-25" in budget.R["foreign_permit_note"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
