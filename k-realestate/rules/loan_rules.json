@@ -40,7 +40,9 @@
     "https://www.newspim.com/news/view/20261113001166",
     "https://news.bizwatch.co.kr/article/finance/2026/12/10/0023",
     "https://www.korea.kr/multi/visualNewsView.do?newsId=148951581",
-    "https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/121Y006/M/202603/202612/BECBLA0302"
+    "https://ecos.bok.or.kr/api/StatisticSearch/sample/json/kr/1/10/121Y006/M/202603/202612/BECBLA0302",
+    "https://www.fnnews.com/news/202604091827320219",
+    "https://www.sejungilbo.com/news/articleView.html?idxno=57935"
   ],
   "regulated_codes_prefix": [
     "11"

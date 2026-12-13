@@ -2628,5 +2628,8 @@ _sb191._all = lambda *a, **k: [{"HOUSE_NM": "가", "HSSPLY_ADRES": "경기도 �
 try: check("R191 notices 붙여 쓴 지역도 공고 찾음", [n["name"] for n in _sb191.notices("성남시분당구")] == ["가"])
 finally: _sb191._all = _all191
 
+_gl192 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R192 용어 양도세 다주택 중과(유예 2026-05-09 끝·20%p/30%p)", all(k in _gl192 for k in ("2026-05-09로 끝나", "20%p", "30%p")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
