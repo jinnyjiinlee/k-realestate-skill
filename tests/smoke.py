@@ -96,7 +96,7 @@ for _p in (30000, 59200, 75000, 80000, 95000, 130000):
                   and _d["취득세"] + _d["지방교육세"] + _d["농어촌특별세"] + _d["생애최초_감면"] == _d["세금_합계"]
                   and _d["세금_합계"] + _d["중개보수_법무_등"] == _d["합계"])
 check("SKILL 취득세는 acq_breakdown 그대로", "acq_breakdown" in skill)
-check("SKILL 갈아타기 남은 대출 먼저", "지금 집에 남은 대출" in skill and "`--first`는 붙이지 않는다" in skill)
+check("SKILL 갈아타기 남은 대출 먼저", "지금 집에 남은 대출" in skill and "(`--first` 없이)" in skill)
 
 # R3: 결정 리포트 렌더(예시 spec·빈 값·음수)
 import json as _j
@@ -220,6 +220,21 @@ for _f in sorted((pathlib.Path(__file__).resolve().parent.parent / "k-realestate
     _use = {n.id for n in _ast.walk(_t) if isinstance(n, _ast.Name)}
     _unused += [f"{_f.name}:{x}" for x in _imp - _use]
 check("R8 안 쓰는 import 없음 " + ",".join(_unused), not _unused)
+
+# R9 갈아타기(--sell-price)
+check("R9 중개보수 9억=0.5%+부가세", budget.brokerage_fee(90000) == 495)
+check("R9 중개보수 1.8억 한도 80만+부가세", budget.brokerage_fee(18000) == 88 and budget.brokerage_fee(10000) == 55)
+check("R9 중개보수 15억=0.7%", budget.brokerage_fee(150000) == 1155)
+_sp = budget.sale_plan(90000, 30000, 5000)
+check("R9 팔고 남는 돈", _sp["net_from_sale"] == 90000 - 30000 - 495 and _sp["cash_total"] == _sp["net_from_sale"] + 5000
+      and "tax_note" not in _sp and "note" not in _sp)
+check("R9 12억 초과 양도세 안내·대출>매도가", "tax_note" in budget.sale_plan(130000, 140000, 0)
+      and "note" in budget.sale_plan(130000, 140000, 0) and budget.sale_plan(130000, 140000, 0)["cash_total"] == 0)
+_r9 = budget.report(ns(cash=5000, sell_price=90000, sell_loan=30000), "")
+check("R9 report 매도 현금으로 최대가", _r9["sale"]["cash_total"] == 64505
+      and _r9["max_price"] == budget.max_price(ns(cash=64505)))
+check("R9 갈아타기 문서 반영", "--sell-price" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text()
+      and "--sell-price" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text())
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

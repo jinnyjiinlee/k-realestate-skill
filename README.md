@@ -176,6 +176,7 @@ Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 �
 ```bash
 python3 budget.py --cash 40000 --income 11000 --region 11380 --first            # 최대 가격
 python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 78000  # 이 집이면?
+python3 budget.py --cash 5000 --income 9000 --region 마포구 --sell-price 90000 --sell-loan 30000  # 갈아타기: 지금 집 9억에 팔고 남은 대출 3억
 ```
 
 | 옵션 | 뜻 |
@@ -187,6 +188,7 @@ python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 780
 | `--first` | 생애최초(본인·배우자 모두 집을 가져본 적 없음) |
 | `--price` | 특정 가격으로 계산 |
 | `--rate` / `--years` | 금리(기본: 한국은행 최신 주담대 평균) / 기간(기본 30년) |
+| `--sell-price` / `--sell-loan` | 갈아타기: 지금 집 매도가 / 남은 대출(세입자 보증금 포함). 넣으면 `sale`에 중개보수 뺀 「팔고 남는 돈」과 합친 현금(`cash_total`)이 나오고, 그 현금으로 최대 가격을 계산해요. `--first`와 같이 못 써요 |
 
 `--price` 없이 돌리면 `max_price`(살 수 있는 최대 가격)만 나와요. 그 가격을 `--price`로 다시 넣으면 대출 한도(`loan_limit`), 월 상환액(`monthly_payment`), 부족한 돈(`shortfall`), 그리고 **대출을 막는 규제** `binding`(LTV, 가격별 상한, 생애최초 상한, 스트레스 DSR 중 가장 작은 것)이 같이 나와요.
 

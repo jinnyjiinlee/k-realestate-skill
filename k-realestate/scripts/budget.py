@@ -1,6 +1,7 @@
 """내 예산 진단: 대출 가능액(LTV·가격별 상한·스트레스 DSR 중 최소), 월 상환액, 살 수 있는 최대 가격.
 금액 단위는 만원. usage:
-  python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]"""
+  python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
+  갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
 import json, argparse
 from common import SKILL_DIR
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
@@ -58,6 +59,29 @@ def acq_cost(price, area_over_85=False, first=False):
     """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등 0.7% 합계(만원)"""
     return acq_detail(price, area_over_85, first)["합계"]
 
+def brokerage_fee(price):
+    """매매 중개보수 상한(만원, 부가세 10% 포함). 실제는 이 안에서 협의"""
+    for under, rate, cap in R["brokerage_sale"]:
+        if price < under:
+            fee = price * rate
+            return round(min(fee, cap) * 1.1 if cap else fee * 1.1)
+
+def sale_plan(sell_price, sell_loan, other_cash):
+    """갈아타기: 지금 집을 팔면 손에 남는 돈과 새 집에 쓸 현금(만원)"""
+    fee = brokerage_fee(sell_price)
+    net = round(sell_price - sell_loan - fee)
+    out = {"sell_price": round(sell_price), "sell_loan": round(sell_loan), "sell_brokerage": fee,
+           "net_from_sale": net, "other_cash": round(other_cash), "cash_total": max(0, net + round(other_cash)),
+           "assumptions": ["양도세는 1세대 1주택 비과세 요건(2년 보유, 살 때 조정대상지역이면 2년 거주)을 채운다고 가정했어요",
+                           "중개보수는 법정 상한(부가세 포함)으로 잡았어요. 대출 중도상환수수료·이사비는 빠져 있어요",
+                           "1주택자 대출은 기존 집을 정해진 기간 안에 파는 조건이 붙을 수 있어요. 은행 사전심사에서 확인하세요"]}
+    if sell_price > R["one_home_tax_free_cap"]:
+        out["tax_note"] = (f"판 값이 {R['one_home_tax_free_cap'] // 10000}억을 넘어서 넘는 부분에 양도세가 붙을 수 있어요. "
+                           "보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
+    if net < 0:
+        out["note"] = "남은 대출과 보증금이 매도가보다 많아서 집을 팔아도 갚을 돈이 남아요. 매도가나 남은 대출을 다시 확인해 주세요"
+    return out
+
 def loan_limit(price, a):
     code = a.region or "00000"
     reg, cap = is_regulated(code), is_capital(code)
@@ -81,7 +105,11 @@ def max_price(a):
     return round(lo / 100) * 100
 
 def report(a, region_name=""):
-    out = {"as_of_rules": R["as_of"], "max_price": max_price(a)}
+    out = {"as_of_rules": R["as_of"]}
+    if getattr(a, "sell_price", None) is not None:
+        out["sale"] = sale_plan(a.sell_price, a.sell_loan or 0, a.cash)
+        a.cash = out["sale"]["cash_total"]
+    out["max_price"] = max_price(a)
     code = a.region or ""
     out["region"] = {"code": code, "name": region_name, "regulated": bool(code) and is_regulated(code),
                      "capital_area": bool(code) and is_capital(code)}
@@ -106,9 +134,15 @@ if __name__ == "__main__":
     ap.add_argument("--debt-yearly", type=float, default=0); ap.add_argument("--region", default="")
     ap.add_argument("--first", action="store_true"); ap.add_argument("--price", type=float)
     ap.add_argument("--rate", type=float, default=None); ap.add_argument("--years", type=int, default=R["default_term_years"])
+    ap.add_argument("--sell-price", type=float); ap.add_argument("--sell-loan", type=float)
     a = ap.parse_args()
-    bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0)) if v < 0]
+    bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
+                          ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
     if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
+    if a.sell_loan is not None and a.sell_price is None:
+        raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
+    if a.sell_price is not None and a.first:
+        raise SystemExit("지금 집을 파는 갈아타기는 생애최초가 아니에요. --first를 빼고 다시 돌려 주세요")
     if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
     if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
     a.region, region_name = resolve_region(a.region)

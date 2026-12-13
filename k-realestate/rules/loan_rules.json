@@ -6,7 +6,8 @@
     "https://jeonseinfo.kr/2026-%EC%A3%BC%ED%83%9D%EB%8B%B4%EB%B3%B4%EB%8C%80%EC%B6%9C-ltv-dsr-%EA%B8%B0%EC%A4%80-%EC%B4%9D%EC%A0%95%EB%A6%AC/",
     "https://pflow.keywordegg.com/finance/mortgage-ltv-limit-by-region-2026",
     "https://www.viva100.com/article/20251017501027",
-    "https://v.daum.net/v/20251017204647239"
+    "https://v.daum.net/v/20251017204647239",
+    "https://land.seoul.go.kr/land/broker/brokerageCommission.do"
   ],
   "regulated_codes_prefix": [
     "11"
@@ -60,5 +61,39 @@
   "default_rate_pct": 4.2,
   "default_term_years": 30,
   "acq_tax_first_home_relief_cap": 200,
+  "brokerage_sale": [
+    [
+      5000,
+      0.006,
+      25
+    ],
+    [
+      20000,
+      0.005,
+      80
+    ],
+    [
+      90000,
+      0.004,
+      null
+    ],
+    [
+      120000,
+      0.005,
+      null
+    ],
+    [
+      150000,
+      0.006,
+      null
+    ],
+    [
+      99999999,
+      0.007,
+      null
+    ]
+  ],
+  "brokerage_note": "매매 중개보수 상한(공인중개사법 시행규칙 별표1, 2021-10-19 시행): [이 가격 미만, 상한요율, 한도 만원]. 부가세 10% 별도",
+  "one_home_tax_free_cap": 120000,
   "ltv_note": "생애최초: 수도권·규제지역 70%(6·27로 80→70, 10·15에도 유지), 지방 비규제 80%. 일반: 규제 40%, 비규제 70%."
 }
