@@ -1,7 +1,7 @@
 """처음 설치 점검: 파이썬 버전, 인증키 파일, API별 활용신청(승인) 상태, 한국은행 금리를 한 번에 본다.
 usage: python3 doctor.py            # API마다 1건씩만 불러 본다(캐시 안 씀, 하루 한도에 거의 영향 없음)
        python3 doctor.py --offline  # 인터넷 없이 파이썬·키 파일·지역 코드만"""
-import datetime, json, os, sys
+import datetime, json, os, pathlib, sys
 import common
 from common import KEY_FILE, DATA_DIR, CACHE_DIR, API_NAMES
 from rt import EP
@@ -39,8 +39,25 @@ def key_check():
     elif KEY_FILE.exists():
         where, probs = str(KEY_FILE), key_problems(KEY_FILE.read_text(encoding="utf-8-sig"))
     else:
-        return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요(README 설치 2단계)"
+        return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요(README 설치 2단계, 스킬 안 rules/setup.md에도 있어요)"
     return not probs, f"인증키: {where}" + ("" if not probs else " - " + " / ".join(probs))
+
+def skill_check(skill_dir=None, claude_dir=None):
+    """(통과 여부, 한 줄): Claude Code가 이 스킬을 찾을 수 있는 자리에 있는지.
+    Claude는 <claude 폴더>/skills/<폴더>/SKILL.md만 찾아서, 한 겹 더 들어가거나 받은 폴더에서만 돌리면 스킬이 안 잡힌다."""
+    skill_dir = pathlib.Path(skill_dir or pathlib.Path(os.path.abspath(__file__)).parent.parent)
+    skills = pathlib.Path(claude_dir or os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude") / "skills"
+    if skill_dir.parent.name == "skills":
+        return True, f"스킬 위치({skill_dir})"
+    if "skills" in skill_dir.parts:
+        parts = skill_dir.parts
+        top = pathlib.Path(*parts[:len(parts) - parts[::-1].index("skills") + 1])   # skills 바로 아래 잘못 들어간 폴더
+        return False, (f"스킬 폴더가 한 겹 더 들어가 있어요({skill_dir}). Claude는 skills 바로 아래 폴더의 SKILL.md만 찾아요. "
+                       f"{top} 폴더를 지우고 받은 폴더 안의 k-realestate만 {top.parent}에 다시 복사해 주세요(README 업데이트 순서)")
+    if (skills / "k-realestate" / "SKILL.md").exists():
+        return True, f"스킬 설치({skills / 'k-realestate'})"
+    return False, (f"아직 Claude 스킬 폴더에 없어요({skills / 'k-realestate'}). 받은 폴더 안의 k-realestate를 "
+                   f"{skills}에 복사해 주세요(README 설치 1단계)")
 
 KEY_ROW = 1   # local_checks에서 인증키 줄의 자리(main이 API 확인 여부를 정할 때 쓴다)
 
@@ -56,6 +73,7 @@ def local_checks():
         CACHE_DIR.mkdir(parents=True, exist_ok=True); ok = os.access(CACHE_DIR, os.W_OK)
     except OSError: ok = False
     rows.append((ok, f"캐시 폴더({CACHE_DIR})" + ("" if ok else " - 쓸 수 없어요. 폴더 권한을 확인해 주세요")))
+    rows.append(skill_check())
     return rows
 
 DENIED = "활용신청이 안 됐거나 승인 대기 중이에요. data.go.kr에서 이 이름으로 검색해 「활용신청」을 눌러 주세요"

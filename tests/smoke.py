@@ -379,7 +379,7 @@ check("R14 analyze 출력에 region_trend·volume 키", all(k in _an.region_bloc
       and "last6m" in _an.volume_block([], _rt.months_back(12)))
 
 # R16 README·설치: watch add는 오타를 등록하지 않고, 키가 없어도 막히지 않음 / report 완료 문구 / README 업데이트 절차
-_env_nokey = {k: v for k, v in _os.environ.items() if k != "DATA_GO_KR_KEY"}
+_env_nokey = {k: v for k, v in _os.environ.items() if k not in ("DATA_GO_KR_KEY", "CLAUDE_CONFIG_DIR")}
 def _run_nokey(*args, home):
     return _sp.run([sys.executable, *args], cwd=_scripts, capture_output=True, text=True, env=dict(_env_nokey, HOME=home))
 with _tf.TemporaryDirectory() as _h:
@@ -467,6 +467,8 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run_nokey("doctor.py", "--offline", home=_h)
     check("R21 doctor 키 없음 → 안 됨·종료코드 1", _r.returncode == 1 and "인증키 파일이 없어요" in _r.stdout and "Traceback" not in _r.stderr)
     (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".claude" / "skills" / "k-realestate").mkdir(parents=True)   # R124 스킬 위치 점검 통과용
+    (pathlib.Path(_h) / ".claude" / "skills" / "k-realestate" / "SKILL.md").write_text("x")
     (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("'" + "a" * 60 + "'\n")
     _r = _run_nokey("doctor.py", "--offline", home=_h)
     check("R21 doctor 키 따옴표 안내", _r.returncode == 1 and "따옴표" in _r.stdout)
@@ -743,6 +745,8 @@ check("R40 run50 --help → 사용법만", _r.returncode == 0 and _r.stdout.star
 with _tf.TemporaryDirectory() as _h:
     (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
     (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("a" * 40 + "%2B%3D%3D\n")
+    (pathlib.Path(_h) / ".claude" / "skills" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".claude" / "skills" / "k-realestate" / "SKILL.md").write_text("x")
     _r = _run_nokey("doctor.py", "--offline", home=_h)
     check("R40 doctor --offline 마지막 줄은 API 확인 안내", _r.returncode == 0 and _r.stdout.strip().splitlines()[-1].startswith("여기까지는 다 됐어요") and "Claude Code를 새로 열고" not in _r.stdout)
 _readme40 = (_scripts.parent.parent / "README.md").read_text(encoding="utf-8")
@@ -1829,5 +1833,21 @@ check("R123 안내 문장 나누기(괄호 안은 그대로)", _rp123.sentences(
       and "안\u00a0됨." in _rp123.note_lines(_t123))
 check("R123 예시 spec 예산이 지금 출력 모양", {"borrow", "years", "acq_breakdown"} <= set(_spec123["budget"]) and "2억 빌릴 때" in _h123 and "30년" in _h123)
 
+
+# R124 README·설치 경험: doctor가 스킬 폴더 위치(한 겹 더·받은 폴더에서만) 점검, README 설치 순서 문구 = doctor 실제 문구
+import doctor as _dr124
+check("R124 doctor 스킬 바로 아래면 통과", _dr124.skill_check("/x/.claude/skills/k-realestate", "/x/.claude")[0])
+_n124 = _dr124.skill_check("/x/.claude/skills/k-realestate-skill/k-realestate", "/x/.claude")
+check("R124 doctor 저장소 통째 복사 → 지울 폴더 짚기", not _n124[0] and "한 겹 더" in _n124[1] and "/x/.claude/skills/k-realestate-skill 폴더를 지우고" in _n124[1])
+_n124 = _dr124.skill_check("/x/.claude/skills/k-realestate/k-realestate", "/x/.claude")
+check("R124 doctor 폴더 안에 한 겹 더 → 안 됨", not _n124[0] and "/x/.claude/skills/k-realestate 폴더를 지우고" in _n124[1])
+with _tf.TemporaryDirectory() as _h:
+    check("R124 doctor 받은 폴더에서만 돌리고 설치 안 함 → 안 됨", _dr124.skill_check("/x/k-realestate-skill/k-realestate", pathlib.Path(_h) / ".claude")[1].startswith("아직 Claude 스킬 폴더에 없어요"))
+    _r = _run_nokey("doctor.py", "--offline", home=_h)
+    check("R124 doctor 오프라인도 스킬 위치 안내·종료코드 1", _r.returncode == 1 and "아직 Claude 스킬 폴더에 없어요" in _r.stdout)
+_readme124 = (_scripts.parent.parent / "README.md").read_text(encoding="utf-8")
+check("R124 README 설치 6번 문구 = doctor 거절 문구", "「활용신청이 안 됐거나 승인 대기 중이에요」" in _readme124 and _dr124.DENIED.startswith("활용신청이 안 됐거나 승인 대기 중이에요")
+      and "「인증키를 받아주지 않았어요」만 남았으면" not in _readme124)
+check("R124 README 에러표에 스킬 위치 안내", "`한 겹 더 들어가 있어요`" in _readme124 and "`아직 Claude 스킬 폴더에 없어요`" in _readme124)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

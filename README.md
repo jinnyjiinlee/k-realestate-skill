@@ -63,8 +63,8 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
    ```
 
-5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요. 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
-6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. 「인증키를 받아주지 않았어요」만 남았으면 활용신청 직후라 서버 반영(1~2시간)을 기다리는 중일 수 있어요. 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요
+5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요. 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
+6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 활용신청 직후라 서버 반영(1~2시간)을 기다리는 중일 수 있어요. 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요
 
 </details>
 
@@ -258,7 +258,7 @@ Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
 
 ```bash
 cd ~/.claude/skills/k-realestate/scripts
-python3 doctor.py                                  # 한 번에 점검: 키 파일·API별 활용신청 상태·금리
+python3 doctor.py                                  # 한 번에 점검: 키 파일·스킬 위치·API별 활용신청 상태·금리
 python3 rates.py                                   # 한국은행 금리 (키 불필요)
 python3 budget.py --cash 30000 --income 9000 --region 11380 --first   # 예산: 현금 3억·연소득 9천·은평구·생애최초
 python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 확인
@@ -266,12 +266,15 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). 인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드만 먼저 볼 수 있어요. `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. `--offline`으로 돌렸다면 마지막 줄이 「여기까지는 다 됐어요」로 나오니, 인터넷이 되는 곳에서 `python3 doctor.py`를 한 번 더 돌려 API 승인까지 보세요.
+이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). 인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드·스킬 위치만 먼저 볼 수 있어요. `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. `--offline`으로 돌렸다면 마지막 줄이 「여기까지는 다 됐어요」로 나오니, 인터넷이 되는 곳에서 `python3 doctor.py`를 한 번 더 돌려 API 승인까지 보세요.
 
 ```
 통과  파이썬 3.12
 통과  인증키: /Users/나/.config/k-realestate/data_go_kr.key
 ...
+통과  스킬 위치(/Users/나/.claude/skills/k-realestate)
+
+API 활용신청 상태 (각 1건씩 불러 봄)
 통과  아파트 매매 실거래가 상세 자료
 ...
 통과  한국은행 금리 (주담대 평균 4.98%, 2026년 10월 신규 대출 기준)
@@ -294,7 +297,8 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 | 무엇이 문제인지 모르겠어요 | `python3 doctor.py`를 돌려 「안 됨」 줄의 안내를 따라 하세요. 키 파일의 따옴표·빈칸·여러 줄도 잡아 줘요 |
 | `command not found: python3` 또는 `SyntaxError` | 파이썬이 없거나 3.9보다 오래됐어요. `python3 --version`으로 확인하고 설치 맨 위 안내대로 새로 설치하세요 |
 | `인증키가 없어요` | 2단계 4번의 키 파일이 없어요. 경로(`~/.config/k-realestate/data_go_kr.key`)와 파일 이름을 확인하세요 |
-| `인증키를 받아주지 않았어요` | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
+| `인증키를 받아주지 않았어요`·`승인 대기 중이에요`(doctor) | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
+| `한 겹 더 들어가 있어요`·`아직 Claude 스킬 폴더에 없어요`(doctor) | Claude는 `~/.claude/skills/k-realestate/SKILL.md`처럼 스킬 폴더 바로 아래만 찾아요. 안내에 적힌 폴더를 지우고 받은 폴더 안의 `k-realestate`만 다시 복사하세요([업데이트](#업데이트) 명령 그대로) |
 | `접속하지 못했어요` | 인터넷 연결을 확인하세요. 회사망에서 data.go.kr이 막혀 있을 수도 있어요 |
 | `하루 호출 한도를 다 썼어요` | 공공데이터포털 무료 한도(API마다 하루 1만 건)를 넘었어요. 다음 날 다시 하세요. 이미 본 단지는 캐시로 바로 나와요 |
 | `지역을 못 찾았어요` | 「마포구」「분당」「수원 영통」처럼 시·군·구 이름으로 넣어 보세요. 오타면 「혹시 ○○인가요?」와 함께 `candidates`에 그 이름이 나와요 |
