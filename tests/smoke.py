@@ -2096,5 +2096,13 @@ _css147 = open("k-realestate/templates/report.css", encoding="utf-8").read()
 _pr147 = _css147[_css147.index("@media print"):]
 check("R147 인쇄: 섹션 통째로 다음 쪽으로 넘기지 않음", "section{break-inside:avoid}" not in _pr147 and ".checks li" in _pr147 and "@page" in _pr147)
 
+# R148 README·설치: 리눅스 키 저장(Claude가 대신 못 치는 read -rs), 다시 받기 안내, 상황별 안내가 실제 situations와 맞는지
+_rd148 = open("README.md", encoding="utf-8").read()
+_su148 = open("k-realestate/rules/setup.md", encoding="utf-8").read()
+check("R148 리눅스 키 저장 경로(README·setup)", all("wl-paste" in s and "Claude가 대신" in s for s in (_rd148, _su148)))
+check("R148 빠른 시작 다시 받기 → 업데이트", "「already exists」로 멈추니 [업데이트](#업데이트)" in _rd148)
+_sit148 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
+check("R148 README 상황별 안내가 situations에 있는 것만", "**상황별 안내**" in _rd148 and all(k in _sit148 for k in ("## 갈아타기", "## 갭투자", "## 부모님 도움(증여)", "## 전세 만기", "## 재건축", "## 가족 의견", "**가계약이 깨짐**")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -57,7 +57,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    ```
 
    `git`이 없거나, 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더라 `git pull`이 「not a git repository」로 실패하면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 처음이면 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기), 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령을 그대로 쳐요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요)
-4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우·리눅스는 2단계 4번). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
+4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 2단계 4번의 PowerShell 줄. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 2단계 4번 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
@@ -70,7 +70,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 ### 직접 설치하기
 
-이미 Claude Code와 파이썬이 있는 맥·리눅스라면 이게 전부예요. 처음이거나 윈도우면 아래 [설치 (10분)](#설치-10분)를 따라 하세요.
+이미 Claude Code와 파이썬이 있는 맥·리눅스라면 이게 전부예요. 처음이거나 윈도우면 아래 [설치 (10분)](#설치-10분)를 따라 하세요. 예전에 받은 적이 있으면 `git clone`이 「already exists」로 멈추니 [업데이트](#업데이트) 명령을 쓰세요.
 
 ```bash
 # 1. 스킬 넣기 (홈 폴더에 받아요)
@@ -134,6 +134,7 @@ python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 - "노원구에서 6억 안쪽 59㎡ 찾아줘"
 - "이 단지 급매 나오면 알려줘"
 - "다음 주 가계약하는데 뭐 챙겨야 해?"
+- "전세 만기가 3월인데 그때 맞춰 살 수 있어?"
 
 ## 할 수 있는 일
 
@@ -149,6 +150,7 @@ python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 | **판단 원칙에 비춰 보기** | 매수 판단 원칙 30개와 의견이 갈리는 쟁점 8개(지금 사기 vs 기다리기, 신축 vs 구축 등)에 후보를 대입해 통과·주의·미달로 나눠요 |
 | **관심 단지 감시** | 신고가·급매(최근 시세의 95% 미만)·특이 거래(20% 넘게 쌈)·직거래가 뜨면 알려 주고, 「요즘 어때」엔 단지마다 시세·최고가 대비·전세가율·새 전세 흐름을 한 줄로 보여 줘요 |
 | **계약 타임라인** | 사전심사 → 가계약 → 본계약 → 대출 → 잔금 → 입주까지 날짜별 할 일 |
+| **상황별 안내** | 갈아타기, 전세 끼고 사기, 부모님 도움(증여), 전세 만기에 맞춰 사기, 재건축 노리기, 가족 의견이 갈릴 때, 가계약이 깨졌을 때처럼 자주 막히는 상황마다 무엇부터 볼지 정리해 뒀어요 |
 | **결정 리포트 한 장** | 결론과 후보 한눈에 비교 표, 우리 예산, 후보 카드(비슷한 가격대면 같은 눈금인 시세 그래프와 그 아래 최근 1년 전세 흐름·최근 실거래 5건·원칙 체크), 근처 청약, 계약 전에 할 일을 HTML 한 장으로. 대화하던 폴더의 `k-realestate-reports/`에 저장되고, PDF로도 뽑을 수 있어요 |
 
 ## 다른 도구와 다른 점
@@ -431,7 +433,7 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 
 ```bash
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유)
-python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since)
+python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove [지역] <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요.
