@@ -2677,7 +2677,7 @@ check("R231 비교표 3열 모바일 라벨폭·금액 안 끊김", '<table clas
 _gl233 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R233 청약통장 1순위·인정액", "**청약통장 / 1순위 / 경쟁률**" in _gl233 and "25만 원까지만 인정" in _gl233
       and "투기과열지구 2년" in _gl233 and "competition_rank1" in _gl233)
-check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고(경기도 밖 도의 군 지역만 빼고" in _gl233)
+check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고를 해야 하고(경기도를 뺀 도의 군 지역은 대상 아님)" in _gl233)
 
 # R234 에러·예외: 분양 타입·전용 붙인 면적, 숫자 아닌 세 번째 칸, find 일부 지역 0건 안내
 check("R234 면적 84A·전용84·34py 읽기", [parse_area(x) for x in ("84A", "84B타입", "전용84", "전용 59㎡", "84형")] == [84, 84, 84, 59, 84]
@@ -2864,6 +2864,11 @@ check("R256 FAQ 인증키·대화 전달 정확히", "공공데이터포털에�
 _doc256 = open("k-realestate/scripts/doctor.py", encoding="utf-8").read()
 check("R256 에러표 doctor 승인 문구 = doctor.py", "활용신청이 안 됐거나 승인 대기 중이에요" in _doc256 and "`활용신청이 안 됐거나 승인 대기 중이에요`(doctor)" in _rd256)
 check("R256 README 명령 블록에 「# 설명」 없음(맥 zsh는 붙여넣은 줄의 #을 주석으로 안 봄)", not [l for b in __import__("re").findall(r"```bash\n(.*?)\n *```", _rd256, __import__("re").S) for l in b.splitlines() if " # " in l or l.lstrip().startswith("#")])
+# R257 용어·원칙: 분양가상한제 용어(실거주 의무 3년 유예), 확정일자 문장 풀기, 원칙 23 일시적 2주택 2년 조건
+_g257 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R257 분양가상한제 용어·분양권에서 연결", "**분양가상한제 (분상제)**" in _g257 and "2024-03-19" in _g257 and "「분양가상한제」" in _g257)
+check("R257 확정일자 이중 부정 문장 없음", "경기도 밖 도의 군 지역만 빼고" not in _g257)
+check("R257 원칙 23 일시적 2주택 2년은 2026-08-04 이후", "2026-08-04 이후 조정대상지역" in (_root / "rules" / "principles.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
