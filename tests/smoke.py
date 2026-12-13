@@ -1435,7 +1435,8 @@ _toc = _r88.findall(r"\]\(#([^)]+)\)", _rm.split("## 빠른 시작")[0])
 check("R88 README 목차 링크가 실제 제목", _toc and all(a.replace("(", "").replace(")", "") in _heads for a in _toc))
 def _sec(name): return _rm.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
 check("R88 README 한계·판단 목록 모두 글머리표", all(l.startswith("- ") for n in ("한계", "어떻게 판단하나요") for l in _sec(n).splitlines() if l.strip()))
-check("R88 README 지역 수", f"{len(_j88.loads((_root / 'data' / 'sgg.json').read_text(encoding='utf-8')))}곳" in _rm)
+_sgg88 = _j88.loads((_root / 'data' / 'sgg.json').read_text(encoding='utf-8'))
+check("R88 README 지역 수(R292: 부모 시 제외)", f"{sum(1 for v in _sgg88.values() if not any(w != v and w.startswith(v + ' ') for w in _sgg88.values()))}곳" in _rm)
 _sh = _sp88.run([sys.executable, str(_root / "scripts" / "score.py"), "--help"], capture_output=True, text=True).stdout
 check("R88 score 도움말 영어 대문자 없음", "--birth 년-월" in _sh and not _r88.search(r"--[a-z-]+ [A-Z_]{3,}", _sh))
 
@@ -1603,7 +1604,7 @@ check("R100 설치되는 파일은 `README.md`를 열라고 하지 않음(스킬
 _inst100 = _qs100.split("### 직접 설치하기")[0]
 check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기·ZIP·키 다시 적지 않기", "if [ -d k-realestate-skill/.git ]" in _inst100
       and "fi && mkdir -p ~/.claude/skills && rm -rf" in _inst100 and "->" in _inst100 and "main.zip" in _inst100 and "다시 적지 않아요" in _inst100)
-check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 2)
+check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 1 and "cd ~ && git -C k-realestate-skill pull && rm -rf" in _rm100)
 
 # R102 에러·예외: 뜻으로 헷갈린 옵션(--budget·--region) 안내가 「빠졌어요」보다 먼저, 위치 인자 옵션화, 조사, watch check·add 1개, 부양가족 상한
 with _tf.TemporaryDirectory() as _h102:
@@ -1741,7 +1742,8 @@ check("R111 숫자칸 라벨만 블록(.nums>div>span)", ".nums>div>span{display
 # R112 README·설치: 지역 수 = sgg.json, ZIP 폴더면 pull 실패 안내, 윈도우 재설치는 업데이트 블록, 스킬 안 업데이트 절차
 _rd112 = (_root.parent / "README.md").read_text(encoding="utf-8")
 import json as _json112
-_n112 = len(_json112.loads((_root / "data" / "sgg.json").read_text(encoding="utf-8")))
+_sgg112 = _json112.loads((_root / "data" / "sgg.json").read_text(encoding="utf-8"))
+_n112 = sum(1 for v in _sgg112.values() if not any(w != v and w.startswith(v + ' ') for w in _sgg112.values()))
 check("R112 README 지역 수 = sgg.json", f"시·군·구 {_n112}곳" in _rd112)
 check("R112 ZIP으로 받은 폴더 pull 실패 안내", "not a git repository" in _rd112)
 check("R112 윈도우 이미 넣었으면 업데이트 블록", "이미 넣은 적이 있으면 [업데이트](#업데이트)" in _rd112)
@@ -2559,7 +2561,7 @@ check("R183 최고 거래·전세 금액 한 덩어리", '최고 거래 <span cl
 _rd184 = (_repo / "README.md").read_text(encoding="utf-8")
 check("R184 윈도우 doctor $HOME 경로", 'python "$HOME\\.claude\\skills\\k-realestate\\scripts\\doctor.py"' in _rd184)
 check("R184 윈도우 Microsoft Store python 안내", _rd184.count("Python was not found") >= 3)
-check("R184 ZIP 업데이트 「첫 줄 대신」 모호 문구 없음", "첫 줄 대신" not in _rd184 and "`git -C … pull` 줄 대신" in _rd184)
+check("R184 ZIP 업데이트 「첫 줄 대신」 모호 문구 없음", "첫 줄 대신" not in _rd184 and "아래 줄 대신 ZIP을" in _rd184)
 
 # R185 용어·원칙: KB시세(은행 담보가치) 용어·예시 계산·타임라인 연결, 갱신거절 판례는 「만기 2개월 전까지 등기」
 _gl185 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
@@ -3167,6 +3169,14 @@ check("R291 긴 설명 줄은 끝 낱말만 붙임", _rp93.tail_nw("한국은행
 _h291 = _rp93.render(_j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8")))
 check("R291 예산 칸 금리 출처·현금·취득세 줄이 앞에서 줄바꿈 가능", '<span class="nw">한국은행' not in _h291 and '필요한 현금 <span class="nw">' in _h291 and '취득세·부대비 <span class="nw">' in _h291)
 check("R291 3열 비교표 좁은 폭 글자 한 단계 작게", "@media (max-width:400px){.cmp.n3{font-size:12px" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
+
+# R292 README·설치: 지역 수는 부모 시(수원시 등) 빼고 센 실제 조회 단위, 한계의 「신고가 끝난」(최고가로 읽힘), 업데이트는 pull 실패 시 지우기·복사 X
+_r292 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_sgg292 = _j.loads((_root / "data" / "sgg.json").read_text(encoding="utf-8"))
+_n292 = sum(1 for v in _sgg292.values() if not any(w != v and w.startswith(v + " ") for w in _sgg292.values()))
+check("R292 README 지역 수 = 조회 단위(부모 시 제외)", f"전국 시·군·구 {_n292}곳" in _r292)
+check("R292 README 「신고가 끝난」 없음", "신고가 끝난" not in _r292)
+check("R292 README 업데이트는 pull && rm && cp 한 줄", "cd ~ && git -C k-realestate-skill pull && rm -rf ~/.claude/skills/k-realestate && cp -r" in _r292)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
