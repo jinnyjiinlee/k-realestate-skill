@@ -2382,5 +2382,12 @@ finally: _rt68.get_rates = _og168
 check("R168 기본 금리 5%·기준 달 안내", _p168[0] == 5.0 and "2026-10 한국은행 주담대 신규 평균 4.98% 기준" in _p168[1] and "--rate" in _p168[1])
 check("R168 기본 금리 출처(ECOS) sources에", any("ecos.bok.or.kr" in u for u in budget.R["sources"]))
 
+# R169: summary 마지막 날 거래가 여러 건이면 다 보인다(시각이 없어 한 건만 고르면 analyze 최근 거래 목록과 달랐음, 창원 성원 59㎡)
+_ms169 = _wt.months_back(6)
+_r169 = [_mk45(_ms169[2], 3, 23000), _mk45(_ms169[1], 5, 23700), _mk45(_ms169[0], 1, 25800), _mk45(_ms169[0], 1, 23100)]
+_s169 = _wt.summary_line(_it45, _r169)
+check("R169 같은 날 여러 건은 모두", "2.58억·2.31억(같은 날 2건)" in _s169 and "특이" not in _s169)
+check("R169 하루 한 건이면 그대로", "(같은 날" not in _wt.summary_line(_it45, _r169[:3]))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
