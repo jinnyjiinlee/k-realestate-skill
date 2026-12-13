@@ -61,7 +61,10 @@ def acq_detail(price, area_over_85=False, first=False):
     acq, edu = price * base, price * base * 0.1
     agri = price * AGRI_RATE if area_over_85 else 0
     tax = acq + edu + agri
-    relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and price <= RELIEF_PRICE_MAX) else 0
+    # 생애최초 감면은 취득세에서 한도까지 빼고, 지방교육세도 같은 감면율만큼 줄어든다(지방세법 151조 1항 1호 다목).
+    # 2억 집이면 취득세 200만 원이 전부 면제라 지방교육세도 0(예전엔 지방교육세 20만 원이 남는 것처럼 계산했음)
+    cut = min(acq, R["acq_tax_first_home_relief_cap"]) if (first and price <= RELIEF_PRICE_MAX and acq > 0) else 0
+    relief = cut + (edu * cut / acq if cut else 0)
     misc = max(price * 0.007, brokerage_fee(price))   # 15억 이상은 중개보수 상한(0.7%+부가세)만으로 0.7%를 넘는다
     steps = [acq, acq + edu, tax, tax - relief, tax - relief + misc]
     r = [round(x) for x in steps]
@@ -154,7 +157,7 @@ def report(a, region_name=""):
                     "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})
         if a.first and a.price <= RELIEF_PRICE_MAX:
-            out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
+            out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "
                                       + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
                                       + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
         if bank_note := risk_weight_note(a.price, borrow, a):

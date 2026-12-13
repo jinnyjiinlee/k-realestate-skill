@@ -779,6 +779,10 @@ budget.report(_a44, "")
 check("R44 budget.report가 a.cash를 바꾸지 않음", _a44.cash == 5000)
 check("R44 감면 가격 상한은 규칙 파일 값", budget.RELIEF_PRICE_MAX == 120000
       and budget.acq_detail(120000, first=True)["생애최초_감면"] < 0 == budget.acq_detail(120001, first=True)["생애최초_감면"])
+_f2, _f3 = budget.acq_detail(20000, first=True), budget.acq_detail(30000, first=True)
+check("R85 생애최초 감면은 지방교육세도 같은 비율로 줄인다(2억 0원·3억 110만)",
+      _f2["세금_합계"] == 0 and _f3["세금_합계"] == 110 and _f3["생애최초_감면"] == -220
+      and budget.acq_detail(50000, first=True)["세금_합계"] == 330)
 _rp = _ast.parse((_root / "scripts" / "report.py").read_text(encoding="utf-8"))
 check("R44 report.py가 html 모듈 이름을 덮지 않음", not any(isinstance(n, _ast.Name) and n.id == "html" and isinstance(n.ctx, _ast.Store) for n in _ast.walk(_rp)))
 _seen44 = {}
