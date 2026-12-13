@@ -2008,7 +2008,7 @@ _rd136 = (_repo / "README.md").read_text(encoding="utf-8")
 _su136 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 _diff136 = "diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate"
 check("R136 README·setup 고친 흔적 확인 명령", _diff136 in _rd136 and _diff136 in _su136 and "status --porcelain" in _rd136 + _su136)
-check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 5번 점검만" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
+check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 4번(키 확인)부터" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
 check("R136 smoke 시간 표기(1초 X)", "키 없이 1초" not in _rd136 and "키 없이 30초 안" in _rd136)
 check("R136 README 슬래시 호출·데스크톱 FAQ·지우기 로그", "`/k-realestate`" in _rd136 and "**Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**" in _rd136 and "`~/k-realestate-watch.log`도 지워요" in _rd136)
 # R137 용어·원칙 콘텐츠
@@ -2403,6 +2403,16 @@ _vs171 = _rp171.vol_sub({"last6m": 42, "prev6m": 9, "settled": {"months": "2026.
 check("R171 거래량 칸 신고 끝난 구간·큰 증감은 소수점 없이", "신고 끝난 5~10월: 직전보다 +260%" in _vs171 and "260.0" not in _vs171)
 check("R171 해를 넘는 구간은 연도 둘 다", _rp171.settled_span("2025.12~2026.05") == "25.12~26.05" and _rp171.settled_span(None) == "")
 check("R171 예시 spec 날짜 = 규칙 기준일", _spec123["rules_as_of"] == _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))["as_of"])
+
+# R172 README·설치: Claude 설치 순서의 빈틈(견줄 원본 없음·거절 뒤 키 확인·윈도우 git 없음 ZIP·PowerShell 한 줄씩)
+_rd172 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_su172 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+check("R172 견줄 원본 없어도 묻기", "견줄 원본이 없을 때도" in _rd172 and "견줄 원본이 없을 때도" in _su172 and "`ls -l`에" not in _rd172 + _su172)
+check("R172 윈도우 git 없음 ZIP 명령", "Expand-Archive k-realestate-skill.zip" in _rd172 and "Expand-Archive" in _su172 and "Rename-Item k-realestate-skill-main k-realestate-skill" in _rd172)
+check("R172 ZIP 받기는 실패 감지(-f)·남은 -main 폴더 지우고 풀기", _rd172.count("curl -fL -o k-realestate-skill.zip") == 2 and "curl -L -o" not in _rd172 + _su172
+      and "rm -rf k-realestate-skill-main && unzip" in _su172)
+check("R172 PowerShell 실패 뒤 멈춤", "한 줄씩 쳐서 오류가 나면 거기서 멈추고" in _rd172 and "`pull` 줄에서 오류가 나면" in _rd172 and "`pull`에서 오류가 나면 멈춘다" in _su172)
+check("R172 파이썬 설치도 직접", "파이썬이 없으면 그 설치도 직접" in _rd172)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

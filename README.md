@@ -41,23 +41,29 @@ Claude Code를 열고 이 한 줄을 보내세요. Claude가 이 README대로 �
 https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 ```
 
-**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 하면 Claude가 파일로 저장해요.
+**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 하면 Claude가 파일로 저장해요. 컴퓨터에 파이썬이 없으면 그 설치도 직접 눌러야 해요(Claude가 알려 줘요).
 
 <details>
 <summary><b>Claude Code가 설치할 때 따라 할 순서 (펼치기)</b></summary>
 
-설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요.
+설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요. 윈도우는 `python3`를 `python`으로, bash 명령 대신 함께 적힌 PowerShell 명령을 써요.
 
 1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
-2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요. 「아니」면 받지 않고 5번 점검만 해요
+2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요(없으면 3번으로). 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -ld`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「지금 스킬 폴더가 받은 원본과 달라요. 새 버전으로 바꾸면 고친 내용이 덮여요. 바꿀까요?」라고 물어요. 홈 폴더에 `k-realestate-skill`이 없어 견줄 원본이 없을 때도 어디서 온 폴더인지 모르니 같은 질문을 해요. 「아니」면 받지 않고 4번(키 확인)부터 해요
 3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요. `git pull`이 아래 ZIP 경우 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 그대로 전해요
 
    ```bash
    cd ~ && if [ -d k-realestate-skill/.git ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
    ```
 
-   `git`이 없거나, 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더(안에 `.git`이 없음)라 `git clone`이 「already exists」로 실패하면(옛 안내로 `git pull`이 「not a git repository」가 나와도 같아요) `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 처음이면 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기), 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령을 그대로 쳐요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요)
-4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 2단계 4번의 PowerShell 줄. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 2단계 4번 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
+   `git`이 없거나(`git --version`이 안 됨), 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더(안에 `.git`이 없음)라 `git clone`이 「already exists」로 실패하면(`git pull`이 「not a git repository」로 실패해도 같은 경우예요) ZIP으로 받고 위 줄의 `mkdir`부터 쳐요.
+
+   ```bash
+   cd ~ && curl -fL -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && rm -rf k-realestate-skill-main && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip
+   ```
+
+   윈도우(PowerShell)는 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기)의 PowerShell 명령을 써요(git이 없으면 그 아래 ZIP 명령). 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령이에요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요). PowerShell은 앞 줄이 실패해도 다음 줄을 치니, 한 줄씩 쳐서 오류가 나면 거기서 멈추고 오류 첫 줄을 전해요
+4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 바로 5번(doctor 점검)으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 아래 [2. 공공데이터포털 인증키 받기](#2-공공데이터포털-인증키-받기-무료) 4번의 PowerShell 줄. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 그 4번의 리눅스 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
@@ -192,7 +198,7 @@ python3 --version     # Python 3.9 이상이면 돼요
 
 ### 1. 스킬 폴더에 넣기
 
-홈 폴더에 받아 두면 나중에 업데이트할 때 찾기 쉬워요. `git`이 없으면 이 페이지 위쪽 「Code → Download ZIP」으로 받아 홈 폴더에 압축을 풀고, 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 아래 `git clone` 줄만 빼고 치면 돼요.
+홈 폴더에 받아 두면 나중에 업데이트할 때 찾기 쉬워요. `git`이 없으면 아래 「git이 없으면: ZIP으로 받기」 명령을 쓰거나, 이 페이지 위쪽 「Code → Download ZIP」으로 받아 홈 폴더에 압축을 풀고 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 아래 `git clone` 줄만 빼고 치면 돼요.
 
 ```bash
 cd ~
@@ -209,6 +215,31 @@ git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
 Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
 ```
+
+<details>
+<summary><b>git이 없으면: ZIP으로 받기 (명령어)</b></summary>
+
+맥·리눅스:
+
+```bash
+cd ~ && curl -fL -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && rm -rf k-realestate-skill-main && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip
+mkdir -p ~/.claude/skills && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
+```
+
+윈도우(PowerShell, 한 줄씩):
+
+```powershell
+cd ~
+Invoke-WebRequest https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip -OutFile k-realestate-skill.zip
+Expand-Archive k-realestate-skill.zip -DestinationPath . -Force
+if (Test-Path k-realestate-skill) { Remove-Item -Recurse -Force k-realestate-skill }
+Rename-Item k-realestate-skill-main k-realestate-skill
+Remove-Item k-realestate-skill.zip
+New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
+Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
+```
+
+</details>
 
 ### 2. 공공데이터포털 인증키 받기 (무료)
 
@@ -333,7 +364,7 @@ rm -rf ~/.claude/skills/k-realestate
 cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 ```
 
-윈도우(PowerShell):
+윈도우(PowerShell, `pull` 줄에서 오류가 나면 아래 줄은 치지 말고 멈춰요):
 
 ```powershell
 cd ~
