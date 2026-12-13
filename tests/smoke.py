@@ -79,5 +79,13 @@ check("감시 급매", tag_of(r(80000), 95000, 90000) == "급매")
 check("감시 직거래", tag_of(r(50000, "직거래"), 95000, 90000) == "직거래")
 check("감시 보통", tag_of(r(89000), 95000, 90000) == "거래")
 
+# R2: 대화 규칙(SKILL.md)이 빠지지 않았는지
+skill = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text(encoding="utf-8")
+check("SKILL 질문 하나 규칙", "질문은 딱 하나" in skill)
+check("SKILL 금액은 숫자로", "구간 보기를 만들지 말고" in skill)
+check("SKILL 가계약 경로", "어느 단지·얼마에 계약" in skill)
+check("SKILL 트리거 가계약", "가계약" in skill.split("---")[1])
+check("SKILL 은행 사전심사", "은행 사전심사가 최종" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
