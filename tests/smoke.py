@@ -2467,5 +2467,39 @@ try: _wt.remove_items(_it176, "A"); _m176 = ""
 except SystemExit as e: _m176 = str(e)
 check("R176 watch 여러 곳 remove → 첫 번호 안내", "remove 2처럼" in _m176 and "2번" in _m176 and "3번" in _m176)
 
+# R177 새 기능: rates.py --fx 환율(한국은행 매매기준율)·--amount 원/만원 환산
+import rates as _rs177
+check("R177 통화 이름 알아듣기", [_rs177.fx_code(w) for w in ("USD", "달러", "$", "엔", "위안", "gbp")] == ["usd", "usd", "usd", "jpy", "cny", None])
+_fx177 = {"currency": "JPY", "krw": 816.53, "unit": 100, "date": "2026-12-11"}
+_cv177 = _rs177.convert(_fx177, 10000000)
+check("R177 엔은 100엔당으로 환산·만원 반올림", _cv177["won"] == 81653000 and _cv177["man_won"] == 8165 and _cv177["amount"] == 10000000 and "대략" in _cv177["note"] and "100 JPY당" in _cv177["note"])
+check("R177 달러 환산", _rs177.convert({"currency": "USD", "krw": 1319.6, "unit": 1, "date": "2026-12-11"}, 300000)["man_won"] == 39588)
+with _tf.TemporaryDirectory() as _h:
+    _oc = _rs177.CACHE_DIR; _rs177.CACHE_DIR = pathlib.Path(_h); _ou = _rs177.urllib.request.urlopen
+    _seen177 = []
+    def _fake177(url, *a, **k):
+        _seen177.append(url)
+        return _R('{"StatisticSearch":{"row":[{"TIME":"20261211","DATA_VALUE":"1,319.6"},{"TIME":"20261210","DATA_VALUE":"1318.2"}]}}')
+    try:
+        _rs177.urllib.request.urlopen = _fake177
+        _g177 = _rs177.get_fx("usd")
+        check("R177 날마다 환율: 가장 늦은 날·쉼표 숫자·D 주기", _g177["krw"] == 1319.6 and _g177["date"] == "2026-12-11" and "/731Y001/D/" in _seen177[0] and "/0000001" in _seen177[0])
+        _rs177.get_fx("usd"); check("R177 환율 하루 캐시(두 번째는 호출 안 함)", len(_seen177) == 1)
+        _cf177 = _rs177.CACHE_DIR / "fx_usd.json"; _os.utime(_cf177, (_tm66.time() - 2 * 86400,) * 2)
+        def _down177(*a, **k): raise _ue.URLError("down")
+        _rs177.urllib.request.urlopen = _down177
+        check("R177 접속 실패 → 지난 환율 stale", _rs177.get_fx("usd").get("stale") is True)
+        try: _rs177.get_fx("eur"); check("R177 캐시 없이 접속 실패 안내", False)
+        except _rs177.RatesError as e: check("R177 캐시 없이 접속 실패 안내", "접속하지 못했어요" in str(e))
+    finally: _rs177.urllib.request.urlopen = _ou; _rs177.CACHE_DIR = _oc
+for _args, _want in ((("rates.py", "--fx", "gbp"), "모르는 통화"), (("rates.py", "--amount", "3"), "--fx와 같이"),
+                     (("rates.py", "--fx", "usd", "--amount", "abc"), "못 읽었어요"), (("rates.py", "--fx"), "뒤에 값을"),
+                     (("rates.py", "--fx", "usd", "--amount", "-5"), "못 읽었어요")):
+    _r = _run(*_args); check(f"R177 rates 오류 안내: {' '.join(_args[1:])}", _r.returncode != 0 and _want in _r.stderr)
+check("R177 rates --help에 --fx", "--fx usd" in _run("rates.py", "--help").stdout)
+_sit177 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
+check("R177 외화는 rates --fx로(SKILL·situations·README)", "환율 짐작 X" in skill and "rates.py --fx" in _sit177 and "converted.man_won" in _sit177
+      and "rates.py --fx usd --amount" in open("README.md", encoding="utf-8").read())
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
