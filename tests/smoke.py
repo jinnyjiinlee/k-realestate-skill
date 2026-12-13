@@ -2854,7 +2854,7 @@ check("R253 해당지역 경쟁률 = 청약홈 발표값", _r253 == {"84A": 14.5
 check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.rank1_counts([_cr253("084.9442A", 114, 989, "14.54")])[1] == {"84A": 68.0}
       and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
 # R254 대화 품질(페르소나): find 후보는 위에서부터(골라 빼지 않기), 「안팎」 같은 어림말 금지, 초급 원칙 줄은 숫자 하나
-check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나" in skill)
+check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나" in skill)
 # R256 README·설치: 사람이 치는 키 저장은 명령을 먼저 치고 키를 붙여넣는 방식(명령을 복사하면 클립보드의 키가 바뀜),
 # pbpaste·Get-Clipboard는 Claude가 「키 복사했어」 뒤에 치는 줄에만 / FAQ는 인증키도 보낸다고 정확히 / doctor 승인 문구 그대로
 _rd256 = open("README.md", encoding="utf-8").read()
@@ -3201,7 +3201,7 @@ with _tf.TemporaryDirectory() as _h294:
     check("R294 후보가 이름 글자뿐 → 묶음 모양 안내", _r294.returncode == 1 and '1번째 후보가 { ... } 묶음이 아니에요("마포")' in _r294.stderr)
 
 # R295 대화 품질: find 표의 「연한 임박」을 초급엔 풀이(노원 59 5억 답장에서 용어 그대로), glossary 기준(25년)과 같게
-check("R295 초급 age_flag 풀이", "(초급은 「연한 임박(지은 지 25년+)」 풀이)" in skill
+check("R295 초급 age_flag 풀이", "(초급은 「연한 임박(지은 지 25년+)」" in skill
       and "25년 넘으면 「연한 임박」" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/rules/glossary.md").read_text(encoding="utf-8"))
 
 # R296 코드 품질: 매매 선·전세 띠의 실선/점선/점 path를 line_paths 하나로, 연월 표기 ym_text 하나로, watch 「이미 감시 중」 한 함수
@@ -3275,6 +3275,11 @@ check("R301 비슷한 이름: 물은 번호 단지 먼저", _sg263(["캐슬골�
       and _sg263(["래미안", "자이"], "래미안") == ["래미안", "자이"] and _sg263(["현대", "현대2차"], "현대") == ["현대", "현대2차"])
 check("R301 지역 흐름 단위: 세종·삼척은 시, 울릉은 군, 마포는 구", [_an.region_unit(n) for n in ("세종특별자치시", "강원특별자치도 삼척시", "경상북도 울릉군", "서울특별시 마포구", "")] == ["시", "시", "군", "구", "구"]
       and _an.region_block(_rows37, _ms37, "세종특별자치시")["basis"].startswith("시 안 모든 평형"))
+
+# R302 대화 품질: find 결과 더 있으면 말하기·초급 median은 중위가 풀이, 금리만 보인 답장엔 투자 권유 면책 X
+_sit302 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R302 find 더 있으면 말하고·median 중위가 풀이", "더 있으면 말하고" in skill and "`median`은 중위가로 풀이" in skill)
+check("R302 금리만 답장 면책 X·사전심사 O", "금리만 보여준 답장" in _sit302 and "붙이지 않는다(시세·예산 숫자를 냈을 때만)" in _sit302 and "중위가" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8"))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
