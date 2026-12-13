@@ -190,6 +190,8 @@ if __name__ == "__main__":
     except json.JSONDecodeError as e:
         raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄 {e.colno}번째 글자 근처). "
                          "쉼표 빠짐·따옴표 짝·마지막 쉼표를 확인해 주세요")
+    if not isinstance(spec, dict):
+        raise SystemExit("spec 파일은 { 로 시작하는 묶음 하나여야 해요(지금은 " + ("[ ]로 시작하는 목록" if isinstance(spec, list) else "글자나 숫자 하나") + "). 형식은 templates/spec_example.json을 보세요")
     need = ["title", "date", "candidates"]
     miss = [k for k in need if k not in spec] if isinstance(spec, dict) else need
     if miss: raise SystemExit(f"spec에 꼭 있어야 할 항목이 빠졌어요: {', '.join(miss)}. 형식은 templates/spec_example.json을 보세요")
@@ -208,6 +210,8 @@ if __name__ == "__main__":
         what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
         raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
                          "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
+    if dst.is_dir():
+        raise SystemExit(f"출력 자리에 폴더를 넣었어요: {dst}. 파일 이름까지 넣어 주세요(예: {dst / '리포트.html'})")
     try:
         dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(page, encoding="utf-8")
     except OSError as e:

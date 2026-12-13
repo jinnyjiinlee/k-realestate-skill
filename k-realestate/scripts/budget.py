@@ -160,6 +160,17 @@ def report(a, region_name=""):
             out["bank_note"] = bank_note
     return out
 
+# 이보다 작으면 만원 단위를 억·천만 원으로 착각한 입력으로 본다(--cash 3 = 3만 원, --income 6 = 연 6만 원)
+TINY = {"--cash": 100, "--income": 500, "--price": 3000}
+
+def unit_note(a):
+    """금액이 말이 안 되게 작으면 단위 안내 한 줄. 0은 '없음'으로 본다."""
+    vals = {"--cash": a.cash, "--income": a.income, "--price": a.price or 0}
+    tiny = [f"{k} {v:g}은 {v:g}만 원" for k, v in vals.items() if 0 < v < TINY[k]]
+    if not tiny: return None
+    return (f"{', '.join(tiny)}으로 계산했어요. 금액은 만원 단위라 3억이면 30000 또는 3억, "
+            "연봉 6천만 원이면 6000으로 넣어 주세요")
+
 def risk_weight_note(price, borrow, a):
     """2027년 1분기부터 은행 위험가중치가 오르는 주담대(금융위 2026-12-10)면 안내 한 줄. 한도 계산은 그대로"""
     if borrow <= 0: return None
@@ -206,4 +217,5 @@ if __name__ == "__main__":
     else:
         src = "직접 입력"
     out = report(a, region_name); out["rate_pct"] = a.rate; out["rate_source"] = src
+    if unit := unit_note(a): out["unit_note"] = unit
     print(json.dumps(out, ensure_ascii=False, indent=1))

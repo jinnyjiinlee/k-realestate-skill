@@ -903,5 +903,33 @@ check("R53 등기부 수수료 최신(열람 1,100원)", "몇백 원" not in _g5
 check("R53 토허 지정기간이 loan_rules와 같음", "2026-12-31" in _g53 and "2026-12-31" in budget.R["land_permit_note"])
 check("R53 새 용어(주담대·용적률·대항력)", all(f"**{t}" in _g53 for t in ("주담대 (", "용적률 / 대지지분", "전입신고 / 확정일자 / 대항력")))
 check("R53 타임라인 세입자 보증금 승계", "매매대금에서 빼고" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
+
+# R54 에러·예외: 키 붙여넣기 너그럽게, 억 붙은 큰 금액, 값만 넣은 옵션, --dong 동 생략·틀린 동, 84평 실수, 작은 금액 단위, report 모양
+check("R54 키 따옴표·serviceKey= 머리·빈 줄 걷기", _cm.clean_key('"abc"\n') == "abc" and _cm.clean_key("\n serviceKey=abc \n") == "abc"
+      and _cm.clean_key("'abc'") == "abc" and _cm.clean_key("") == "")
+try: _cm.man("99999억"); check("R54 억 붙은 큰 금액은 원 단위 안내 안 함", False)
+except Exception as e: check("R54 억 붙은 큰 금액은 원 단위 안내 안 함", "1000억" in str(e) and "원 단위" not in str(e))
+_r = _run("budget.py", "3억", "6000")
+check("R54 값만 넣으면 옵션 이름 붙이라는 안내", _r.returncode == 2 and "옵션 이름을 붙여" in _r.stderr and "--cash 3억" in _r.stderr)
+_r = _run("budget.py", "--cash", "3", "--income", "6", "--rate", "4")
+check("R54 작은 금액 → unit_note", '"unit_note"' in _r.stdout and "--cash 3은 3만 원" in _r.stdout and "--income 6은 6만 원" in _r.stdout)
+_r = _run("budget.py", "--cash", "3억", "--income", "6000", "--rate", "4")
+check("R54 보통 금액엔 unit_note 없음", '"unit_note"' not in _r.stdout)
+_tr54 = [dict(r, umdNm="정자동") for r in _tr42]
+_oc, _ol = _an.collect, _an.locate_complex
+_an.collect, _an.locate_complex = (lambda kind, *a, **k: _tr54 if kind == "trade" else []), (lambda *a, **k: ("41135", "경기도 성남시 분당구"))
+try:
+    check("R54 --dong 동 빼도 됨", _an.analyze("분당구", "가", 84, months=3, dong="정자").get("dong_used") == "정자동")
+    _e54 = _an.analyze("분당구", "가", 84, months=3, dong="서현")
+    check("R54 틀린 --dong → 있는 동·hint", "정자동에 있어요" in _e54.get("error", "") and _e54.get("dongs") == ["정자동"] and _e54.get("hint"))
+finally: _an.collect, _an.locate_complex = _oc, _ol
+check("R54 84평 실수 안내", "'평' 없이 84로" in _an.pyeong_mixup_hint("84평", [(84, 10), (114, 3)]) and _an.pyeong_mixup_hint("50평", [(84, 10)]) == "")
+with _tf.TemporaryDirectory() as _d:
+    _sp54 = pathlib.Path(_d) / "s.json"
+    for _bad, _want in (("[]", "목록"), ('"x"', "글자나 숫자")):
+        _sp54.write_text(_bad, encoding="utf-8"); _r = _run("report.py", str(_sp54), str(pathlib.Path(_d) / "o.html"))
+        check(f"R54 report spec {_bad} → 묶음 안내", _r.returncode != 0 and "{ 로 시작하는 묶음" in _r.stderr and _want in _r.stderr)
+    _r = _run("report.py", str(_root / "templates" / "spec_example.json"), _d)
+    check("R54 report 출력에 폴더 → 파일 이름 안내", _r.returncode != 0 and "파일 이름까지" in _r.stderr)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

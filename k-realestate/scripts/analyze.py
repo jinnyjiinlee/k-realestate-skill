@@ -162,7 +162,11 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     names = pick_names(trades, apt_q, cands)
     mine = [r for r in trades if apt_name(r) in names]
     use_dong, dongs_all = pick_dong(mine, dong)
-    if use_dong not in dongs_all: return {"error": f"{dong}에서 '{apt_q}' 거래를 못 찾았어요", "dongs": list(dongs_all)}
+    if use_dong not in dongs_all:   # '정자'처럼 '동'을 빼고 넣어도 받는다
+        use_dong = next((d for d in dongs_all if d in (f"{dong}동", f"{dong}읍", f"{dong}면")), use_dong)
+    if use_dong not in dongs_all:
+        return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",
+                "dongs": list(dongs_all), "hint": "--dong을 빼거나 dongs에 있는 동 이름으로 다시 넣어 주세요"}
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
     names = [n for n in names if any(apt_name(r) == n for r in mine)]
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
@@ -198,6 +202,12 @@ def pyeong_to_m2(p):
         if lo <= real <= hi: return label
     return round(p * PYEONG_M2 / SUPPLY_PER_EXCLUSIVE, 1)
 
+def pyeong_mixup_hint(raw, areas):
+    """'84평'처럼 전용㎡ 숫자에 평을 붙인 실수 같으면 한 줄(84평은 전용 약 208㎡라 거래가 없다)."""
+    n = float(re.match(r"\s*(\d+(?:\.\d+)?)", raw).group(1))
+    if not any(abs(a - n) <= SAME_SIZE_M2 for a, _ in areas): return ""
+    return f". 전용 {n:g}㎡를 말한 거면 '평' 없이 {n:g}로 넣어 주세요({n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡예요)"
+
 def parse_area(s):
     """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용, pyeong_to_m2) → 전용㎡ 숫자"""
     m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
@@ -215,4 +225,5 @@ if __name__ == "__main__":
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
+    if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
     print(json.dumps(r, ensure_ascii=False, indent=1))

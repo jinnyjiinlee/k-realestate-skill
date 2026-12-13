@@ -6,8 +6,15 @@ DATA_DIR = SKILL_DIR / "data"
 CACHE_DIR = pathlib.Path.home() / ".cache" / "k-realestate"
 KEY_FILE = pathlib.Path.home() / ".config" / "k-realestate" / "data_go_kr.key"
 
+def clean_key(raw):
+    """붙여넣기 실수를 너그럽게: 앞뒤 빈칸·따옴표, 'serviceKey=' 머리, 빈 줄을 걷어낸 첫 줄."""
+    lines = [l.strip() for l in str(raw).splitlines() if l.strip()]
+    k = lines[0] if lines else ""
+    if k.lower().startswith("servicekey="): k = k[len("servicekey="):]
+    return k.strip().strip("\"'").strip()
+
 def service_key():
-    k = os.environ.get("DATA_GO_KR_KEY") or (KEY_FILE.read_text(encoding="utf-8-sig").strip() if KEY_FILE.exists() else "")
+    k = clean_key(os.environ.get("DATA_GO_KR_KEY") or (KEY_FILE.read_text(encoding="utf-8-sig") if KEY_FILE.exists() else ""))
     if not k:
         raise SystemExit("공공데이터포털 인증키가 없어요. ~/.config/k-realestate/data_go_kr.key 에 넣거나 "
                          "DATA_GO_KR_KEY 환경변수로 주세요. (발급: data.go.kr → 마이페이지 → 개인 API 인증키)")
@@ -112,6 +119,8 @@ def man(s):
     v = float(m.group(2) or 0) * 10000 + float(m.group(3) or 0) * (1000 if m.group(4) else 1)
     v = -v if m.group(1) else v
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
+    if abs(v) >= WON_SUSPECT and m.group(2):   # '99999억'처럼 억을 붙였으면 원 단위 실수가 아니다
+        raise argparse.ArgumentTypeError(f"금액 '{s}'는 1000억이 넘어요. 금액이 맞는지 확인해 주세요(예: 9억, 3억5000)")
     if abs(v) >= WON_SUSPECT:   # 3억을 원 단위(300000000)로 넣으면 만원 단위로는 3조가 된다
         raise argparse.ArgumentTypeError(f"금액 '{s}'는 만원 단위로 1000억이 넘어요. 원 단위로 넣었다면 "
                                          f"{v / 10000:g}만원이니 {v / 10000:g} 또는 {v / 1e8:g}억으로 넣어 주세요")
@@ -141,7 +150,10 @@ class KoParser(argparse.ArgumentParser):
         return f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}"
     def error(self, message):
         m = re.search(r"required: (.+)", message)
-        if m: msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
+        if m:
+            msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
+            stray = sys.argv[1:2] and not sys.argv[1].startswith("-")
+            if stray: msg += f". 값만 넣으면 어느 옵션인지 몰라요. 값마다 앞에 옵션 이름을 붙여 주세요(예: {m.group(1).split(',')[0].strip()} {sys.argv[1]})"
         elif (m := re.match(r"argument ([^:]+): expected one argument", message)): msg = f"{m.group(1).split('/')[-1]} 뒤에 값을 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): invalid \w+ value: '(.*)'", message)): msg = f"{m.group(1).split('/')[-1]} 값을 못 읽었어요('{m.group(2)}'). 숫자로 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"
