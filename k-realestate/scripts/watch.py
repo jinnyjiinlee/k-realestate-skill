@@ -12,7 +12,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, sys, pathlib
 from common import usage, split_lumped
-from rt import (load_sgg, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
@@ -179,7 +179,7 @@ def complex_pick(item):
             more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
         elif cands: more = f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})'
         else:   # analyze와 같이 거래 많은 단지로 이름 고르는 길을 준다
-            busy = [n for n, _ in collections.Counter(filter(None, map(apt_name, rows))).most_common(5)]
+            busy = [n for n, _ in busy_complexes(rows)]
             more = f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 보세요" if busy else ""
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' + more)
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기

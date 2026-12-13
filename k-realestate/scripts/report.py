@@ -302,30 +302,36 @@ def render(spec):
 
 PICK_ALIASES = ("headline", "conclusion", "summary", "title", "text", "결론")
 
-def written_problem(spec):
-    """스크립트 결과가 아니라 직접 써 넣는 칸(title·date·recommendation·checklist·subscription·checks·verdict·summary)의
-    모양을 고친다. 뜻이 분명하면 바로 고치고(글자 하나 → 목록 하나, null → 빈 글자), 아니면 고칠 곳 한 줄을 돌려준다.
-    그냥 두면 render가 「analyze·budget 결과가 손으로 고쳐졌어요」로 엉뚱한 곳을 가리키거나, checklist 글자가 한 글자씩 줄이 된다."""
-    is_text = lambda v: isinstance(v, (str, int, float)) and not isinstance(v, bool)
+def _is_text(v): return isinstance(v, (str, int, float)) and not isinstance(v, bool)
+
+def _head_problem(spec):
     for k in ("title", "date"):
-        if not is_text(spec[k]) or not str(spec[k]).strip(): return f"spec의 {k} 칸이 비어 있어요. 글자로 넣어 주세요(예: \"{'마포 두 단지 비교' if k == 'title' else '2026-12-14'}\")"
+        if not _is_text(spec[k]) or not str(spec[k]).strip(): return f"spec의 {k} 칸이 비어 있어요. 글자로 넣어 주세요(예: \"{'마포 두 단지 비교' if k == 'title' else '2026-12-14'}\")"
         spec[k] = str(spec[k])
+    return None
+
+def _recommendation_problem(spec):
+    """recommendation(결론·이유)과 checklist를 목록 모양으로"""
     rec = spec.get("recommendation")
     if rec is None: spec["recommendation"] = {}
-    elif is_text(rec): spec["recommendation"] = {"pick": str(rec)}
+    elif _is_text(rec): spec["recommendation"] = {"pick": str(rec)}
     elif not isinstance(rec, dict): return 'spec의 recommendation은 {"pick": "결론 한 줄", "reasons": ["이유", ...]} 모양이어야 해요'
     rec = spec["recommendation"]
     if not rec.get("pick"):   # headline·conclusion처럼 다른 이름으로 쓴 결론도 받아요(그냥 두면 결론 칸이 빈 채로 나가요)
-        alias = next((k for k in PICK_ALIASES if is_text(rec.get(k)) and str(rec[k]).strip()), None)
+        alias = next((k for k in PICK_ALIASES if _is_text(rec.get(k)) and str(rec[k]).strip()), None)
         if alias: rec["pick"] = str(rec.pop(alias))
     if rec.get("pick") is None: rec["pick"] = ""
-    elif not is_text(rec["pick"]): return "spec의 recommendation.pick은 결론 한 줄(글자)이어야 해요"
+    elif not _is_text(rec["pick"]): return "spec의 recommendation.pick은 결론 한 줄(글자)이어야 해요"
     for owner, k in ((rec, "reasons"), (spec, "checklist")):
         v = owner.get(k)
         if v is None: owner[k] = []
-        elif is_text(v): owner[k] = [str(v)]
-        elif not isinstance(v, list) or not all(is_text(x) for x in v):
+        elif _is_text(v): owner[k] = [str(v)]
+        elif not isinstance(v, list) or not all(_is_text(x) for x in v):
             return f"spec의 {'recommendation.' if owner is rec else ''}{k}는 글자 목록이어야 해요(예: [\"은행 2곳 사전심사\", \"등기부 확인\"])"
+    return None
+
+def _extras_problem(spec):
+    """budget·subscription 칸(없어도 되는 칸)"""
     b = spec.get("budget")
     if b is not None and not isinstance(b, dict):
         return "spec의 budget은 budget.py 결과 묶음({ ... }) 그대로여야 해요(예산 칸이 필요 없으면 빼도 돼요)"
@@ -333,19 +339,30 @@ def written_problem(spec):
         return f"spec의 budget이 오류 결과예요({b['error']}). budget.py를 고쳐 다시 돌린 결과를 넣거나 budget을 빼 주세요"
     subs = spec.get("subscription")
     if subs is None: spec["subscription"] = []
-    elif not isinstance(subs, list) or not all(isinstance(s, dict) and is_text(s.get("name")) for s in subs):
+    elif not isinstance(subs, list) or not all(isinstance(s, dict) and _is_text(s.get("name")) for s in subs):
         return 'spec의 subscription은 [{"name": "단지 이름", "note": "분양 시기·경쟁률 한 줄"}, ...] 모양이어야 해요(없으면 빼도 돼요)'
+    return None
+
+def _candidates_problem(spec):
+    """후보마다 verdict·summary·checks"""
     for i, c in enumerate(spec["candidates"], 1):
         for k in ("verdict", "verdict_tone", "summary"):
             if c.get(k) is None: c[k] = ""
-            elif not is_text(c[k]): return f"{i}번째 후보의 {k}는 글자여야 해요"
+            elif not _is_text(c[k]): return f"{i}번째 후보의 {k}는 글자여야 해요"
             else: c[k] = str(c[k])   # 숫자로 써도 글자로(그냥 두면 그리다 멈춰 엉뚱한 안내가 나가요)
         checks = c.get("checks")
         if checks is None: c["checks"] = []
-        elif not isinstance(checks, list) or not all(isinstance(x, dict) and all(is_text(x.get(f)) for f in ("principle", "result", "why")) for x in checks):
+        elif not isinstance(checks, list) or not all(isinstance(x, dict) and all(_is_text(x.get(f)) for f in ("principle", "result", "why")) for x in checks):
             return (f'{i}번째 후보의 checks는 [{{"principle": "원칙 한 줄", "result": "통과·주의·미달 중 하나", "why": "숫자 근거"}}, ...] 모양이어야 해요'
                     "(세 칸 모두 글자로)")
     return None
+
+def written_problem(spec):
+    """스크립트 결과가 아니라 직접 써 넣는 칸(title·date·recommendation·checklist·subscription·checks·verdict·summary)의
+    모양을 고친다. 뜻이 분명하면 바로 고치고(글자 하나 → 목록 하나, null → 빈 글자), 아니면 고칠 곳 한 줄을 돌려준다.
+    그냥 두면 render가 「analyze·budget 결과가 손으로 고쳐졌어요」로 엉뚱한 곳을 가리키거나, checklist 글자가 한 글자씩 줄이 된다."""
+    return (_head_problem(spec) or _recommendation_problem(spec) or _extras_problem(spec)
+            or _candidates_problem(spec))
 
 SPEC_HELP = ". 형식은 templates/spec_example.json을 보세요"
 

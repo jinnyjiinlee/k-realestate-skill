@@ -2591,5 +2591,16 @@ check("R187 특약 문구 안 지어냄", "특약·문자 문구를 새로 지�
 check("R187 가계약 첫 질문 말투", "「어느 단지를 계약하실 거예요?」" in _sit187 and "어느 단지를 계약" in skill)
 check("R187 호가·실거래 벌어지는 이유·예시", "호가와 실거래가가 벌어지는 이유" in _gl187 and "차이 숫자를 지어내지 않고" in _gl187)
 
+# R188: 코드 품질 - 거래 많은 단지 고르기 한 곳(rt.busy_complexes), report.written_problem 칸별로 나눔
+_bc188 = _rt.busy_complexes([{"aptNm": "가"}, {"aptNm": "나"}, {"aptNm": "나"}, {"aptNm": ""}, {"aptNm": "다"}], 2)
+check("R188 busy_complexes 많은 순·빈 이름 뺌", _bc188 == [("나", 2), ("가", 1)])
+_src188 = "".join((_root / "scripts" / f).read_text(encoding="utf-8") for f in ("rt.py", "watch.py", "analyze.py"))
+check("R188 거래 많은 단지 계산 한 곳", _src188.count(".most_common(5)") == 0 and _src188.count("busy_complexes(") == 4)
+import report as _rp188
+_sp188 = {"title": "t", "date": 1, "recommendation": "결론", "checklist": "등기부", "candidates": [{"verdict": 3}]}
+check("R188 written_problem 그대로", _rp188.written_problem(_sp188) is None and _sp188["recommendation"] == {"pick": "결론", "reasons": []}
+      and _sp188["checklist"] == ["등기부"] and _sp188["candidates"][0]["verdict"] == "3" and _sp188["subscription"] == [] and _sp188["date"] == "1")
+check("R188 written_problem 순서", "title" in _rp188.written_problem({"title": " ", "date": "d", "candidates": [{"verdict": []}]}))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

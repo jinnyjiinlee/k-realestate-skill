@@ -329,6 +329,10 @@ def _name_hit(q, key):
 
 GENERIC_NAME = re.compile(r"^(아파트|APT|단지|아파트단지)?$")
 
+def busy_complexes(rows, n=5):
+    """단지 이름을 못 찾았을 때 고를 거리: 이 거래들에서 거래가 많은 단지 [(이름, 건수)] n곳(rt·analyze·watch 공통)"""
+    return collections.Counter(filter(None, map(apt_name, rows))).most_common(n)
+
 def is_generic_name(name):
     """'아파트'·'APT'·'단지'처럼 단지 이름이 아닌 말인가. 이걸로 찾으면 이름에 '아파트'가 붙은 아무 단지나 걸린다."""
     return bool(GENERIC_NAME.match(name_key(name)))
@@ -374,5 +378,5 @@ if __name__ == "__main__":
     found = match_complex(rows, apt)[:5]
     if found: print("단지 후보: " + ", ".join(f"{x} {c}건" if c else x for x, c in found))
     else:
-        busy = [f"{x} {c}건" for x, c in collections.Counter(filter(None, map(apt_name, rows))).most_common(5)]
+        busy = [f"{x} {c}건" for x, c in busy_complexes(rows)]
         print(f"단지 후보: '{apt}'와 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))

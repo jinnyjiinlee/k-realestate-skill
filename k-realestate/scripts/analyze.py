@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, usage, int_opt, unknown_opts, positionals, split_lumped
-from rt import (load_sgg, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
@@ -230,7 +230,7 @@ def match_dong(dongs, want):
 def not_found(where, apt_q, months, cands, trades=()):
     """단지 이름이 부분일치로도 안 잡혔을 때의 결과: error + did_you_mean(비슷한 이름), 그것도 없으면 hint
     (이 지역 거래 많은 단지 5곳을 같이 적어 고를 거리를 준다)."""
-    busy = [n for n, _ in collections.Counter(map(apt_name, trades)).most_common(5)]
+    busy = [n for n, _ in busy_complexes(trades)]
     tip = f" 이 지역에서 거래가 많은 단지: {', '.join(busy)}." if busy else ""
     if is_generic_name(apt_q):   # '강릉 아파트'로 물으면 이름에 '아파트'가 붙은 아무 단지를 진단하지 않는다
         return {"error": f"'{apt_q}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요", "did_you_mean": [],
