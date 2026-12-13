@@ -3137,5 +3137,12 @@ check("R287 apt_word 단지 겹침 X", _cm287.apt_word("가재마을6단지") ==
 _ns287 = _wt.no_size_msg({"apt": "가재마을6단지", "area": "세종", "size": 59.0}, [{"excluUseAr": "84.9"}])
 check("R287 watch 평형 없음 안내에 단지 겹침 X", "단지 단지" not in _ns287 and _ns287.startswith("가재마을6단지는"))
 
+# R288 대출·세금 규칙 최신성: 전세대출 제한 문구는 「들어가 산 적 없는」(안 산=안 샀다로 읽힘 X), README 2027 줄에 전세대출, stress_type_note는 결과 키
+_rules288 = (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8")
+_readme288 = (_root.parent / "README.md").read_text(encoding="utf-8")
+check("R288 전세대출 문구 뜻 분명", "한 번도 안 산" not in _rules288 and "들어가 산 적 없는" in budget.R["jeonse_loan_note"])
+check("R288 README 2027 줄에 전세대출·감면 기한", "전세대출이 원칙적으로 막힘" in _readme288 and "2028년 말까지 사는 집) |" in _readme288)
+check("R288 stress_type_note는 loan_rules 키 아님", "stress_type_note" not in budget.R and "결과의 `stress_type_note`" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
