@@ -1273,7 +1273,7 @@ _m75 = _j.loads(_j.dumps(_spec)); _m75["candidates"][0]["analysis"]["area_m2"] =
 _h75 = render(_m75); check("R75 평형 없으면 생략·소수 면적", "전용 114.98㎡ · " in _h75 and "None" not in _h75)
 _css75 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R75 모바일 비교표 판단 배지 줄바꿈", ".cmp .verdict{white-space:normal" in _css75)
-check("R75 꼬리말 출처 묶음", '<span class=nw>· 청약: 한국부동산원 청약홈</span>' in _html)
+check("R75 꼬리말 출처 묶음", '<i class=sep>· </i>청약: 한국부동산원 청약홈</span>' in _html)
 # R76 README·설치: 1~4단지 공통 이름은 이름을 바꾸지 않고 합쳐 봄(기준 건수와 이후 확인이 같은 단지들) · 일부 이름으로 remove · 업데이트는 폴더 바깥에서
 _it76 = {"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}
 _n76 = _wt.resolve_name(_it76, ["마포래미안푸르지오4단지", "마포래미안푸르지오1단지"], [("마포래미안푸르지오4단지", 50), ("마포래미안푸르지오1단지", 40)])
@@ -3050,7 +3050,7 @@ check("R278 머리말 금지 예시", "「아래가 답장이에요」" in skill
 check("R278 multi_home_note 수도권 한 채라도", "집이 한 채라도" in _lr278["multi_home_note"] and "2주택 이상이면 안 나와요" not in _lr278["multi_home_note"])
 
 # R279 모바일 꼬리말 줄끝에 「·」가 남지 않게 구분점은 뒤 출처 쪽에 붙임 · 청약 마지막 줄 밑줄과 섹션 선이 겹쳐 두 줄 X
-check("R279 꼬리말 구분점이 줄끝에 안 남음", '</span> · <span' not in _html.split("<footer>")[1] and '<span class="nw">· 대출 규제 기준일' in _html)
+check("R279 꼬리말 구분점이 줄끝에 안 남음", '</span> · <span' not in _html.split("<footer>")[1] and '<i class=sep>· </i>대출 규제 기준일' in _html)
 check("R279 청약 목록 마지막 줄 밑줄 없음", ".plain li:last-child{border-bottom:0}" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/templates/report.css").read_text(encoding="utf-8"))
 
 # R280 README·설치 경험: 「키 복사했어」 직접 치기·허락 창·새로 열기(/exit)·API 전부 거절이어도 방금 신청이면 기다리기
@@ -3281,5 +3281,10 @@ _sit302 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "ru
 check("R302 find 더 있으면 말하고·median 중위가 풀이", "더 있으면 말하고" in skill and "`median`은 중위가로 풀이" in skill)
 check("R302 금리만 답장 면책 X·사전심사 O", "금리만 보여준 답장" in _sit302 and "붙이지 않는다(시세·예산 숫자를 냈을 때만)" in _sit302 and "중위가" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8"))
 
+# R303 리포트 디자인: 좁은 화면 꼬리말 출처는 한 줄씩 세우고 구분점 숨김(390폭에서 「· 청약:」이 줄 첫머리로 내려감)
+_css303 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/templates/report.css").read_text(encoding="utf-8")
+check("R303 좁은 화면 꼬리말 출처 한 줄씩·구분점 숨김", "footer .src{display:block}footer .src .sep{display:none}" in _css303 and _html.split("<footer>")[1].count('class="nw src"') >= 2)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
+
