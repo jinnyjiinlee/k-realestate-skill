@@ -54,7 +54,8 @@ def monthly_series(rows, ms):
              "n": len(window(brk, [m]))} for m in reversed(ms)]
 
 def volume_block(rows, ms):
-    a, b = len(window(rows, ms[:6])), len(window(rows, ms[6:12]))
+    a = len(window(rows, ms[:6]))
+    b = len(window(rows, ms[6:12])) if len(ms) >= 12 else None   # 12개월 미만으로 모았으면 직전 6개월은 모름(0건 아님)
     return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
 
 def region_block(all_rows, ms):
@@ -138,7 +139,9 @@ def parse_area(s):
     m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
     if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
-    return round(v * 3.3058 / 1.33, 1) if m.group(2) in ("평", "평형") else v
+    v = round(v * 3.3058 / 1.33, 1) if m.group(2) in ("평", "평형") else v
+    if not 10 <= v <= 300: raise SystemExit(f"전용면적 '{s}'가 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
+    return v
 
 if __name__ == "__main__":
     argv = sys.argv[1:]

@@ -191,6 +191,7 @@ python3 budget.py --cash 5000 --income 9000 --region 마포구 --sell-price 9000
 | `--sell-price` / `--sell-loan` | 갈아타기: 지금 집 매도가 / 남은 대출(세입자 보증금 포함). 넣으면 `sale`에 중개보수 뺀 「팔고 남는 돈」과 합친 현금(`cash_total`)이 나오고, 그 현금으로 최대 가격을 계산해요. `--first`와 같이 못 써요 |
 
 `--price` 없이 돌리면 `max_price`(살 수 있는 최대 가격)만 나와요. 그 가격을 `--price`로 다시 넣으면 대출 한도(`loan_limit`), 월 상환액(`monthly_payment`), 부족한 돈(`shortfall`), 그리고 **대출을 막는 규제** `binding`(LTV, 가격별 상한, 생애최초 상한, 스트레스 DSR 중 가장 작은 것)이 같이 나와요.
+소득이 0이거나 지금 갚는 대출이 이미 DSR 한도를 넘으면 `dsr_note`로 「현금만으로 계산했어요」라고 알려줘요. `max_price`는 100만 원 단위로 내림해요.
 
 ### 지역 코드
 
@@ -228,7 +229,7 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 ### 그 밖의 스크립트
 
 ```bash
-python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등)
+python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 없으면 competition_note로 이유)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록
 python3 watch.py                                   # 새 신고가·급매·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명>)

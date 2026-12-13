@@ -225,9 +225,9 @@ check("R8 안 쓰는 import 없음 " + ",".join(_unused), not _unused)
 check("R9 중개보수 9억=0.5%+부가세", budget.brokerage_fee(90000) == 495)
 check("R9 중개보수 1.8억 한도 80만+부가세", budget.brokerage_fee(18000) == 88 and budget.brokerage_fee(10000) == 55)
 check("R9 중개보수 15억=0.7%", budget.brokerage_fee(150000) == 1155)
-_sp = budget.sale_plan(90000, 30000, 5000)
-check("R9 팔고 남는 돈", _sp["net_from_sale"] == 90000 - 30000 - 495 and _sp["cash_total"] == _sp["net_from_sale"] + 5000
-      and "tax_note" not in _sp and "note" not in _sp)
+_sale = budget.sale_plan(90000, 30000, 5000)
+check("R9 팔고 남는 돈", _sale["net_from_sale"] == 90000 - 30000 - 495 and _sale["cash_total"] == _sale["net_from_sale"] + 5000
+      and "tax_note" not in _sale and "note" not in _sale)
 check("R9 12억 초과 양도세 안내·대출>매도가", "tax_note" in budget.sale_plan(130000, 140000, 0)
       and "note" in budget.sale_plan(130000, 140000, 0) and budget.sale_plan(130000, 140000, 0)["cash_total"] == 0)
 _r9 = budget.report(ns(cash=5000, sell_price=90000, sell_loan=30000), "")
@@ -241,8 +241,8 @@ import re
 _root = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
 _refs = set(re.findall(r"(rules/[\w.]+|templates/[\w.]+)", skill))
 check("R10 SKILL이 가리키는 rules/templates 파일 존재", _refs and all((_root / r).exists() for r in _refs))
-_scripts = set(re.findall(r"python3 (\w+\.py)", skill))
-check("R10 SKILL이 가리키는 스크립트 존재", all((_root / "scripts" / s).exists() for s in _scripts))
+_skill_scripts = set(re.findall(r"python3 (\w+\.py)", skill))
+check("R10 SKILL이 가리키는 스크립트 존재", all((_root / "scripts" / s).exists() for s in _skill_scripts))
 _bsrc = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
 check("R10 SKILL의 budget 옵션이 코드에 있음", all(f'"{o}"' in _bsrc for o in set(re.findall(r"(--[a-z][\w-]+)", skill.split("1. **예산**")[1].split("2. **후보")[0]))))
 check("R10 SKILL em dash 없음", "—" not in skill)
@@ -276,6 +276,29 @@ _n_gg = sum(c.startswith("41") for c in budget.R["regulated_codes"])
 check("R12 README 규제지역 경기 수 = loan_rules", f"경기 {_n_gg}곳" in _readme)
 check("R12 토허 안내에 동탄·기흥·구리 기한", "2027-12-31" in budget.R["land_permit_note"])
 check("R12 README 기준일 = loan_rules as_of", f"지금 들어 있는 대출 기준 ({budget.R['as_of']})" in _readme)
+
+# R13 스크립트 정확성: 최대가 내림, 대출 0 안내, 입력 범위, 청약 대표 주소·경쟁률 빈 이유, 감시 연속 신고가
+for _k in (dict(cash=300000, income=50000, region="11650"), dict(cash=40000, income=11000, region="11380", first=True), dict(cash=12345, income=4321, region="26350")):
+    _a = ns(rate=4.0, **_k); _mp = budget.max_price(_a)
+    check(f"R13 최대가는 실제로 살 수 있는 값 {_k['cash']}", _mp % 100 == 0 and _a.cash + budget.loan_limit(_mp, _a)[0] >= _mp + budget.acq_cost(_mp, first=_a.first))
+check("R13 소득 0 → dsr_note", "소득이 0" in budget.report(ns(income=0, cash=20000)).get("dsr_note", ""))
+check("R13 기존 대출 과다 → dsr_note", "DSR" in budget.report(ns(income=9000, debt_yearly=5000)).get("dsr_note", ""))
+check("R13 대출 여유 있으면 dsr_note 없음", "dsr_note" not in budget.report(ns()))
+_r = _run("budget.py", "--cash", "1", "--income", "1", "--price", "0", "--rate", "4"); check("R13 --price 0 거절", _r.returncode != 0 and "--price" in _r.stderr)
+check("R13 면적 0 거절", exits(parse_area, "0") and exits(parse_area, "900"))
+check("R13 청약 대표 주소만", not addr_match("서울", "인천광역시 계양구 귤현동, 경기도 부천시 대장동, 서울특별시 강서구 오곡동 일원"))
+from subscription import competition_note
+check("R13 경쟁률 빈 이유", "접수" in competition_note("2026-12-15", "2026-12-13") and "공공분양" in competition_note("2026-10-26", "2026-12-13")
+      and "공공분양" in competition_note(None, "2026-12-13"))
+check("R13 12개월 미만이면 직전 6개월 모름", _an.volume_block([], _rt.months_back(6))["prev6m"] is None and _an.volume_block([], _rt.months_back(12))["prev6m"] == 0)
+import watch as _wt
+_wt.locate_complex = lambda *a: ("11440", "x")
+_mk = lambda d, p: {"aptNm": "가", "umdNm": "동", "excluUseAr": "84.9", "dealYear": "2026", "dealMonth": "11", "dealDay": str(d), "floor": "5",
+                     "dealAmount": f"{p:,}", "dealingGbn": "중개거래", "cdealType": " ", "ym": "202611"}
+_rows13 = [_mk(1, 100000), _mk(5, 110000), _mk(9, 105000)]
+_wt.collect = lambda *a: _rows13
+_msgs, _ = _wt.check({"area": "x", "apt": "가", "size": 84}, {_wt.key(_rows13[0])})
+check("R13 감시 새 거래끼리 신고가 순서", [m.split("]")[0] for m in _msgs] == ["[신고가", "[거래"])
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

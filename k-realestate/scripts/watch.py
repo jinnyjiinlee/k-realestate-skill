@@ -44,7 +44,9 @@ def check(item, seen):
     msgs = []
     for r in sorted(new, key=lambda r: (r["ym"], int(r["dealDay"]))):
         when = f'{r["dealYear"]}.{int(r["dealMonth"])}.{int(r["dealDay"])}'
-        msgs.append(f'[{tag_of(r, peak, ref)}] {r["aptNm"]} {round(_num(r["excluUseAr"]))}㎡ {r["floor"]}층 '
+        tag = tag_of(r, peak, ref)
+        if not is_direct(r): peak = max(peak, _num(r["dealAmount"]))   # 새 거래끼리도 순서대로 신고가를 따진다
+        msgs.append(f'[{tag}] {r["aptNm"]} {round(_num(r["excluUseAr"]))}㎡ {r["floor"]}층 '
                     f'{_num(r["dealAmount"])/10000:.2f}억 ({when})')
     return msgs, [key(r) for r in mine]
 

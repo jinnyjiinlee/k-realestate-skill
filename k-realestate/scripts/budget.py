@@ -110,7 +110,7 @@ def max_price(a):
         mid = (lo + hi) / 2
         loan = loan_limit(mid, a)[0]
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)
-    return round(lo / 100) * 100
+    return int(lo // 100) * 100   # 내림: 반올림하면 살 수 없는 가격이 나올 수 있다
 
 def report(a, region_name=""):
     out = {"as_of_rules": R["as_of"]}
@@ -122,6 +122,9 @@ def report(a, region_name=""):
     out["region"] = {"code": code, "name": region_name, "regulated": bool(code) and is_regulated(code),
                      "capital_area": bool(code) and is_capital(code)}
     if not code: out["region_note"] = "지역을 안 넣어서 지방 비규제 지역 기준으로 계산했어요. 서울·경기·인천이면 한도가 더 낮아요"
+    if a.cash > 0 and max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years) <= 0:
+        out["dsr_note"] = ("소득이 0이라 새 대출이 안 나와서 현금만으로 계산했어요" if a.income <= 0 else
+                           f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
     if out["max_price"] == 0:
         out["note"] = "현금이 없으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
     if a.price:
@@ -147,6 +150,8 @@ if __name__ == "__main__":
     bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
                           ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
     if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
+    if a.price is not None and a.price <= 0: raise SystemExit("--price(집값)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --price 90000 (9억)")
+    if a.sell_price is not None and a.sell_price <= 0: raise SystemExit("--sell-price(지금 집 매도가)는 0보다 큰 만원 단위 숫자로 넣어 주세요")
     if a.sell_loan is not None and a.sell_price is None:
         raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
     if a.sell_price is not None and a.first:
