@@ -292,3 +292,11 @@ class KoParser(argparse.ArgumentParser):
                        f"따옴표로 묶어 주세요(예: --region \"성남 분당\", --cash \"3억 5천\")")
         else: msg = message
         self.exit(2, msg + (f"\n예: {self.example}" if self.example else "") + "\n")
+
+def eok(man):
+    """만원 → '15억 3,800만'. 리포트·analyze 안내 문장 공통. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""
+    if man is None: return "-"
+    n = int(round(man))
+    if n < 0: return "-" + eok(-n)
+    e, r = divmod(n, 10000)
+    return f"{e}억 {r:,}만" if e and r else (f"{e}억" if e else f"{r:,}만")

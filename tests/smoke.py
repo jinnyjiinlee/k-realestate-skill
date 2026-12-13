@@ -348,7 +348,7 @@ check("R11 서울 전체는 규칙 같아 계산", budget.resolve_region("서울
 check("R11 인천 서구 개편 두 구 계산", budget.resolve_region("인천 서구")[1] == "인천광역시 서해구·검단구")
 with contextlib.redirect_stdout(io.StringIO()):
     check("R11 경기는 규칙 달라 후보", exits(budget.resolve_region, "경기"))
-check("R11 중개보수 상한 반영(25억)", budget.acq_detail(250000)["중개보수_법무_등"] == budget.brokerage_fee(250000) == 1925)
+check("R11 중개보수 상한 반영(25억)", budget.brokerage_fee(250000) == 1925 and budget.acq_detail(250000)["중개보수_법무_등"] == 1925 + 375)
 check("R11 9억 이하는 0.7% 그대로", budget.acq_detail(90000)["중개보수_법무_등"] == 630)
 from subscription import rank1_rates
 _rows = [{"HOUSE_TY": "084.3558 ", "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": 642, "REQ_CNT": "164", "CMPET_RATE": "(△478)"},
@@ -1088,7 +1088,7 @@ _rise59 = [_mk59(f"2025{m:02d}", 5, 60000 + m * 3000) for m in range(1, 13)] + [
 check("R59 오르는 장·마지막 거래는 그대로 최고가", _rt.deal_price(_rt.peak_deal(_rise59)[0]) == 100000 and not _rt.peak_deal(_rise59)[1])
 check("R59 거래 적으면 안 뺌", _rt.deal_price(_rt.peak_deal([_mk59("202501", 1, 60000), _mk59("202502", 1, 90000), _mk59("202503", 1, 60000)])[0]) == 90000)
 _pb59 = _an.price_block(_flat59 + [_mk59("202506", 25, 78000)], [f"2025{m:02d}" for m in range(12, 0, -1)])
-check("R59 analyze peak_note·최고가 대비", _pb59["peak"] == 62000 and "7.8억" in _pb59.get("peak_note", "") and _pb59["from_peak_pct"] <= 0)
+check("R59 analyze peak_note·최고가 대비", _pb59["peak"] == 62000 and "7억 8,000만" in _pb59.get("peak_note", "") and _pb59["from_peak_pct"] <= 0)
 _s59 = _wt.summary_line({"area": "마포구", "apt": "A", "size": 84}, _flat59 + [_mk59("202506", 25, 78000)])
 check("R59 watch summary도 같은 최고가", "최고가 6.20억" in _s59 and "1건 뺌" in _s59)
 _r = _run("analyze.py", "수성구", "효성", "84", "--size", "59"); check("R59 analyze 면적 두 번", _r.returncode != 0 and "두 번" in _r.stderr)
@@ -1229,7 +1229,7 @@ _t71, _l71, _w71 = _rt.peak_deal(_sj71)
 check("R71 튀는 마지막 거래는 확인 대기로 뺌", _rt.deal_price(_t71) == 95000 and not _l71 and len(_w71) == 1)
 check("R71 오르는 장 마지막 신고가는 그대로", not _rt.peak_deal(_rise59)[2])
 _pb71 = _an.price_block(_sj71, [f"2026{m:02d}" for m in range(12, 0, -1)])
-check("R71 analyze 최고가·peak_note 확인 대기", _pb71["peak"] == 95000 and "11.1억" in _pb71.get("peak_note", "")
+check("R71 analyze 최고가·peak_note 확인 대기", _pb71["peak"] == 95000 and "11억 1,000만" in _pb71.get("peak_note", "")
       and "뒤 거래" in _pb71["peak_note"] and _pb71["from_peak_pct"] > -10)
 _s71 = _wt.summary_line({"area": "세종", "apt": "A", "size": 84}, _sj71)
 check("R71 watch summary 확인 대기", "최고가 9.50억" in _s71 and "확인 전" in _s71)
@@ -1286,7 +1286,8 @@ _b77 = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
 _bond77 = _g77.split("**국민주택채권")[1].split("\n\n")[0] if "**국민주택채권" in _g77 else ""
 check("R77 용어에 국민주택채권(3.1%·2.6%·즉시매도)", all(k in _bond77 for k in ("3.1%", "2.6%", "즉시매도", "법무사")))
 check("R77 채권 예시 숫자 = 8억 × 3.1%", "2,480만" in _bond77 and round(80000 * 0.031) == 2480)
-check("R77 용어 부대비 0.7%가 budget과 같음", "0.7%" in _bond77 and "price * 0.007" in _b77)
+check("R77 용어 부대비 0.7%·등기 0.15%가 budget과 같음", "0.7%" in _bond77 and "0.15%" in _bond77
+      and budget.MISC_RATE == 0.007 and budget.REGISTRY_RATE == 0.0015)
 check("R77 타임라인 채권·등기필정보", "국민주택채권" in _c77 and "등기필정보" in _c77 and "등기권리증 수령" not in _c77)
 check("R77 분양권 전매제한", "전매제한" in _g77.split("**분양권")[1][:300])
 # R78 에러·예외: 응답 도중 끊김 재시도·쓸 수 없는 캐시 폴더·원 단위로도 1000억 넘는 금액·음수 면적·'아파트' 붙인 이름 추천·watch 저장 실패
@@ -2519,6 +2520,16 @@ check("R180 README LTV = loan_rules", f"규제지역 {round(_R['ltv']['regulated
 check("R180 README 생애최초 감면 = loan_rules", f"{_R['acq_tax_first_home_relief_price_max']//10000}억 이하 집이면 {_R['acq_tax_first_home_relief_cap']}만 원까지 감면" in _readme)
 check("R180 README 위험가중치 대출 기준 = loan_rules", f"{_R['risk_weight_loan_over']//10000}억 넘게 빌리고" in _readme)
 check("R180 README 스트레스 가산 = loan_rules", f"+{_R['stress_add_pct']['capital_or_regulated']:.1f}%p · 그 외 +{_R['stress_add_pct']['other']}%p" in _readme)
+
+# R181 스크립트 정확성: 12억 넘는 집도 부대비에 등기 몫이 남음 · peak_note 금액은 리포트와 같은 「4억 6,850만」 표기
+_m181 = {p: budget.acq_detail(p)["중개보수_법무_등"] - budget.brokerage_fee(p) for p in (60000, 120000, 140000, 200000)}
+check("R181 12억·14억·20억도 등기 몫(집값 0.15% 이상) 남음", all(_m181[p] >= p * 0.0015 - 1 for p in _m181) and _m181[60000] == 156)
+check("R181 9억~10억 부대비는 그대로 0.7%", budget.acq_detail(90000)["중개보수_법무_등"] == 630 and budget.acq_detail(100000)["중개보수_법무_등"] == 700)
+import analyze as _an181
+_r181 = [{"dealAmount": "46,850", "dealYear": "2026", "dealMonth": "11", "dealDay": "3", "ym": "202611"}]
+_pn181 = _an181.peak_note(_r181, [])
+check("R181 peak_note 금액 「4억 6,850만」(소수 억 X)", "4억 6,850만, 2026.11" in _pn181 and "4.685억" not in _pn181)
+check("R181 report.eok = common.eok(한 곳)", eok is __import__("common").eok)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

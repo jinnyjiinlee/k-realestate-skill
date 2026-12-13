@@ -3,7 +3,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
-from common import usage, int_opt, unknown_opts, positionals, split_lumped
+from common import eok, usage, int_opt, unknown_opts, positionals, split_lumped
 from rt import (load_sgg, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
@@ -87,7 +87,7 @@ def price_block(rows, ms):
 def peak_note(lone, wait):
     """최고가에서 뺀 거래 안내 한 줄: 앞뒤보다 혼자 튄 거래(lone)와 뒤 거래가 아직 없어 판단을 미룬 최근 거래(wait)."""
     top = lambda rs: max(rs, key=deal_price)
-    say = lambda r: f"{deal_price(r) / 10000:g}억, {deal_ym(r)}"
+    say = lambda r: f"{eok(deal_price(r))}, {deal_ym(r)}"   # 4.685억 X → 4억 6,850만(리포트 가격과 같은 표기)
     parts = []
     if lone: parts.append(f"앞뒤 시세보다 15% 넘게 비싼 거래 {len(lone)}건(가장 비싼 {say(top(lone))})은 꼭대기층·특수 평면일 수 있어 최고가에서 뺐어요")
     if wait: parts.append(f"최근 거래 {len(wait)}건({say(top(wait))})은 둘레 시세보다 20% 넘게 비싼데 뒤 거래가 아직 적어서, "

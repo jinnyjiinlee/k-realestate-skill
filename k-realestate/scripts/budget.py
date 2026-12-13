@@ -62,8 +62,11 @@ def acq_tax_rate(price):
     eok = price / 10000
     return 0.01 if eok <= 6 else 0.03 if eok > 9 else round((eok * 2 / 3 - 3) / 100, 4)
 
+MISC_RATE = 0.007       # 부대비(중개보수+법무사·채권 할인·인지세) 어림: 집값의 0.7%
+REGISTRY_RATE = 0.0015  # 그중 등기 몫(법무사 보수·국민주택채권 할인·인지세) 어림. 비싼 집은 중개보수 상한에 이만큼 더한다
+
 def acq_detail(price, area_over_85=False, first=False):
-    """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등(0.7%와 중개보수 상한 중 큰 값) 항목별(만원).
+    """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등(0.7%와 「중개보수 상한+등기 0.15%」 중 큰 값) 항목별(만원).
     누적값을 반올림해 차이로 나누므로 항목을 더하면 합계(=acq_cost)와 정확히 맞는다"""
     base = acq_tax_rate(price)
     acq, edu = price * base, price * base * 0.1
@@ -73,7 +76,8 @@ def acq_detail(price, area_over_85=False, first=False):
     # 2억 집이면 취득세 200만 원이 전부 면제라 지방교육세도 0(예전엔 지방교육세 20만 원이 남는 것처럼 계산했음)
     cut = min(acq, R["acq_tax_first_home_relief_cap"]) if (first and price <= RELIEF_PRICE_MAX and acq > 0) else 0
     relief = cut + (edu * cut / acq if cut else 0)
-    misc = max(price * 0.007, brokerage_fee(price))   # 15억 이상은 중개보수 상한(0.7%+부가세)만으로 0.7%를 넘는다
+    # 12억 넘으면 중개보수 상한(0.66%·0.77%)만으로 0.7%가 거의 다 차서 등기 비용이 0으로 빠지던 것: 등기 몫을 따로 더한다
+    misc = max(price * MISC_RATE, brokerage_fee(price) + price * REGISTRY_RATE)
     steps = [acq, acq + edu, tax, tax - relief, tax - relief + misc]
     r = [round(x) for x in steps]
     return {"취득세율_pct": round(base * 100, 2), "취득세": r[0], "지방교육세": r[1] - r[0],
@@ -81,7 +85,7 @@ def acq_detail(price, area_over_85=False, first=False):
             "중개보수_법무_등": r[4] - r[3], "합계": r[4]}
 
 def acq_cost(price, area_over_85=False, first=False):
-    """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등(0.7% 또는 중개보수 상한) 합계(만원)"""
+    """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등(0.7% 또는 중개보수 상한+등기 0.15%) 합계(만원)"""
     return acq_detail(price, area_over_85, first)["합계"]
 
 def brokerage_fee(price):

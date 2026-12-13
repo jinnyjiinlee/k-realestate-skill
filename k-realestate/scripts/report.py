@@ -1,17 +1,9 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib, re
-from common import usage
+from common import usage, eok   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
 
 E = html.escape
-
-def eok(man):
-    """만원 → '15억 3,800만'. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""
-    if man is None: return "-"
-    n = int(round(man))
-    if n < 0: return "-" + eok(-n)
-    e, r = divmod(n, 10000)
-    return f"{e}억 {r:,}만" if e and r else (f"{e}억" if e else f"{r:,}만")
 
 def sgn(v, unit="%"):
     if v is None: return "-"
