@@ -1694,5 +1694,13 @@ _set112 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 check("R112 setup.md 업데이트 절차 = README 명령", "## 스킬 업데이트" in _set112 and "not a git repository" in _set112
       and "rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/" in _set112 and _set112.count("Remove-Item") == 1)
 check("R112 SKILL 업데이트 트리거·포인터", "스킬 업데이트해 줘" in skill and "키 저장·스킬 업데이트는 `rules/setup.md`" in skill)
+# R113 용어·원칙: 부부 공동명의 용어, 자가 거주기간 2024 조사, 갭투자 줄 나누기
+_g113 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_p113 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R113 부부 공동명의 용어(배우자 6억·9월 특례)", "**부부 공동명의**" in _g113 and "6억 원까지" in _g113 and "9월 16~30일" in _g113)
+check("R113 타임라인 명의 정하기", "「부부 공동명의」" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
+check("R113 자가 거주기간 2024 조사 11.5년", "11.5년" in _p113 and "10~11년" not in _p113)
+check("R113 취득세 넷째 자리 설명이 1.67%와 맞음", "(0.0167)" in _g113)
+check("R113 갭투자 막히는 곳 하위 줄", "- 막히는 곳:\n  - 토지거래허가구역" in _g113)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
