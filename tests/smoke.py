@@ -192,7 +192,28 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "remove", "현대", "34평", home=_h)
     check("R57 remove CLI 평형만·기준 정리", "현대 84.9㎡" in _r.stdout and _j.loads((_s / "watch_state.json").read_text()) == {"성남시 분당구|현대|59.8": ["b"]}
           and "59.8" in _run("watch.py", "list", home=_h).stdout)
-check("R57 문서에 remove 평형", "remove <단지> [전용㎡]" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "remove <단지명> [전용㎡]" in _readme)
+check("R57 문서에 remove 평형", "<단지> [전용㎡]" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "<단지명> [전용㎡]" in _readme)
+# R141 새 기능: watch remove 지역·--dong으로 좁히기, 같은 이름이 여러 곳이면 몰래 다 빼지 않고 묻기
+_wl141 = [{"area": "마포구", "apt": "래미안", "size": 84}, {"area": "서울 강동구", "apt": "래미안", "size": 84},
+          {"area": "마포구", "apt": "현대", "size": 84, "dong": "공덕동"}, {"area": "마포구", "apt": "현대", "size": 59, "dong": "아현동"},
+          {"area": "부산 중구", "apt": "신당", "size": 59}]
+try: _wt.remove_items(_wl141, "래미안"); check("R141 같은 이름 다른 지역 → 묻기", False)
+except SystemExit as e: check("R141 같은 이름 다른 지역 → 묻기", "여러 곳에서" in str(e) and "remove 마포구 래미안" in str(e) and "래미안이" not in str(e).split("'")[0])
+try: _wt.remove_items(_wl141, "현대"); check("R141 같은 이름 다른 동 → --dong 안내·조사 가", False)
+except SystemExit as e: check("R141 같은 이름 다른 동 → --dong 안내·조사 가", "--dong 공덕동" in str(e) and "'현대'가" in str(e))
+_k, _g = _wt.remove_items(_wl141, "래미안", area="서울 마포구"); check("R141 --area 이름 달라도 같은 구", _g == _wl141[:1] and len(_k) == 4)
+_k, _g = _wt.remove_items(_wl141, "현대", dong="공덕"); check("R141 --dong 동 글자 없이도", [x["size"] for x in _g] == [84])
+try: _wt.remove_items(_wl141, "래미안", area="송파구"); check("R141 지역에 없음 → 목록 안내", False)
+except SystemExit as e: check("R141 지역에 없음 → 목록 안내", "송파구에는" in str(e) and "마포구 현대(공덕동) 84㎡" in str(e))
+check("R141 split_region 두 단어 지역·단지 이름은 지역 아님", _wt.split_region(["부산", "중구", "신당", "59"], _wl141) == ("부산 중구", ["신당", "59"])
+      and _wt.split_region(["마포구", "래미안"], _wl141) == ("마포구", ["래미안"]) and _wt.split_region(["래미안"], _wl141) == (None, ["래미안"]))
+with _tf.TemporaryDirectory() as _h:
+    _c = pathlib.Path(_h) / ".config" / "k-realestate"; _c.mkdir(parents=True); (_c / "watch.json").write_text(_j.dumps(_wl141), encoding="utf-8")
+    _r = _run("watch.py", "remove", "서울", "마포구", "래미안", "84", home=_h); _r2 = _run("watch.py", "remove", "현대", "--dong", "아현동", home=_h)
+    _r3 = _run("watch.py", "remove", "--area", home=_h)
+    check("R141 remove CLI 지역 앞에·--dong", "감시 해제: 마포구 래미안 84㎡" in _r.stdout and "현대(아현동)" in _r2.stdout
+          and "--area 뒤에" in _r3.stderr and len(_j.loads((_c / "watch.json").read_text())) == 3)
+check("R141 문서에 remove [지역]", "remove [지역] <단지명>" in _readme and "remove [지역] <단지>" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
 # R6 에러·예외: 트레이스백 대신 한 줄 안내
 _q22 = '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"SERVICE ERROR","returnAuthMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR","returnReasonCode":"22"}}}'
@@ -1920,13 +1941,15 @@ check("R128 area_notes 평형 안 물음 → auto 안내·다른 평형 2개", _
 check("R128 area_notes 먼 평형·가까운 평형·같은 평형", "가장 가까운 114㎡" in _an128.area_notes(100, 114, _ar128)[0]
       and "거래가 많은 45㎡" in _an128.area_notes(44, 45, _ar128)[0] and _an128.area_notes(84.9, 84, _ar128) == (None, None))
 check("R128 doctor 점검 달 = 지난달", _dr128.api_checks()[0][3]["DEAL_YMD"] == _rt128.months_back(2)[1])
-# R129 새 기능: 옵션이 한 덩어리로 들어오면 띄어 읽는다(띄어쓴 지역은 그대로)
-_k129 = ("--cash", "--income", "--region")
-check("R129 split_lumped 옵션 덩어리 나눔", _cm.split_lumped(["--cash 30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"]
-      and _cm.split_lumped(["--cash", "30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"])
-check("R129 split_lumped 띄어쓴 지역·모르는 옵션은 그대로", _cm.split_lumped(["--region", "성남 분당"], _k129) == ["--region", "성남 분당"]
-      and _cm.split_lumped(["3억 --foo"], _k129) == ["3억 --foo"] and _cm.split_lumped(["--region", '"서울 중구'], _k129) == ["--region", '"서울 중구'])
-check("R129 split_lumped 따옴표 안 지역 유지", _cm.split_lumped(['--cash 3억 --region "성남 분당"'], _k129) == ["--cash", "3억", "--region", "성남 분당"])
+_err129 = io.StringIO()
+with contextlib.redirect_stderr(_err129):
+    # R129 새 기능: 옵션이 한 덩어리로 들어오면 띄어 읽는다(띄어쓴 지역은 그대로)
+    _k129 = ("--cash", "--income", "--region")
+    check("R129 split_lumped 옵션 덩어리 나눔", _cm.split_lumped(["--cash 30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"]
+          and _cm.split_lumped(["--cash", "30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"])
+    check("R129 split_lumped 띄어쓴 지역·모르는 옵션은 그대로", _cm.split_lumped(["--region", "성남 분당"], _k129) == ["--region", "성남 분당"]
+          and _cm.split_lumped(["3억 --foo"], _k129) == ["3억 --foo"] and _cm.split_lumped(["--region", '"서울 중구'], _k129) == ["--region", '"서울 중구'])
+    check("R129 split_lumped 따옴표 안 지역 유지", _cm.split_lumped(['--cash 3억 --region "성남 분당"'], _k129) == ["--cash", "3억", "--region", "성남 분당"])
 _r = _sp.run([sys.executable, "budget.py", "--cash 30000 --income 9000 --region 마포구"], cwd=_scripts, capture_output=True, text=True)
 check("R129 budget CLI 덩어리 → 결과+stderr 한 줄", _r.returncode == 0 and _j.loads(_r.stdout)["max_price"] > 0 and "띄어 읽었어요" in _r.stderr)
 _r = _sp.run([sys.executable, "find.py", "--max", "9억 --areas 노원구", "--top", "0"], cwd=_scripts, capture_output=True, text=True)

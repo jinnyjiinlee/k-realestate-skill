@@ -3,7 +3,8 @@
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
        python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름을 한 줄씩
-       python3 watch.py list | remove <단지명> [전용㎡]  (전용㎡ 없이 넣으면 그 단지의 평형 전부)
+       python3 watch.py list | remove [지역] <단지명> [전용㎡] [--dong 동]  (전용㎡ 없이 넣으면 그 단지의 평형 전부,
+         같은 이름이 다른 지역·동에도 있으면 지역이나 --dong으로 어느 쪽인지 정해야 뺀다)
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
@@ -70,24 +71,61 @@ def stopped_line(items, i, err):
     """인터넷 끊김·한도 초과로 i번째부터 못 본 단지들을 한 줄로."""
     return f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {err}'
 
-def remove_items(items, name, size=None):
+def same_region(a, b):
+    """두 지역 이름이 같은 곳을 가리키나('마포구'·'서울 마포구'). '중구'처럼 여러 곳이면 그중 하나라도 겹치면 같다고 본다."""
+    ka, kb = region_key(a), region_key(b)
+    if isinstance(ka, tuple) and isinstance(kb, tuple): return bool(set(ka) & set(kb))
+    return str(a).strip() == str(b).strip()
+
+def i_ga(word):
+    """조사 이/가: 끝 글자에 받침이 있으면 '이'('래미안이'), 없으면 '가'('현대가')."""
+    c = word.strip()[-1:] or "가"
+    return "이" if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else "가"
+
+def split_region(args, items):
+    """remove 첫머리의 지역(「부산 중구」처럼 두세 단어도)을 떼어 낸다. 감시 중인 단지 이름에 든 말은 지역으로 보지 않는다.
+    → (지역 또는 None, 남은 인자)"""
+    for n in (3, 2, 1):
+        if len(args) > n and not any(a.strip() in x["apt"] for a in args[:n] for x in items) and find_sgg(" ".join(args[:n])):
+            return " ".join(args[:n]), args[n:]
+    return None, args
+
+def same_dong(want, have):
+    """--dong 공덕·공덕동 둘 다 받는다."""
+    return bool(have) and want.strip() in (have, have[:-1] if have.endswith("동") else have)
+
+def remove_items(items, name, size=None, area=None, dong=None):
     """감시 목록에서 단지 이름(앞뒤 빈칸 무시)이 같은 것을 뺀다. 같은 이름이 없으면 그 글자가 들어간 단지가 하나일 때 그것.
-    size(전용㎡)를 주면 그 평형(±3㎡)만.
+    size(전용㎡)를 주면 그 평형(±3㎡)만, area(지역)·dong(동)을 주면 그곳 것만.
+    같은 이름이 다른 지역·동에 둘 이상이고 area·dong이 없으면 어느 쪽인지 묻는다(한꺼번에 몰래 빼지 않게).
     → (남길 목록, 뺀 목록). 없으면 지금 목록이나 그 단지의 평형을 알려주며 끝낸다."""
     name = name.strip()
-    same = [x for x in items if x["apt"] == name]
+    pool = [x for x in items if (not area or same_region(area, x["area"])) and (not dong or same_dong(dong, x.get("dong")))]
+    if not pool:
+        where = " ".join(w for w in (area, dong) if w)
+        raise SystemExit(f"{where}에는 감시 중인 단지가 없어요. 지금 목록: " + (", ".join(label(x) for x in items) or "비어 있음"))
+    same = [x for x in pool if x["apt"] == name]
     if not same and name:   # add가 실제 단지 이름으로 바꿔 저장했으면, 넣었던 일부 이름으로도 지울 수 있게(한 단지로 좁혀질 때만)
-        part = [x for x in items if name in x["apt"]]
+        part = [x for x in pool if name in x["apt"]]
         apts = sorted({x["apt"] for x in part})
         if len(apts) > 1:
-            raise SystemExit(f"'{name}'이 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
+            raise SystemExit(f"'{name}'{i_ga(name)} 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
         same = part
     if not same:
-        raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
+        raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(label(x) for x in pool) or "비어 있음"))
     gone = [x for x in same if size is None or abs(x["size"] - size) <= SIZE_TOL_M2]
     if not gone:
         raise SystemExit(f"{name} {size:g}㎡는 감시 목록에 없어요. 감시 중인 평형: "
                          + ", ".join(f'{x["size"]:g}㎡' for x in same))
+    places = []
+    for x in gone:   # 같은 이름이 다른 지역·동에 있으면 어느 쪽인지(지역 이름이 달라도 같은 구면 한 곳)
+        if not any(same_region(x["area"], a) and x.get("dong") == d for a, d in places): places.append((x["area"], x.get("dong")))
+    if len(places) > 1 and not (area or dong):
+        diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
+        hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
+                else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
+        raise SystemExit(f"'{name}'{i_ga(name)} 여러 곳에서 감시 중이에요: {', '.join(label(x) for x in gone)}. "
+                         f"어느 곳을 뺄지 {hint} 다시 넣어 주세요")
     return [x for x in items if x not in gone], gone
 
 def save_items(items):
@@ -245,11 +283,12 @@ def check(item, seen, mine=None):
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
+REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]"
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
          "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄\n"
          "        python3 watch.py list                  → 감시 중인 단지 보기\n"
-         "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
+         "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
 
 def cmd_summary(items):
@@ -266,10 +305,14 @@ def cmd_summary(items):
     print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. 새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
     return 0
 
-def cmd_remove(items, args):
-    if not args or not args[0].strip():
-        raise SystemExit("사용법: python3 watch.py remove <단지명> [전용㎡]  (목록은 python3 watch.py list)")
-    keep, gone = remove_items(items, args[0], parse_area(args[1]) if len(args) > 1 else None)
+def cmd_remove(items, args, dong=None, area=None):
+    """remove [지역] <단지명> [전용㎡] [--area 지역] [--dong 동]. add처럼 지역을 앞에 넣어도 받는다."""
+    args = [a for a in args if a.strip()]
+    if not args:
+        raise SystemExit("사용법: " + REMOVE_USAGE + "  (목록은 python3 watch.py list)")
+    if not area: area, args = split_region(args, items)   # add처럼 「마포구 래미안 84」 지역부터 넣은 경우
+    if len(args) > 2: raise SystemExit("사용법: " + REMOVE_USAGE)
+    keep, gone = remove_items(items, args[0], parse_area(args[1]) if len(args) > 1 else None, area, dong)
     save_items(keep)
     st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
     for x in gone: st.pop(state_key(x), None)
@@ -364,25 +407,29 @@ def cmd_check(items):
     return 1 if stopped else 0
 
 def main(argv):
-    argv = split_lumped(argv, ("--dong",))
+    argv = split_lumped(argv, ("--dong", "--area"))
     if argv[:1] == ["check"]: argv = argv[1:]   # 「watch check」도 기본 확인으로 받는다
     cmd = argv[0] if argv else ""
     if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
         if {"-h", "--help"} & set(argv): usage(USAGE, argv)
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
-    dong = None
-    if cmd == "add" and "--dong" in argv:   # 같은 이름 단지가 여러 동에 있을 때: add 마포구 래미안 84 --dong 공덕동
-        i = argv.index("--dong")
-        if i + 1 >= len(argv) or argv[i + 1].startswith("--"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 공덕동")
-        dong, argv = argv[i + 1], argv[:i] + argv[i + 2:]
+    opts = {}
+    for opt in (("--dong", "--area") if cmd in ("add", "remove") else ()):   # 같은 이름 단지가 여러 동에: add 마포구 래미안 84 --dong 공덕동
+        if opt == "--area" and cmd == "add": continue   # add는 지역이 첫 칸이라 --area가 필요 없다
+        if opt in argv:
+            i = argv.index(opt)
+            if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+                raise SystemExit(f"{opt} 뒤에 {'동' if opt == '--dong' else '지역'} 이름을 넣어 주세요. 예: {opt} {'공덕동' if opt == '--dong' else '마포구'}")
+            opts[opt], argv = argv[i + 1], argv[:i] + argv[i + 2:]
+    dong = opts.get("--dong")
     bad = [a for a in argv if a.startswith("--")]
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
     if cmd == "list":
         print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); return 0
     if cmd == "summary": return cmd_summary(items)
-    if cmd == "remove": return cmd_remove(items, argv[1:])
+    if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)
     return cmd_check(items)
 
