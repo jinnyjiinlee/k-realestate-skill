@@ -335,6 +335,11 @@ def josa(word, after_batchim, otherwise):
     c = _last_sound(word)
     return after_batchim if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else otherwise
 
+def apt_word(name, quote=False):
+    """단지 이름 + ' 단지'. 이름이 이미 '단지'로 끝나면 붙이지 않는다('가재마을6단지 단지는' X)."""
+    shown = f"'{name}'" if quote else name
+    return shown if str(name).strip().endswith("단지") else f"{shown} 단지"
+
 def ro(word):
     """'으로'/'로' 고르기: 받침이 있으면 '으로'('래미안'+'으로'), 없거나 ㄹ 받침이면 '로'('센트레빌'+'로', '7'+'로')."""
     c = _last_sound(word)

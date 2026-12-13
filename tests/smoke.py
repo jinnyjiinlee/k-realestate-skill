@@ -3130,5 +3130,12 @@ check("R286 오피스텔 첫 문장 결론", "「먼저 따져 볼 게 있어요
 check("R286 생애최초 괄호 한 문장", "`--first` 없는 금액 한 줄" in skill and "없는 값도 한 줄" not in skill)
 check("R286 description 1024자 안", len(skill.split("description: ", 1)[1].split("\n", 1)[0]) <= 1024)
 
+# R287 스크립트 정확성: 이름이 「단지」로 끝나면 「단지」를 또 붙이지 않음(가재마을6단지 단지는 X)
+import common as _cm287
+check("R287 apt_word 단지 겹침 X", _cm287.apt_word("가재마을6단지") == "가재마을6단지" and _cm287.apt_word("청구3") == "청구3 단지"
+      and _cm287.apt_word("가재마을6단지", quote=True) == "'가재마을6단지'")
+_ns287 = _wt.no_size_msg({"apt": "가재마을6단지", "area": "세종", "size": 59.0}, [{"excluUseAr": "84.9"}])
+check("R287 watch 평형 없음 안내에 단지 겹침 X", "단지 단지" not in _ns287 and _ns287.startswith("가재마을6단지는"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

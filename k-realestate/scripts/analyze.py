@@ -3,7 +3,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
-from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped
+from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word
 from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
@@ -301,7 +301,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None, jeonse_months=J
             out["hint"] = (f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 12개월 {alt['n']}건). "
                            f"지역을 '{city} {gu}'로 넣어 다시 진단해 주세요")
         elif (older := older_hit(code, apt_q, months)):
-            out["error"] = f"'{apt_q}' 단지는 있지만 최근 {months}개월에는 매매 거래가 없어요"
+            out["error"] = f"{apt_word(apt_q, quote=True)}는 있지만 최근 {months}개월에는 매매 거래가 없어요"
             out["hint"] = f"마지막 거래는 {older['last']}({older['apt']})예요. --months를 빼거나(기본 36개월) 늘려서 다시 진단해 주세요"
             out["did_you_mean"] = []
         return out
