@@ -1105,7 +1105,11 @@ _oc = _an.collect; _an.collect = lambda *a, **k: []
 _ol = _an.locate_complex; _an.locate_complex = lambda *a, **k: ("47940", "경상북도 울릉군")
 try: check("R66 거래 0건 → error(종료코드 2 대상)", "error" in _an.analyze("울릉", "아무", None, 12) and "region" not in _an.analyze("울릉", "아무", None, 12))
 finally: _an.collect, _an.locate_complex = _oc, _ol
-check("R66 analyze CLI 못 찾음은 종료코드 2", "sys.exit(2)" in (_scripts / "analyze.py").read_text(encoding="utf-8"))
+_oa = _an.analyze; _an.analyze = lambda *a, **k: {"error": "못 찾음", "did_you_mean": []}
+try:
+    with contextlib.redirect_stdout(io.StringIO()): _rc66 = _an.main(["마포구", "없는단지"])
+    check("R66 analyze CLI 못 찾음은 종료코드 2", _rc66 == 2)   # R80: main()이 종료코드를 돌려준다
+finally: _an.analyze = _oa
 
 _mc67 = [{"aptNm": n} for n in ("목동신시가지7", "목동신시가지1", "목동신시가지11", "목동신시가지11", "목동신시가지12")]
 check("R67 '7단지'로 불러도 '목동신시가지7' 찾기", _rt.match_complex(_mc67, "목동신시가지7단지") == [("목동신시가지7", 1)])
@@ -1242,5 +1246,30 @@ _sit79 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R79 범위 밖 「사도 돼?」를 되다·안 되다로 시작하지 않음", "「사도 돼요」「안 돼요」로 시작하지 않는다" in _sit79)
 check("R79 빌라·오피스텔 대출 줄에 은행 사전심사", "사전심사가 최종" in _sit79.split("스크립트 범위 밖")[1][:1500])
 check("R79 오피스텔 취득세·주택 수 한 줄(숫자 없이 위택스 확인)", "오피스텔이면" in _sit79 and "주택 수" in _sit79 and "위택스" in _sit79)
+# R80 코드 품질: 함수로 나눈 것이 같은 결과를 내는지
+_calls80 = []
+_ocp80 = _sb.competition; _sb.competition = lambda no: (_calls80.append(no), ({"84A": 2.0}, None, None))[1]
+try:
+    _n80a, _n80b = {"no": "1", "rank1": "2099-01-01"}, {"no": "2", "rank1": "2000-01-01"}
+    _sb.attach_competition(_n80a, "2026-12-13"); _sb.attach_competition(_n80b, "2026-12-13")
+    check("R80 접수 전 공고는 경쟁률 API를 부르지 않음", _calls80 == ["2"] and _n80a["competition_rank1"] == {}
+          and "접수(2099-01-01) 전" in _n80a["competition_note"] and _n80b["competition_rank1"] == {"84A": 2.0} and "competition_note" not in _n80b)
+finally: _sb.competition = _ocp80
+_pa80 = [[{"median": 80000, "n6m": 3}, {"median": 95000, "n6m": 9}], [{"median": 85000, "n6m": 5}]]
+check("R80 find.pick 예산 안 번갈아", _fd.pick(_pa80, 90000, 0.75, 84, 12) == [{"median": 80000, "n6m": 3}, {"median": 85000, "n6m": 5}])
+_e80 = _fd.pick(_pa80, 70000, 0.9, 84, 12)
+check("R80 find.pick 0곳이면 가까운 단지", _e80["results"] == [] and _e80["closest_above"][0]["median"] == 80000
+      and _e80["closest_above"][0]["over_budget_pct"] == 14.3 and "예산 안 단지가 없어요" in _e80["note"])
+_a80 = types.SimpleNamespace(cash=1, income=1, debt_yearly=0, price=None, sell_price=None, sell_loan=5, first=False, years=30, rate=None)
+try: budget.check_args(_a80); check("R80 budget.check_args 매도가 없는 남은 대출", False)
+except SystemExit as e: check("R80 budget.check_args 매도가 없는 남은 대출", "--sell-price" in str(e))
+_a80.sell_loan = None; budget.check_args(_a80)
+_tr80 = [{"aptNm": "현대", "umdNm": d} for d in ("압구정동", "압구정동", "잠실동")]
+_m80 = _an.narrow(_tr80, "현대", [("현대", 3)])
+check("R80 analyze.narrow 거래 많은 동", _m80[2] == "압구정동" and len(_m80[0]) == 2 and _m80[1] == ["현대"])
+check("R80 analyze.narrow 없는 동 → None", _an.narrow(_tr80, "현대", [("현대", 3)], "역삼")[2] is None)
+check("R80 analyze --size 단지명 없으면 사용법", _an.size_to_positional(["마포구", "--size", "84"]) == ["--help"]
+      and _an.size_to_positional(["마포구", "래미안", "--size", "84"]) == ["마포구", "래미안", "84"])
+check("R80 watch 얇은 래퍼 정리", not hasattr(_wt, "complex_rows") and not hasattr(_wt, "complex_rows_at") and hasattr(_wt, "complex_pick"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

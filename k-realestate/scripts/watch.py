@@ -99,17 +99,9 @@ def tag_of(r, peak, ref):
     if ref and p < ref * CHEAP: return "급매"
     return "거래"
 
-def complex_rows(item):
-    """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형). 이름을 못 찾으면 ValueError."""
-    return complex_rows_at(item)[1]
-
-def complex_rows_at(item):
-    """complex_rows + 지역 코드 → (코드, 거래들). 전월세를 같은 지역에서 받을 때 쓴다."""
-    code, rows, _, _ = complex_pick(item)
-    return code, rows
-
 def complex_pick(item):
-    """→ (코드, 같은 단지·같은 동 거래들, 고른 이름들, 이름 후보[(이름, 거래수)]). 이름을 못 찾으면 ValueError."""
+    """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형)
+    → (지역 코드, 거래들, 고른 이름들, 이름 후보[(이름, 거래수)]). 이름을 못 찾으면 ValueError."""
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
@@ -146,7 +138,7 @@ def same_size(rows, size):
 
 def complex_deals(item):
     """관심 단지 하나의 지난 24개월 매매 중 등록 평형(±3㎡ 안 가장 가까운 평형 하나)만."""
-    return same_size(complex_rows(item), item["size"])
+    return same_size(complex_pick(item)[1], item["size"])
 
 def snap_size(rows, size):
     """등록 면적(±3㎡)에 거래가 없는데 ±5㎡ 안에 거래 있는 평형이 있으면 그 평형(평 단위로 넣어 조금 어긋난 경우)."""
@@ -230,7 +222,7 @@ def cmd_summary(items):
     if not items: raise SystemExit(EMPTY_MSG)
     for i, it in enumerate(items):
         try:
-            code, rows = complex_rows_at(it)
+            code, rows, _, _ = complex_pick(it)
             mine = same_size(rows, it["size"])
             _, ref = market(sorted(broker_rows(mine), key=deal_order))
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))

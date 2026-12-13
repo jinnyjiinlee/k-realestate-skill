@@ -200,6 +200,20 @@ def pick_rate():
     except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
         return R["default_rate_pct"], "기본값(한국은행 조회 실패)"
 
+def check_args(a):
+    """말이 안 되는 입력(음수 금액·0원 집값·매도가 없는 남은 대출·갈아타기+생애최초·기간·금리 범위)은 한 줄로 끝낸다."""
+    bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
+                          ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
+    if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
+    if a.price is not None and a.price <= 0: raise SystemExit("--price(집값)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --price 90000 (9억)")
+    if a.sell_price is not None and a.sell_price <= 0: raise SystemExit("--sell-price(지금 집 매도가)는 0보다 큰 만원 단위 숫자로 넣어 주세요")
+    if a.sell_loan is not None and a.sell_price is None:
+        raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
+    if a.sell_price is not None and a.first:
+        raise SystemExit("지금 집을 파는 갈아타기는 생애최초가 아니에요. --first를 빼고 다시 돌려 주세요")
+    if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
+    if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
+
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
                   example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
@@ -215,17 +229,7 @@ if __name__ == "__main__":
     ap.add_argument("--sell-price", type=man, metavar=M, help="갈아타기: 지금 집 매도가")
     ap.add_argument("--sell-loan", type=man, metavar=M, help="갈아타기: 지금 집에 남은 대출(세입자 보증금 포함)")
     a = ap.parse_args()
-    bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
-                          ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
-    if bad: raise SystemExit(f"{', '.join(bad)}는 0 이상이어야 해요(금액 단위 만원)")
-    if a.price is not None and a.price <= 0: raise SystemExit("--price(집값)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --price 90000 (9억)")
-    if a.sell_price is not None and a.sell_price <= 0: raise SystemExit("--sell-price(지금 집 매도가)는 0보다 큰 만원 단위 숫자로 넣어 주세요")
-    if a.sell_loan is not None and a.sell_price is None:
-        raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
-    if a.sell_price is not None and a.first:
-        raise SystemExit("지금 집을 파는 갈아타기는 생애최초가 아니에요. --first를 빼고 다시 돌려 주세요")
-    if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
-    if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
+    check_args(a)
     a.region, region_name = resolve_region(a.region)
     term_note = cap_term(a)
     a.rate, src = pick_rate() if a.rate is None else (a.rate, "직접 입력")

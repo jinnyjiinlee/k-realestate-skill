@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import usage, int_opt, unknown_opts, positionals
-from rt import (collect, match_complex, name_key, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal)
 
@@ -114,9 +114,9 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금. 전월세 자료는 단지 이름이 매매와 다를 수 있어
     (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
     same = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
-            and (not dong or dong_name(r) == dong) and _num(r.get("monthlyRent", 0)) == 0]
+            and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
     rs = [r for r in same if area_type(r) == area]
-    dep = med_won([_num(r["deposit"]) for r in rs])
+    dep = med_won([to_num(r["deposit"]) for r in rs])
     out = {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
     if not rs and rent_rows:   # 전세가율이 왜 비었는지 + 같은 단지 다른 평형 전세는 있는지
         other = collections.Counter(map(area_type, same))
@@ -180,15 +180,30 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
         return not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands)
-    names = pick_names(trades, apt_q, cands)
-    mine = [r for r in trades if apt_name(r) in names]
-    use_dong, dongs_all = pick_dong(mine, dong)
-    use_dong = match_dong(dongs_all, use_dong)
+    mine, names, use_dong, dongs_all = narrow(trades, apt_q, cands, dong)
     if use_dong is None:
         return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",
                 "dongs": list(dongs_all), "hint": "--dong을 빼거나 dongs에 있는 동 이름으로 다시 넣어 주세요"}
+    return diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months)
+
+def narrow(trades, apt_q, cands, dong=None):
+    """구 전체 거래를 이 단지·이 동으로 좁힌다 → (거래들, 합쳐 볼 이름들, 쓴 동, {동: 거래수}).
+    --dong이 이 이름의 단지가 없는 동이면 쓴 동이 None."""
+    names = pick_names(trades, apt_q, cands)
+    mine = [r for r in trades if apt_name(r) in names]
+    want, dongs_all = pick_dong(mine, dong)
+    use_dong = match_dong(dongs_all, want)
+    if use_dong is None: return mine, names, None, dongs_all
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
-    names = [n for n in names if any(apt_name(r) == n for r in mine)]
+    return mine, [n for n in names if any(apt_name(r) == n for r in mine)], use_dong, dongs_all
+
+def rent_rows(code):
+    """최근 6개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
+    try: return collect("rent", code, 6), None
+    except SystemExit as e: return [], str(e)
+
+def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months):
+    """좁힌 거래로 진단 결과(dict)를 만든다: 평형 고르기 → 시세·월별·거래량·구 흐름·전세·재건축."""
     build_year = mine[0].get("buildYear")
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
@@ -197,15 +212,16 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                  if want_area and abs(area - want_area) > SAME_SIZE_M2 else None)
     ms = months_back(months)
     price = price_block(mine_a, ms)
-    try: rents, rent_err = collect("rent", code, 6), None
-    except SystemExit as e: rents, rent_err = [], str(e)   # 전월세 API 미신청·접속 끊김: 매매 진단은 살리고 전세만 비운다
-    return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong, "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
+    rents, rent_err = rent_rows(code)
+    jeonse = jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
+                          {r.get("aptSeq") for r in mine if r.get("aptSeq")})
+    if rent_err: jeonse["error"] = f"전세 자료를 못 받아 전세가율은 비워 뒀어요. 이유: {rent_err}"
+    return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong,
+            "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
             "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for i, (a, r) in enumerate(areas) if i < 6 or a == area],
             "build_year": build_year, "rebuild": rebuild_block(build_year, code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
-            "jeonse": {**jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
-                                      {r.get("aptSeq") for r in mine if r.get("aptSeq")}),
-                       **({"error": f"전세 자료를 못 받아 전세가율은 비워 뒀어요. 이유: {rent_err}"} if rent_err else {})},
+            "jeonse": jeonse,
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),
             **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),
@@ -239,22 +255,31 @@ def parse_area(s):
     if not 10 <= v <= 300: raise SystemExit(f"전용면적 값('{s}')이 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
     return v
 
-if __name__ == "__main__":
-    argv = sys.argv[1:]
-    if "--size" in argv[:-1]:   # find.py처럼 --size 84로 넣어도 세 번째 자리(전용㎡)로 받는다
-        i = argv.index("--size"); size = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
-        pos = positionals(argv, ("--dong", "--months"))
-        if len(pos) < 2: argv = ["--help"]   # 단지명이 없으면 숫자를 단지명으로 읽지 않게 사용법으로
-        elif len(pos) > 2: raise SystemExit(f"전용면적이 두 번 들어갔어요({pos[2]}, --size {size}). 하나만 넣어 주세요")
-        else: argv.append(size)   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
+USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]'
+
+def size_to_positional(argv):
+    """find.py처럼 --size 84로 넣어도 세 번째 자리(전용㎡)로 받는다 → 바꾼 argv. 단지명이 없으면 숫자를 단지명으로 읽지 않게 ['--help']."""
+    if "--size" not in argv[:-1]: return argv
+    i = argv.index("--size"); size = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+    pos = positionals(argv, ("--dong", "--months"))
+    if len(pos) < 2: return ["--help"]
+    if len(pos) > 2: raise SystemExit(f"전용면적이 두 번 들어갔어요({pos[2]}, --size {size}). 하나만 넣어 주세요")
+    return argv + [size]   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
+
+def main(raw):
+    argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, ("--dong", "--months"))
-    if len(a) >= 2 and not a[1].strip() and not {"-h", "--help"} & set(argv):
+    asked_help = bool({"-h", "--help"} & set(raw))   # --size만 있고 단지명이 없을 때 넣는 '--help'는 오류(종료코드 1)로
+    if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
-    if len(a) < 2 or {"-h", "--help"} & set(argv): usage('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
+    if len(a) < 2 or {"-h", "--help"} & set(argv): usage(USAGE, raw)
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
     if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
     print(json.dumps(r, ensure_ascii=False, indent=1))
-    if r.get("error") and "region" not in r: sys.exit(2)   # 못 찾음: rt.exit_candidates와 같은 종료코드(전세만 빈 건 정상)
+    return 2 if r.get("error") and "region" not in r else 0   # 못 찾음: rt.exit_candidates와 같은 종료코드(전세만 빈 건 정상)
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

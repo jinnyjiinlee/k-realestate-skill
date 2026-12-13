@@ -100,23 +100,33 @@ def competition(pblanc_no):
     rates = rank1_rates(rows, counts)
     return rates, small_supply_note(rows, counts), undersubscribed_note(rates, counts[1])
 
-if __name__ == "__main__":
-    argv = sys.argv[1:]
+def attach_competition(n, today):
+    """공고 하나에 1순위 경쟁률·안내를 붙인다. 1순위 접수일이 아직 안 왔으면 경쟁률이 있을 수 없으니 API를 부르지 않는다."""
+    rank1 = n.get("rank1")
+    if rank1 and str(rank1) > today: rates, small, under = {}, None, None
+    else: rates, small, under = competition(n["no"])
+    n["competition_rank1"] = rates
+    if small: n["small_supply_note"] = small
+    if under: n["undersubscribed_note"] = under
+    if not rates: n["competition_note"] = competition_note(rank1, today)
+
+def empty_note(word, months):
+    """공고 0건일 때 한 줄. 지역 이름 오타면 결과 0건 대신 짐작을 같이."""
+    guess = suggest_sgg(word.split()[-1]) if not find_sgg(word) else []
+    if guess: return f"'{word}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+    return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"
+
+def main(argv):
     words = positionals(argv, ("--months",))
-    if not words or not words[0].strip() or {"-h", "--help"} & set(argv): usage('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"')
+    if not words or not words[0].strip() or {"-h", "--help"} & set(argv):
+        usage('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"', argv)
     unknown_opts(argv, ("--months",), 'python3 subscription.py "성남" --months 6')
     months = int_opt(argv, "--months", 6, 1, 36)
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
-    for n in out[:10]:
-        n["competition_rank1"], small, under = competition(n["no"])
-        if small: n["small_supply_note"] = small
-        if under: n["undersubscribed_note"] = under
-        if not n["competition_rank1"]: n["competition_note"] = competition_note(n.get("rank1"), today)
-    if not out:
-        note = f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"
-        last = words[0].split()[-1]
-        if not find_sgg(words[0]) and (guess := suggest_sgg(last)):   # 지역 이름 오타면 결과 0건 대신 짐작을 같이
-            note = f"'{words[0]}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
-        out = {"results": [], "note": note}
-    print(json.dumps(out, ensure_ascii=False, indent=1))
+    for n in out[:10]: attach_competition(n, today)
+    print(json.dumps(out or {"results": [], "note": empty_note(words[0], months)}, ensure_ascii=False, indent=1))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -125,7 +125,8 @@ def months_back(n, today=None):
         y, m = (y - 1, 12) if m == 1 else (y, m - 1)
     return out
 
-def _num(s):
+def to_num(s):
+    """API 숫자 글자(' 84.97', '12,500', 빈칸) → float. 빈 값은 0."""
     return float(str(s).replace(",", "").strip() or 0)
 
 def cache_days_for(ym):
@@ -138,7 +139,7 @@ def cache_days_for(ym):
 def apt_name(r): return str(r.get("aptNm", "")).strip()
 def area_type(r):
     """전용면적 평형 이름(㎡). 84.97·84.67 → 84, 74.71 → 74처럼 소수점을 버린다(반올림하면 85가 돼 85㎡ 초과처럼 보임)."""
-    return int(_num(r["excluUseAr"]) + 1e-9)
+    return int(to_num(r["excluUseAr"]) + 1e-9)
 def dong_name(r): return str(r.get("umdNm", "")).strip()
 def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
 def is_land_lease(r):
@@ -159,7 +160,7 @@ def broker_rows(rows):
     return [r for r in rows if not is_direct(r)]
 def deal_price(r):
     """거래금액(만원). 신고 금액은 만원 단위 정수라 int로 돌려 JSON에 90000.0처럼 찍히지 않게 한다."""
-    v = _num(r["dealAmount"])
+    v = to_num(r["dealAmount"])
     return int(v) if v.is_integer() else v
 
 UNUSUAL_GAP = 0.2   # 중개거래인데 시세와 20% 넘게 다르면 특이 거래(지분·가족 간·하자 등). analyze·watch 공통

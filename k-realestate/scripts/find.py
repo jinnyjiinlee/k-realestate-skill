@@ -5,7 +5,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 import argparse, itertools, json, statistics
 from common import KoParser, man, num
 from analyze import parse_area, age_stage, med_won, AGE_LABEL
-from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
+from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
@@ -15,7 +15,7 @@ def scan(code, name, size):
     """한 시군구의 최근 6개월 중개거래 중 전용 size㎡(±5)를 (단지, 동)별로 묶어 중위가를 낸다. 예산 거르기는 부르는 쪽에서."""
     groups = {}
     for r in broker_rows(sale_rows(collect("trade", code, 6))):
-        if abs(_num(r["excluUseAr"]) - size) > SAME_SIZE_M2: continue
+        if abs(to_num(r["excluUseAr"]) - size) > SAME_SIZE_M2: continue
         groups.setdefault((apt_name(r), dong_name(r)), []).append(r)   # 같은 이름 다른 동 분리
     out = []
     for (apt, _dong), rs in groups.items():
@@ -35,6 +35,21 @@ def size_arg(s):
 def interleave(lists):
     """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
     return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
+
+def pick(per_area, budget, min_ratio, size, top):
+    """지역별 단지 목록 → 예산의 min_ratio~100% 단지를 지역마다 거래 많은 순으로 번갈아 top곳.
+    0곳이면 빈 답 대신 {"results": [], "note", "closest_above"(예산 넘는 가장 가까운 5곳), "cheaper_options"(아래 3곳)}."""
+    res = interleave(sorted((x for x in rows if budget * min_ratio <= x["median"] <= budget),
+                            key=lambda x: (-x["n6m"], -x["median"])) for rows in per_area)
+    if res: return res[:top]
+    allr = [x for rows in per_area for x in rows]
+    above = sorted([x for x in allr if x["median"] > budget], key=lambda x: x["median"])[:5]
+    below = sorted([x for x in allr if x["median"] < budget * min_ratio], key=lambda x: -x["median"])[:3]
+    for x in above: x["over_budget_pct"] = round((x["median"] / budget - 1) * 100, 1)
+    note = (f"최근 6개월 전용 {size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
+            f"최근 6개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+    if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
+    return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
 
 if __name__ == "__main__":
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
@@ -56,17 +71,4 @@ if __name__ == "__main__":
         try: hits = resolve_sgg(q)
         except AmbiguousRegion as e: exit_ambiguous(e)
         per_area.append([x for code, name in hits for x in scan(code, name, a.size)])
-    allr = [x for rows in per_area for x in rows]
-    res = interleave(sorted((x for x in rows if a.max * a.min_ratio <= x["median"] <= a.max),
-                            key=lambda x: (-x["n6m"], -x["median"])) for rows in per_area)
-    if not res:   # 예산 안이 0곳이면 빈 답 대신 가장 가까운 단지를 보여준다
-        above = sorted([x for x in allr if x["median"] > a.max], key=lambda x: x["median"])[:5]
-        below = sorted([x for x in allr if x["median"] < a.max * a.min_ratio], key=lambda x: -x["median"])[:3]
-        for x in above: x["over_budget_pct"] = round((x["median"] / a.max - 1) * 100, 1)
-        note = (f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
-                f"최근 6개월 이 지역에 전용 {a.size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
-        if a.max < 10000: note += f". 금액은 만원 단위예요({a.max:g} = {a.max:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
-        print(json.dumps({"results": [], "note": note,
-                          "closest_above": above, "cheaper_options": below}, ensure_ascii=False, indent=1))
-    else:
-        print(json.dumps(res[:a.top], ensure_ascii=False, indent=1))
+    print(json.dumps(pick(per_area, a.max, a.min_ratio, a.size, a.top), ensure_ascii=False, indent=1))
