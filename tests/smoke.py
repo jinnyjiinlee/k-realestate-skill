@@ -541,7 +541,15 @@ check("R26 서울은 인구감소지역 300만 안내 없음", "acq_relief_note"
 check("R26 제주도 300만 안내 없음", "300만" not in budget.report(ns(cash=15000, income=6000, region="50110", first=True, price=48600)).get("acq_relief_note", "x300만"))
 check("R26 강화군은 300만 안내 유지", "300만" in budget.report(ns(cash=30000, income=6000, region="28710", first=True, price=30000)).get("acq_relief_note", ""))
 check("R26 SKILL 초급 덧붙임 2줄·손계산 비율 금지", "합쳐 2줄까지" in skill and "손계산도 붙이지 않는다" in skill and "연 상환액÷소득" in skill)
-check("R26 SKILL 상황 모르면 첫 집 기준", "첫 집 기준이에요" in skill)
+check("R26 SKILL 상황 모르면 생애최초 기준", "모르면 `--first`로 계산" in skill)
+# R115: 넓은 지역 예산(「서울은 불가능이지?」) - 구 고르지 않기·생애최초 아니면 한 줄·숫자 없으면 면책 안 붙임
+_sit115 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R115 SKILL 넓은 지역은 situations로", "「넓은 지역 예산」" in skill and "## 넓은 지역 예산" in _sit115)
+check("R115 서울은 --region 서울 그대로·생애최초 아니면 한 줄", "사용자가 말한 그대로" in _sit115 and "아니면 ○억까지예요" in _sit115)
+check("R115 재건축 첫 답장 「사도 되지만」 금지", "「사도 되지만」으로 시작하지 않는다" in _sit115)
+check("R115 숫자 없는 답장엔 면책 안 붙임", "숫자 없는 답장엔 안 붙이고" in skill and "「약」도 붙이지 않는다" in skill)
+import budget as _b115
+check("R115 budget 「서울」 넓은 지역 그대로 계산", "25곳, 대출 규칙 같음" in _b115.resolve_region("서울")[1])
 
 # R28 README·설치 경험: --help 한국어, rates 사용법, doctor 금리 연월, README 명령·출력 예시가 코드와 같음
 for _sc in ("budget.py", "find.py"):
@@ -719,7 +727,7 @@ check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules"
 _fu38 = skill.split("초급 첫 예산 답장")[1][:400]
 check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank_note") < _fu38.index("토허"))
 check("R38 max_price 남는 현금 손계산 금지", "○만 원 남아요" in skill and "남는 현금 없음" in skill)
-check("R38 동네 모르면 첫 답장 find 안 돌림", "기억으로 「싼 구」" in skill)
+check("R38 동네 모르면 첫 답장 find 안 돌림", "(find 금지)" in skill and "기억으로 「싼 구」" in _sit115)
 
 # R39 결정 리포트 디자인: 같은 눈금 세로 값·최고/최저 달·합산 꼬리 작게·인쇄 쪽 나눔
 check("R39 같은 눈금이면 세로 끝값 표시", _html.count('class="yt"') == 2 and "spark scaled" in _html and 'class="yt"' not in _h1)
