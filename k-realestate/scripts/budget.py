@@ -256,7 +256,8 @@ def pick_rate():
         return m["value"], f"한국은행 주담대 평균금리 {m['month']}" + ("(접속 실패로 지난번 조회값)" if g.get("stale") else "")
     except (RatesError, OSError, KeyError, TypeError) as e:   # 조회 실패·캐시 저장 실패·캐시 모양 이상
         why = "ECOS_KEY가 맞지 않아 한국은행 조회 실패, ECOS_KEY를 빼면 키 없이 받아요" if "ECOS_KEY" in str(e) else "한국은행 조회 실패"
-        return R["default_rate_pct"], (f"기본값 {R['default_rate_pct']:g}%({why}). "
+        basis = R.get("default_rate_basis")   # 기본값이 어느 달 공식 평균에서 왔는지(오래된 값인지 알 수 있게)
+        return R["default_rate_pct"], (f"기본값 {R['default_rate_pct']:g}%({why}" + (f", {basis} 기준" if basis else "") + "). "
                                        "은행에서 들은 금리가 있으면 --rate로 넣어 다시 계산하세요")
 
 def rate_note(rate, src):

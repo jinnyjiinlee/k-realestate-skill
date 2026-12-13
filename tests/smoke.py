@@ -1211,7 +1211,7 @@ try:
     _rt68.get_rates = lambda: (_ for _ in ()).throw(_rt68.RatesError("x"))
     _p2 = budget.pick_rate()
 finally: _rt68.get_rates = _og68
-check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2[0] == _obr and _p2[1].startswith(f"기본값 {_obr:g}%(한국은행 조회 실패)") and "--rate" in _p2[1])
+check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2[0] == _obr and _p2[1].startswith(f"기본값 {_obr:g}%(한국은행 조회 실패") and "--rate" in _p2[1])
 _r = _run("watch.py", "--help"); check("R68 watch main 함수로 나눠도 --help 정상", _r.returncode == 0 and "watch.py add" in _r.stdout)
 
 # R70: SKILL.md 다듬기 - 한 질문에 여러 항목 금지, HTML 태그 규칙 따로, 트리거 호가·월세·신혼
@@ -2372,6 +2372,15 @@ check("R167 동네 표의 시군구 이름이 sgg.json에 다 있음", set(n for
 check("R167 오타 짐작은 그대로(강낭구)", "혹시 서울특별시 강남구" in str(_e167("강낭구")) and _e167("마포구") is None)
 from subscription import empty_note as _en167
 check("R167 청약 0건도 동네 이름 안내", "서울특별시 영등포구에 있어요" in _en167("여의도", 6))
+
+# R168: 한국은행 조회가 안 될 때 쓰는 기본 금리는 공식 최신 평균(2026-10 4.98%) 근처, 어느 달 기준인지 안내
+_og168 = _rt68.get_rates
+try:
+    _rt68.get_rates = lambda: (_ for _ in ()).throw(_rt68.RatesError("x"))
+    _p168 = budget.pick_rate()
+finally: _rt68.get_rates = _og168
+check("R168 기본 금리 5%·기준 달 안내", _p168[0] == 5.0 and "2026-10 한국은행 주담대 신규 평균 4.98% 기준" in _p168[1] and "--rate" in _p168[1])
+check("R168 기본 금리 출처(ECOS) sources에", any("ecos.bok.or.kr" in u for u in budget.R["sources"]))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
