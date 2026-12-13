@@ -987,5 +987,12 @@ _s59 = _wt.summary_line({"area": "마포구", "apt": "A", "size": 84}, _flat59 +
 check("R59 watch summary도 같은 최고가", "최고가 6.20억" in _s59 and "1건 뺌" in _s59)
 _r = _run("analyze.py", "수성구", "효성", "84", "--size", "59"); check("R59 analyze 면적 두 번", _r.returncode != 0 and "두 번" in _r.stderr)
 _r = _run("analyze.py", "수성구", "--size", "84"); check("R59 analyze --size 사용법", "--size" in _r.stderr)
+# R60 대출·세금 최신성: 2027-01-01 시행(금융위 8·13) DSR 평균소득·1주택자 전세대출 제한이 규칙·용어·상황 문서에 같은 숫자로
+_st60 = open(pathlib.Path(budget.__file__).parent.parent / "rules" / "situations.md", encoding="utf-8").read()
+_skill60 = open(pathlib.Path(budget.__file__).parent.parent / "SKILL.md", encoding="utf-8").read()
+check("R60 DSR 평균소득 규칙·용어 일치", all(w in budget.R["dsr_income_note"] and w in _gt for w in ("2027-01-01", "20%", "2년 평균", "30%", "3년 평균")))
+check("R60 전세대출 제한 규칙·용어 일치", all(w in budget.R["jeonse_loan_note"] and w in _gt for w in ("2027-01-01", "70%", "80%", "만기연장", "배우자")))
+check("R60 SKILL·상황이 새 메모를 가리킴", "dsr_income_note" in _skill60 and "jeonse_loan_note" in _st60)
+check("R60 위험가중치 메모 기존 잔액·출처", "기존 대출 잔액" in budget.R["bank_capital_note"] and any("fsc.go.kr" in u for u in budget.R["sources"]))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
