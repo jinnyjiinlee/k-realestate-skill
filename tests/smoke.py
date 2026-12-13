@@ -1393,5 +1393,11 @@ check("R90 watch --옵션 거절", _rc == 1 and "--옵션이 없어요: --x" in 
 _wsrc = (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
 check("R90 watch add 띄어쓴 단지 이름 합침", '" ".join(args[1:-1])' in _wsrc)
 
+# R91: 대화 품질 - 「많이 빠졌다며」는 72개월로 고점 포함, 최고가 대비엔 언제인지, LTV만 말해도 사전심사
+_sit91 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R91 빠졌다 질문은 --months 72", "--months 72" in _sit91 and "peak_when" in _sit91)
+check("R91 SKILL 최고가 대비에 peak_when", "price.peak_when" in skill)
+check("R91 SKILL LTV만 말해도 사전심사", "LTV·규제 비율만 말한 답장에도" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
