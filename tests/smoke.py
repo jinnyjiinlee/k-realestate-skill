@@ -2908,6 +2908,16 @@ from common import josa as _js260, ro as _ro260
 check("R260 숫자 조사", [_js260(w, "은", "는") for w in ("2", "3", "10", "0", "84")] == ["는", "은", "은", "은", "는"]
       and [_ro260(w) for w in ("7", "3", "2")] == ["로", "으로", "로"])
 check("R260 unit_note 「2는」", "--cash 2는 2만 원" in (budget.unit_note(ns(cash=2)) or ""))
+# R261 괄호 안 단지 번호('DMC센트럴자이(1단지)'·'매그놀리아(1차)')도 같은 동이면 합산, 공통 이름은 괄호 없이, 다른 동이면 따로
+_r261 = [{"aptNm": f"DMC센트럴자이({i}단지)", "umdNm": "증산동"} for i in (3, 1, 2, 4)]
+_c261 = [(r["aptNm"], 1) for r in _r261]
+_p261 = pick_names(_r261, "센트럴자이", _c261)
+check("R261 괄호 단지 번호 4개 합산", len(_p261) == 4 and len(pick_names(_r261, "DMC센트럴자이", _c261)) == 4)
+check("R261 괄호 단지 공통 이름", _ml(_p261, "센트럴자이") == "DMC센트럴자이")
+_r261b = [{"aptNm": "텐즈힐(1단지)", "umdNm": "하왕십리동"}, {"aptNm": "텐즈힐(2단지)", "umdNm": "상왕십리동"}]
+check("R261 다른 동 괄호 단지는 따로", pick_names(_r261b, "텐즈힐", [("텐즈힐(1단지)", 2), ("텐즈힐(2단지)", 1)]) == ["텐즈힐(1단지)"])
+_r261c = [{"aptNm": "매그놀리아(1차)", "umdNm": "오금동"}, {"aptNm": "매그놀리아(2차)", "umdNm": "오금동"}, {"aptNm": "매그놀리아힐", "umdNm": "오금동"}]
+check("R261 (1차)(2차) 합산, 다른 이름은 안 합침", sorted(pick_names(_r261c, "매그놀리아", [(r["aptNm"], 1) for r in _r261c])) == ["매그놀리아(1차)", "매그놀리아(2차)"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

@@ -202,8 +202,10 @@ def rebuild_block(build_year, code):
     flag = f"{AGE_LABEL[stage]}({REBUILD_AGE if stage == 'due' else NEAR_AGE}년+)" if stage else None
     return {"age": building_age(build_year), "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
 
-SUFFIX = re.compile(r"^\(?\d*\)?(단지|차)?$")
-SUFFIX_TAIL = re.compile(r"\(?\d*\)?(단지|차)?$")   # 이름 끝의 '4단지'·'2차'·'(1)'
+# 이름 끝의 단지 번호: '4단지'·'2차'·'(1)'·'(1단지)'(괄호 안 번호까지, 성동 텐즈힐(1단지)·(2단지))
+_SUF = r"(\(?\d*\)?(단지|차)?|\(\d*(단지|차)\))"
+SUFFIX = re.compile(rf"^{_SUF}$")
+SUFFIX_TAIL = re.compile(rf"{_SUF}$")
 
 def pick_names(trades, q, cands):
     """같은 단지로 볼 이름만 고른다: 정확히 같은 이름이 있으면 그것 + 같은 동의 '1단지·2차' 변형만.
