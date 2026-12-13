@@ -5,7 +5,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 import argparse, collections, datetime, itertools, json, math, re, statistics, sys
 from common import KoParser, count, eok, man, num, josa
 from analyze import parse_area, pyeong_big_hint, pyeong_small_hint, age_stage, med_price, AGE_LABEL
-from rt import (resolve_sgg, province_name, province_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
+from rt import (resolve_sgg, province_name, province_sgg, PROVINCE_MAX, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
@@ -137,7 +137,6 @@ def split_area_words(areas):
         out.append(q)
     return out
 
-PROVINCE_MAX = 30   # 시·도 통째로 훑는 건 시군구 30곳까지(경기 47곳 = API 280번 넘게라 시 이름으로 좁혀 달라고 한다)
 
 def province_hits(q):
     """'부산'·'경남'처럼 시·도 이름만 넣었으면 그 안 시군구 전부. 시·도가 아니면 None(원래 「여러 곳」 안내로).

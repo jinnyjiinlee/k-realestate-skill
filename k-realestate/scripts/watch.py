@@ -12,7 +12,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, re, sys, pathlib
 from common import usage, split_lumped, josa, ro
-from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
@@ -461,7 +461,12 @@ def cmd_add(items, args, dong=None):
     it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}
     if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
-    except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
+    except AmbiguousRegion as e:
+        if not province_name(it["area"]): raise SystemExit(f"등록하지 않았어요. {e}")
+        # '부산 엘시티'처럼 시·도만 넣었으면 단지가 있는 구를 찾아 그 구로 저장한다(매번 시·도 전체를 훑지 않게)
+        try: _, it["area"] = locate_complex(it["area"], it["apt"])
+        except AmbiguousRegion as e2: raise SystemExit(f"등록하지 않았어요. {e2}")
+        if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
     big = pyeong_big_hint(args[2])
     small = pyeong_small_hint(args[2])   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
     try: note = baseline(it)

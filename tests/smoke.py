@@ -3096,5 +3096,33 @@ check("R284 far_note 금액 오타·가까우면 빈칸", "만원 단위로" in 
 check("R284 max_price_note 갈아타기 빚·0·작음·정상", "팔아도" in budget.max_price_note(0, {"net_from_sale": -5000, "other_cash": 1000})
       and "현금이 없거나" in budget.max_price_note(0) and "300만원뿐" in budget.max_price_note(300) and budget.max_price_note(50000) is None)
 
+# R285 새 기능: 시·도 이름만 + 단지 이름이면(analyze 부산 엘시티) 그 안에서 단지가 거래된 구를 찾는다
+_oc285 = _rt.collect
+_by285 = {"26350": [{"aptNm": "엘시티"}, {"aptNm": "래미안"}], "26260": [{"aptNm": "래미안"}, {"aptNm": "래미안"}]}
+_rt.collect = lambda kind, code, n: _by285.get(code, [])
+try:
+    import io as _io285, contextlib as _cl285
+    with _cl285.redirect_stderr(_io285.StringIO()) as _er285:
+        _one285 = _rt.locate_complex("부산", "엘시티")
+    check("R285 시·도 + 단지 → 한 구", _one285 == ("26350", "부산광역시 해운대구") and "해운대구에만" in _er285.getvalue())
+    try:
+        with _cl285.redirect_stderr(_io285.StringIO()): _rt.locate_complex("부산", "래미안"); _m285 = None
+    except _rt.AmbiguousRegion as e: _m285 = e
+    check("R285 여러 구면 거래 수와 예시", _m285 is not None and "동래구 2건, 해운대구 1건" in str(_m285) and "예: 부산 동래구" in str(_m285)
+          and _m285.names == ["부산광역시 동래구", "부산광역시 해운대구"])
+    try:
+        with _cl285.redirect_stderr(_io285.StringIO()): _rt.locate_complex("부산", "없는이름"); _n285 = None
+    except _rt.AmbiguousRegion as e: _n285 = str(e)
+    check("R285 못 찾으면 한 줄", _n285 and "거래를 못 찾았어요" in _n285)
+    try: _rt.locate_complex("경기", "래미안"); _g285 = None
+    except _rt.AmbiguousRegion as e: _g285 = str(e)
+    check("R285 경기는 넓다고 API 부르기 전에 멈춤", _g285 and "47곳" in _g285 and "수원" in _g285)
+    try: _rt.locate_complex("중구", "래미안"); _j285 = None
+    except _rt.AmbiguousRegion as e: _j285 = str(e)
+    check("R285 시·도 아닌 모호한 지역은 원래 안내", _j285 and "여러 곳이에요" in _j285)
+finally: _rt.collect = _oc285
+_sk285 = (_root / "SKILL.md").read_text(encoding="utf-8")
+check("R285 SKILL·README에 시·도 + 단지 사용법", "부산 엘시티" in _sk285 and "부산 엘시티" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -75,13 +75,14 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
 2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84`(34평도 됨, `--areas 부산`처럼 시·도 이름만이면 그 안 전부, 지역 오류는 예산 단계와 같이) → 위에서부터 3~5곳(건너뛰지 않고)을 사용자와 고른다
    - 평형 안 말하면 표 앞에 「84㎡(34평형) 기준이에요」. 신축이면 `--since 10년`, `build_year`·`age_flag`는 표에 같이
    - 결과가 비면 `closest_above`(조금 넘는 곳)·`cheaper_options`(더 싼 곳)로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
-   - `land_lease`가 붙은 단지(토지임대부, analyze에도 같은 키)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
+   - `land_lease`가 붙은 단지(토지임대부, analyze에도)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] > /tmp/a1.json`
-   - find 결과로 진단하면 `area_m2`·`dong`을 그대로, 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
-   - `same_name_other_dongs`(같은 이름이 다른 동에도)면 어느 동인지 확인해 `--dong`으로 다시. 동끼리 견줄 땐 같은 평형(`--size`)으로(59㎡와 84㎡를 한 표에 섞지 않는다)
+   - 구를 모르면 `부산 엘시티`처럼 시·도만(`rules/regions.md`)
+   - find 결과면 `area_m2`·`dong`을 그대로, 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
+   - `same_name_other_dongs`(같은 이름이 다른 동에도)면 어느 동인지 확인해 `--dong`으로 다시. 동끼리는 같은 `--size`로(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 가까운 순 4개까지 보기로. `area_auto_note`는 표 앞에 그대로
    - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구)면 그 구로, `--dong`이 틀리면 `dongs`로
-   - 여러 단지(1~4단지)는 합산하고 `included_names`를 보여준다. `price.thin`(「거래가 적어 시세가 흔들린다」)·`price.low_floor_note`(저층만)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
+   - 여러 단지(1~4단지)는 합산하고 `included_names`를 보여준다. `price.thin`(거래 적어 흔들림)·`price.low_floor_note`(저층만)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 모든 평형, `basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여

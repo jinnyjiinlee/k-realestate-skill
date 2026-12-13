@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped
-from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
@@ -294,7 +294,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None, jeonse_months=J
                 "did_you_mean": []}
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
-        out = not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
+        out = not_found(sgg_name if province_name(area_q) or len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
         if (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months))) and not is_generic_name(apt_q):
             out["elsewhere"] = alt
             city, gu = alt["region"].split()[-2:]
