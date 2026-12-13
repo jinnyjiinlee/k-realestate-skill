@@ -1663,5 +1663,11 @@ check("R108 생애최초 감면 3개월 입주·3년 거주 추징 안내", "3�
 check("R108 loan_rules·용어집 추징 조건 일치", "3개월 안에 입주" in budget.R["acq_relief_note"] and "3개월 안에 들어가 살아야" in _gt)
 check("R108 일반 매수(생애최초 아님)엔 감면 안내 없음", "acq_relief_note" not in budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=60000)))
 
+# R109 스크립트 정확성: 거래 없는 평형은 watch 등록 안 함(거래 있는 평형 안내), 15개월 미만이면 지역 흐름 complexes도 None
+_m109 = _wt.no_size_msg({"area": "강남구", "apt": "은마", "size": 300}, [_ex47("76.79")] * 3 + [_ex47("84.43")] * 2)
+check("R109 watch 거래 없는 평형 안내", "300㎡ 거래가 없어요" in _m109 and "76㎡ 3건, 84㎡ 2건" in _m109 and "add 강남구 은마 76" in _m109)
+check("R109 watch add 거래 없는 평형은 등록 안 함", "raise ValueError(no_size_msg(" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
+check("R109 15개월 미만이면 지역 흐름 complexes None", _an.region_block([], _rt.months_back(3))["complexes"] is None)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

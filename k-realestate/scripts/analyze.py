@@ -113,7 +113,8 @@ def region_block(all_rows, ms):
     그 변화율들의 중간값. 구 전체 ㎡당 중간값은 어떤 단지가 많이 팔렸는지에 따라 부호까지 뒤집혀서 쓰지 않는다
     (은평구 2026-12: ㎡당 -5.7% vs 같은 단지끼리 +11.2%)."""
     all_rows = broker_rows(all_rows)   # 단지 시세와 같은 기준: 중개거래만
-    out = {"yoy_pct": None, "complexes": 0, "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
+    # 15개월 미만으로 모으면 1년 전 거래가 없어 비교 자체를 못 하니 complexes도 None(0이면 「비교할 단지가 없었다」로 읽힘)
+    out = {"yoy_pct": None, "complexes": None, "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
     if len(ms) < YOY_MIN_MONTHS: return out
     now, ago, groups = set(ms[:3]), set(ms[10:15]), {}
     for r in all_rows:

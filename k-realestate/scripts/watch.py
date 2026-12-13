@@ -259,6 +259,12 @@ def cmd_remove(items, args):
     print("감시 해제:", ", ".join(label(x) for x in gone))
     return 0
 
+def no_size_msg(it, rows):
+    """단지 거래는 있는데 등록 평형 거래가 없을 때: 거래 있는 평형을 많은 순으로 알려 준다."""
+    top = collections.Counter(map(area_type, rows)).most_common(3)
+    return (f"{it['apt']} 단지는 지난 24개월 전용 {it['size']:g}㎡ 거래가 없어요. 거래 있는 평형: "
+            + ", ".join(f"{a}㎡ {n}건" for a, n in top) + f". 이 중 하나로 다시 넣어 주세요(예: add {it['area']} {it['apt']} {top[0][0]})")
+
 def baseline(it):
     """새로 넣는 단지의 이름·평형을 확인하고 지난 24개월 거래를 기준으로 저장 → 안내 문장.
     면적은 거래 있는 평형으로 맞춰 it["size"]를 바꿀 수 있다. 이름을 못 찾으면 SystemExit(등록 안 함)."""
@@ -274,6 +280,8 @@ def baseline(it):
         if size != it["size"]:
             note += f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
             it["size"] = size
+        if rows and not same_size(rows, size):   # 단지는 있는데 이 평형 거래가 없으면 평생 「새 거래 없음」만 나오니 등록하지 않는다
+            raise ValueError(no_size_msg(it, rows))
         _, keys = check(it, set(), same_size(rows, size))
         st = load_state(); st[state_key(it)] = keys; save_state(st)
         return note + (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
