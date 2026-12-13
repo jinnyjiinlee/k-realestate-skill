@@ -129,15 +129,19 @@ def pending_months(today=None):
         last = (datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1))
         if last + datetime.timedelta(days=REPORT_DAYS) < d: return out
         out.append(f"{y}{m:02d}")
-        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        y, m = prev_month(y, m)
+
+def prev_month(y, m):
+    """(2026, 1) → (2025, 12): 한 달 앞."""
+    return (y - 1, 12) if m == 1 else (y, m - 1)
 
 def months_back(n, today=None):
+    """이번 달부터 n개월 → ['202612', '202611', …] (최근 → 과거)."""
     d = today or datetime.date.today()
-    y, m = d.year, d.month
-    out = []
+    y, m, out = d.year, d.month, []
     for _ in range(n):
         out.append(f"{y}{m:02d}")
-        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+        y, m = prev_month(y, m)
     return out
 
 def ym_label(ym):
@@ -168,6 +172,9 @@ LAND_LEASE_NOTE = ("토지임대부 아파트예요. 땅은 공공 소유라 건
                    "그래서 값이 싸 보여도 주변 일반 아파트와 시세를 바로 비교하면 안 돼요. 전매·거주 제한은 분양 공고로 확인하세요")
 def deal_ym(r): return f'{r["dealYear"]}.{int(r["dealMonth"]):02d}'
 def deal_date(r): return f'{deal_ym(r)}.{int(r["dealDay"]):02d}'
+def month_index(r):
+    """거래 연월을 개월 수 하나로(2026년 1월 - 2025년 11월 = 2). 앞뒤 몇 달 안 거래인지 셀 때 쓴다."""
+    return int(r["dealYear"]) * 12 + int(r["dealMonth"])
 def deal_order(r):
     """거래 날짜 정렬 키(오래된 것 → 최근)."""
     return (r["ym"], int(r["dealDay"]))
@@ -197,12 +204,11 @@ def peak_deal(brk):
     마지막 거래처럼 뒤 거래가 적어 판단이 안 되면, 앞뒤 3개월 거래(3건+) 중위보다 20%(특이 거래 기준) 넘게 비쌀 때만
     「확인 대기」로 뺀다(세종 한뜰마을6단지 84㎡ 2026-11 32층 11.1억: 시세 8.9억인데 「최고가 대비 -19.8%」로 보였음)."""
     srt = sorted(brk, key=deal_order)
-    mon = lambda r: int(r["dealYear"]) * 12 + int(r["dealMonth"])
     keep, skipped, pending = [], [], []
     for i, r in enumerate(srt):
-        p, m = deal_price(r), mon(r)
-        around = [deal_price(x) for j, x in enumerate(srt) if j != i and abs(mon(x) - m) <= 3]
-        after = [deal_price(x) for x in srt[i + 1:] if mon(x) - m <= 3]
+        p, m = deal_price(r), month_index(r)
+        around = [deal_price(x) for j, x in enumerate(srt) if j != i and abs(month_index(x) - m) <= 3]
+        after = [deal_price(x) for x in srt[i + 1:] if month_index(x) - m <= 3]
         if len(after) >= 3:
             lone = (len(around) >= 4 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
                     and p > statistics.median(after) * (1 + PEAK_LONE_GAP))

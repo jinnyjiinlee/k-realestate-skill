@@ -1900,5 +1900,18 @@ _g127 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _s127 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R127 고정·변동 초급은 3열 표 대신 두 줄", "3열 표를 만들지 않는다" in _g127 and "빠듯한 경우라면" not in _g127)
 check("R127 필요 현금 덧붙임 2줄·생애최초 숫자 X·토허 단정", "합쳐 2줄까지" in _s127 and "따로 돌린 숫자는 붙이지 않는다" in _s127 and "「토지거래허가구역이라」" in _s127)
+# R128 코드 품질: 달 넘기기·개월 수·중위 도우미·평형 안내 분리(동작 그대로)
+import datetime as _dt128, rt as _rt128, analyze as _an128, doctor as _dr128
+check("R128 prev_month 1월 → 전년 12월", _rt128.prev_month(2026, 1) == (2025, 12) and _rt128.prev_month(2026, 7) == (2026, 6))
+check("R128 months_back 해 넘김", _rt128.months_back(3, _dt128.date(2026, 2, 5)) == ["202602", "202601", "202512"])
+check("R128 month_index 차이", _rt128.month_index({"dealYear": "2026", "dealMonth": "1"}) - _rt128.month_index({"dealYear": "2025", "dealMonth": "11"}) == 2)
+check("R128 med_price·med_deposit 짝수 반올림·빈 값 None",
+      _an128.med_price([{"dealAmount": "69,500"}, {"dealAmount": "70,000"}]) == 69750 and _an128.med_price([]) is None
+      and _an128.med_deposit([{"deposit": "30,000"}, {"deposit": "31,001"}]) == 30500)
+_ar128 = [(84, [1] * 9), (59, [1] * 4), (114, [1] * 2)]
+check("R128 area_notes 평형 안 물음 → auto 안내·다른 평형 2개", _an128.area_notes(None, 84, _ar128) == (None, "평형을 정하지 않아 거래가 가장 많은 전용 84㎡로 봤어요. 다른 평형: 59㎡ 4건, 114㎡ 2건"))
+check("R128 area_notes 먼 평형·가까운 평형·같은 평형", "가장 가까운 114㎡" in _an128.area_notes(100, 114, _ar128)[0]
+      and "거래가 많은 45㎡" in _an128.area_notes(44, 45, _ar128)[0] and _an128.area_notes(84.9, 84, _ar128) == (None, None))
+check("R128 doctor 점검 달 = 지난달", _dr128.api_checks()[0][3]["DEAL_YMD"] == _rt128.months_back(2)[1])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

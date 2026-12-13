@@ -11,7 +11,7 @@ import collections, difflib, json, sys, pathlib
 from common import usage
 from rt import (months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import (recent_price, pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs,
+from analyze import (recent_price, pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -169,7 +169,7 @@ def brokered(rows):
 def market(brk):
     """중개거래(오래된 것 → 최근)로 (최고가, 최근 5건 중위). 최근 5건은 날짜 기준(값 상위 5건 아님)."""
     peak = max(map(deal_price, brk), default=0)
-    return peak, med_won([deal_price(r) for r in brk[-5:]]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
+    return peak, med_price(brk[-5:]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
 
 def summary_ref(brk):
     """summary의 최근 시세: analyze와 같은 기준(최근 6개월 최신 3건 중위, 없으면 마지막 3건) → (시세, 쓴 거래들).

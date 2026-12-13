@@ -1,19 +1,15 @@
 """처음 설치 점검: 파이썬 버전, 인증키 파일, API별 활용신청(승인) 상태, 한국은행 금리를 한 번에 본다.
 usage: python3 doctor.py            # API마다 1건씩만 불러 본다(캐시 안 씀, 하루 한도에 거의 영향 없음)
        python3 doctor.py --offline  # 인터넷 없이 파이썬·키 파일·지역 코드만"""
-import datetime, json, os, pathlib, sys
+import json, os, pathlib, sys
 import common
 from common import KEY_FILE, DATA_DIR, CACHE_DIR, API_NAMES
-from rt import EP
+from rt import EP, months_back
 from subscription import DETAIL, CMPET
-
-def _last_month():
-    d = datetime.date.today().replace(day=1) - datetime.timedelta(days=1)
-    return d.strftime("%Y%m")
 
 def api_checks():
     """(필수 여부, API_NAMES 키, 주소, 최소 요청 인자) 목록."""
-    ym = _last_month()
+    ym = months_back(2)[1]   # 지난달(이번 달은 아직 신고가 적다)
     rt = {"LAWD_CD": "11110", "DEAL_YMD": ym, "numOfRows": 1, "pageNo": 1, "_type": "json"}
     od = {"page": 1, "perPage": 1}
     return [(True, "RTMSDataSvcAptTradeDev", EP["trade"], rt), (True, "RTMSDataSvcAptRent", EP["rent"], rt),

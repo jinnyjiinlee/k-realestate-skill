@@ -19,6 +19,12 @@ def med_won(xs):
     """금액(만원) 중위: 짝수 개면 두 값 평균이 69750.0처럼 찍히니 정수로 반올림한다."""
     m = med(xs)
     return None if m is None else int(round(m))
+def med_price(rows):
+    """거래들의 거래금액 중위(만원, 정수). 거래가 없으면 None."""
+    return med_won([deal_price(r) for r in rows])
+def med_deposit(rows):
+    """전월세 거래들의 보증금 중위(만원, 정수). 없으면 None."""
+    return med_won([to_num(r["deposit"]) for r in rows])
 def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
 def building_age(build_year): return datetime.date.today().year - int(build_year) if build_year else None
 
@@ -51,20 +57,19 @@ def recent_price(brk, ms):
     """중개거래 → (시세, 쓴 거래들): 최근 6개월 최신 3건 중위, 6개월 안에 없으면 전체 최신 3건.
     watch summary도 이 기준을 써서 같은 단지 시세가 analyze·summary에서 다르게 나오지 않게 한다."""
     rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
-    return med_won([deal_price(r) for r in rows]), rows
+    return med_price(rows), rows
 
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
     brk = broker_rows(rows)
-    p = lambda rs: med_won([deal_price(r) for r in rs])
     brk6 = window(brk, ms[:6])
     recent, recent_rows = recent_price(brk, ms)
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
-    ago = (p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
+    ago = (med_price(window(brk, ms[10:15])) or med_price(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak, lone, wait = peak_deal(brk)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
-    ref = p(brk6) if len(brk6) >= 3 else recent
+    ref = med_price(brk6) if len(brk6) >= 3 else recent
     return {"recent_median": recent, "recent_basis": [deal_ym(r) for r in recent_rows],
             "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
             "peak": deal_price(peak) if peak else None,
@@ -153,7 +158,7 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     # 신규가 2건 이상이면 신규만, 아니면 전부 쓰고 갱신이 섞였다고 적는다
     fresh = [r for r in rs if r.get("contractType") != "갱신"]
     use = fresh if len(fresh) >= JEONSE_MIN_FRESH else rs
-    dep = med_won([to_num(r["deposit"]) for r in use])
+    dep = med_deposit(use)
     out = {"jeonse_median": dep, "n": len(use), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
     if len(use) < len(rs):
         out["renewals_excluded"] = len(rs) - len(use)
@@ -264,7 +269,7 @@ def jeonse_trend(rows, ms12):
     """최근 12개월 중 앞 3달 새 전세 중위 → 최근 3달 중위. 한 달 2~5건이라 달끼리 비교하면 흔들려서 3달씩 묶는다."""
     old, new = window(rows, ms12[-3:]), window(rows, ms12[:3])
     if len(ms12) < 12 or len(old) < JEONSE_TREND_MIN or len(new) < JEONSE_TREND_MIN: return None
-    a, b = med_won([to_num(r["deposit"]) for r in old]), med_won([to_num(r["deposit"]) for r in new])
+    a, b = med_deposit(old), med_deposit(new)
     return {"from": a, "to": b, "change_pct": pct(b, a), "n_from": len(old), "n_to": len(new),
             "from_months": f"{ym_label(ms12[-1])}~{ym_label(ms12[-3])}", "to_months": f"{ym_label(ms12[2])}~{ym_label(ms12[0])}"}
 
@@ -273,20 +278,25 @@ def rent_rows(code):
     try: return collect("rent", code, JEONSE_LINE_MONTHS), None
     except SystemExit as e: return [], str(e)
 
+def area_notes(want_area, area, areas):
+    """고른 평형 안내 → (area_note, area_auto_note). 물은 평형 거래가 없어 다른 평형으로 봤으면 area_note,
+    평형을 안 물었으면 거래 많은 평형으로 봤다는 area_auto_note(다른 평형 2개까지). 해당 없으면 None."""
+    if not want_area:
+        others = [f"{a:g}㎡ {len(r)}건" for a, r in areas if a != area][:2]
+        return None, f"평형을 정하지 않아 거래가 가장 많은 전용 {area:g}㎡로 봤어요" + (f". 다른 평형: {', '.join(others)}" if others else "")
+    if abs(area - want_area) > SAME_SIZE_M2:
+        return f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
+    if area != int(want_area + 1e-9):
+        return f"전용 {want_area:g}㎡ 거래가 없어서 가까운 평형 중 거래가 많은 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
+    return None, None
+
 def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months):
     """좁힌 거래로 진단 결과(dict)를 만든다: 평형 고르기 → 시세·월별·거래량·구 흐름·전세·재건축."""
     build_year = mine[0].get("buildYear")
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
-    area_note = None
-    if want_area and abs(area - want_area) > SAME_SIZE_M2:
-        area_note = f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
-    elif want_area and area != int(want_area + 1e-9):
-        area_note = f"전용 {want_area:g}㎡ 거래가 없어서 가까운 평형 중 거래가 많은 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
-    others = [f"{a:g}㎡ {len(r)}건" for a, r in areas if a != area][:2]
-    area_auto_note = (f"평형을 정하지 않아 거래가 가장 많은 전용 {area:g}㎡로 봤어요"
-                      + (f". 다른 평형: {', '.join(others)}" if others else "")) if not want_area else None
+    area_note, area_auto_note = area_notes(want_area, area, areas)
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents, rent_err = rent_rows(code)

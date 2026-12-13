@@ -4,9 +4,9 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, itertools, json, statistics, sys
 from common import KoParser, count, man, num
-from analyze import parse_area, pyeong_big_hint, age_stage, med_won, AGE_LABEL
+from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
-                deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
+                deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
     return AGE_LABEL.get(age_stage(build_year), "")
@@ -22,7 +22,7 @@ def scan(code, name, size):
         by = rs[0].get("buildYear")
         out.append({"region": name, "dong": dong_name(rs[0]), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
-                    "median": med_won([deal_price(r) for r in rs]), "n6m": len(rs),
+                    "median": med_price(rs), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
                     **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out
