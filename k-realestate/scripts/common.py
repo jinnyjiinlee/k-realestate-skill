@@ -63,14 +63,14 @@ def call_json(url, params, cache_days=None):
     key = hashlib.md5((url + json.dumps(params, sort_keys=True)).encode()).hexdigest()
     cf = CACHE_DIR / f"{key}.json"
     if cache_days and cf.exists() and time.time() - cf.stat().st_mtime < cache_days * 86400:
-        try: return json.loads(cf.read_text())
+        try: return json.loads(cf.read_text(encoding="utf-8"))
         except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
     text = _get(url, params)
     try: data = json.loads(text)
     except ValueError:
         raise SystemExit("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
     if cache_days:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text)
+        CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text, encoding="utf-8")
     return data
 
 def int_opt(argv, name, default, lo, hi):
@@ -81,6 +81,10 @@ def int_opt(argv, name, default, lo, hi):
     if not v.isdigit() or not lo <= int(v) <= hi:
         raise SystemExit(f"{name} 뒤에는 {lo}~{hi} 사이 숫자를 넣어 주세요. 예: {name} {default}")
     return int(v)
+
+def positionals(argv, value_opts):
+    """손으로 argv를 읽는 스크립트용: --옵션과 그 값(value_opts 뒤 한 칸)을 뺀 나머지 인자."""
+    return [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or argv[i - 1] not in value_opts)]
 
 def unknown_opts(argv, known, example):
     """손으로 argv를 읽는 스크립트용: 모르는 --옵션(오타 --month 등)이 조용히 무시되지 않게 한 줄로 끝낸다."""

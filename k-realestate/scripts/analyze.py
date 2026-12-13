@@ -3,9 +3,10 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import json, sys, statistics, datetime, re
-from common import int_opt, unknown_opts
+from common import int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
-                apt_name, dong_name, area_type, is_direct, sale_rows, deal_ym, deal_date, deal_order)
+                apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
+                SAME_SIZE_M2)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -25,7 +26,7 @@ def pick_area(rows, want):
     by = {}
     for r in rows: by.setdefault(area_type(r), []).append(r)
     if want:
-        near = [a for a in by if abs(a - want) <= 5]   # find.py와 같은 기준: ±5㎡ 안에서 거래 많은 평형
+        near = [a for a in by if abs(a - want) <= SAME_SIZE_M2]   # find.py와 같은 기준: ±5㎡ 안에서 거래 많은 평형
         best = max(near, key=lambda a: (len(by[a]), -abs(a - want))) if near else min(by, key=lambda a: abs(a - want))
     else:
         best = max(by, key=lambda a: len(by[a]))
@@ -39,27 +40,27 @@ def newest(rows): return sorted(rows, key=deal_order, reverse=True)
 
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
-    brk = [r for r in rows if not is_direct(r)]
-    p = lambda rs: med([_num(r["dealAmount"]) for r in rs])
+    brk = broker_rows(rows)
+    p = lambda rs: med([deal_price(r) for r in rs])
     brk6 = window(brk, ms[:6])
     recent_rows = newest(brk6)[:3] or newest(brk)[:3]
     recent = p(recent_rows)
     ago = p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))
-    peak = max(brk, key=lambda r: _num(r["dealAmount"])) if brk else None
+    peak = max(brk, key=deal_price) if brk else None
     return {"recent_median": recent, "recent_basis": [deal_ym(r) for r in recent_rows],
             "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
-            "peak": _num(peak["dealAmount"]) if peak else None,
+            "peak": deal_price(peak) if peak else None,
             "peak_when": deal_ym(peak) if peak else None,
-            "from_peak_pct": pct(recent, _num(peak["dealAmount"]) if peak else None),
+            "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
             "last_deals": [{"when": deal_date(r),
-                            "price": _num(r["dealAmount"]), "floor": r.get("floor"),
+                            "price": deal_price(r), "floor": r.get("floor"),
                             "direct": is_direct(r)} for r in newest(rows)[:8]]}
 
 def monthly_series(rows, ms):
     """월별 중개거래 중위가(오래된 달 → 최근). 거래 없는 달은 None."""
-    brk = [r for r in rows if not is_direct(r)]
-    return [{"ym": m, "median": med([_num(r["dealAmount"]) for r in window(brk, [m])]),
-             "n": len(window(brk, [m]))} for m in reversed(ms)]
+    by_month = {}
+    for r in broker_rows(rows): by_month.setdefault(r["ym"], []).append(deal_price(r))
+    return [{"ym": m, "median": med(by_month.get(m, [])), "n": len(by_month.get(m, []))} for m in reversed(ms)]
 
 def volume_block(rows, ms):
     if len(ms) < 6: return {"last6m": None, "prev6m": None, "change_pct": None}   # 6개월 미만으로 모으면 6개월 거래 수를 모름
@@ -68,8 +69,8 @@ def volume_block(rows, ms):
     return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
 
 def region_block(all_rows, ms):
-    all_rows = [r for r in all_rows if not is_direct(r)]   # 단지 시세와 같은 기준: 중개거래만
-    ppm = lambda rs: med([_num(r["dealAmount"]) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
+    all_rows = broker_rows(all_rows)   # 단지 시세와 같은 기준: 중개거래만
+    ppm = lambda rs: med([deal_price(r) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
     now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
     return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
 
@@ -137,7 +138,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
     area_note = (f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
-                 if want_area and abs(area - want_area) > 5 else None)
+                 if want_area and abs(area - want_area) > SAME_SIZE_M2 else None)
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents = collect("rent", code, 6)
@@ -162,7 +163,7 @@ def parse_area(s):
 if __name__ == "__main__":
     argv = sys.argv[1:]
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
-    a = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or not argv[i - 1].startswith("--"))]
+    a = positionals(argv, ("--dong", "--months"))
     if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] [--months 36]')
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")

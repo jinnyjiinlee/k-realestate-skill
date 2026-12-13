@@ -328,7 +328,7 @@ _mk = lambda d, p: {"aptNm": "가", "umdNm": "동", "excluUseAr": "84.9", "dealY
                      "dealAmount": f"{p:,}", "dealingGbn": "중개거래", "cdealType": " ", "ym": "202611"}
 _rows13 = [_mk(1, 100000), _mk(5, 110000), _mk(9, 105000)]
 _wt.collect = lambda *a: _rows13
-_msgs, _ = _wt.check({"area": "x", "apt": "가", "size": 84}, {_wt.key(_rows13[0])})
+_msgs, _ = _wt.check({"area": "x", "apt": "가", "size": 84}, {_wt.deal_key(_rows13[0])})
 check("R13 감시 새 거래끼리 신고가 순서", [m.split("]")[0] for m in _msgs] == ["[신고가", "[거래"])
 
 # R14: 페르소나 대화 규칙(반말 사용자에게도 해요체, 동네 흐름은 스크립트 숫자로)
@@ -567,6 +567,25 @@ check("R31 받은 숫자 되짚을 때 단위까지(SKILL)", "단위까지 쓴�
 check("R31 가족 의견 갈림은 편들지 않음(situations)", "어느 쪽이 맞다고 하지 않는다" in _sit and "가족 의견" in skill)
 check("R31 금리 예측 안 함·rates.py·--rate(situations)", "금리 예측" in _sit and "rates.py" in _sit and "budget.py --rate" in _sit)
 check("R31 트리거에 기다려야/금리/남편", all(w in skill.split("---")[1] for w in ("기다려야 돼?", "금리 내려가면", "집 사자는데")))
+
+# R32: 코드 품질 - 파일 인코딩 명시, 공통 도우미, 중복 주소 제거
+_noenc = []
+for _f in sorted(_scripts.glob("*.py")):
+    for _n in _ast.walk(_ast.parse(_f.read_text(encoding="utf-8"))):
+        if (isinstance(_n, _ast.Call) and isinstance(_n.func, _ast.Attribute) and _n.func.attr in ("read_text", "write_text")
+                and not any(k.arg == "encoding" for k in _n.keywords)):
+            _noenc.append(f"{_f.name}:{_n.lineno}")
+check("R32 read_text/write_text 인코딩 명시(윈도우 cp949 깨짐 방지) " + ",".join(_noenc), not _noenc)
+check("R32 positionals: 값 옵션 뒤 값은 빼고 나머지",
+      _cm.positionals(["마포", "--months", "24", "래미안", "--dong", "아현동", "84"], ("--dong", "--months")) == ["마포", "래미안", "84"])
+_rows32 = [{"ym": "202601", "dealAmount": "10,000", "dealingGbn": "중개거래"}, {"ym": "202601", "dealAmount": "12,000", "dealingGbn": "중개거래"},
+           {"ym": "202601", "dealAmount": "1,000", "dealingGbn": "직거래"}, {"ym": "202603", "dealAmount": "13,000", "dealingGbn": ""}]
+check("R32 monthly_series 월별 중개 중위·거래 수·빈 달 None",
+      _an.monthly_series(_rows32, ["202603", "202602", "202601"]) ==
+      [{"ym": "202601", "median": 11000, "n": 2}, {"ym": "202602", "median": None, "n": 0}, {"ym": "202603", "median": 13000, "n": 1}])
+check("R32 broker_rows·deal_price", [_rtm.deal_price(r) for r in _rtm.broker_rows(_rows32)] == [10000, 12000, 13000])
+check("R32 doctor 주소 = 실제 스크립트 주소", {u for _, _, u, _ in _dr.api_checks()} == set(_rtm.EP.values()) | {__import__("subscription").DETAIL, __import__("subscription").CMPET})
+check("R32 budget same_rules", budget.same_rules([("11110", "a"), ("11140", "b")]) and not budget.same_rules([("11110", "a"), ("26110", "b")]))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

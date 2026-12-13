@@ -133,7 +133,7 @@ def budget_block(b):
   </div>{table}{extra}</section>'''
 
 def render(spec):
-    css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text()
+    css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text(encoding="utf-8")
     rng = shared_range(spec["candidates"])
     cands = "".join(candidate(c, rng) for c in spec["candidates"])
     rec = spec.get("recommendation", {})

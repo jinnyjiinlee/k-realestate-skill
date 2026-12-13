@@ -6,11 +6,14 @@ import itertools, json
 from common import SKILL_DIR, KoParser, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
-R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text())
+R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 AGRI_RATE = 0.002   # 전용 85㎡ 초과 농어촌특별세(집값의 0.2%)
 
 def is_regulated(code): return code[:2] in R["regulated_codes_prefix"] or code in R["regulated_codes"]
 def is_capital(code): return code[:2] in R["capital_area_prefix"]
+def same_rules(hits):
+    """지역 후보들이 대출 규칙(규제지역·수도권)이 모두 같은가."""
+    return len({(is_regulated(c), is_capital(c)) for c, _ in hits}) <= 1
 
 def resolve_region(q):
     """시군구 코드(5자리) 또는 이름 → (코드, 이름). 비우면 ("", ""): 지방 비규제로 계산.
@@ -23,9 +26,9 @@ def resolve_region(q):
         return q, sgg[q]
     try: hits = resolve_sgg(q)
     except AmbiguousRegion as e:
-        if not e.cands or len({(is_regulated(c), is_capital(c)) for c, _ in e.cands}) > 1: exit_ambiguous(e)
+        if not e.cands or not same_rules(e.cands): exit_ambiguous(e)
         hits = e.cands   # '서울'·'부산'·'인천 서구'처럼 여러 구여도 대출 규칙이 같으면 그대로 계산
-    if len({(is_regulated(c), is_capital(c)) for c, _ in hits}) > 1:
+    if not same_rules(hits):
         exit_candidates(f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요", hits)
     if len(hits) == 1: return hits[0]
     same = itertools.takewhile(lambda w: len(set(w)) == 1, zip(*(n.split() for _, n in hits)))
@@ -136,17 +139,18 @@ def report(a, region_name=""):
         loan, binding, limits, reg = loan_limit(a.price, a)
         acq = acq_detail(a.price, first=a.first)
         need = a.price + acq["합계"]
+        borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
         out.update({"price": a.price, "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
                     "acq_cost": acq["합계"], "acq_breakdown": acq,
                     "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
                     "shortfall": max(0, round(need - loan - a.cash)),
-                    "monthly_payment": round(monthly_payment(min(loan, max(0, need - a.cash)), a.rate, a.years)),
+                    "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})
         if a.first and a.price <= 120000:
             out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
                                       + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
                                       + "신고 전에 구청에 확인하세요")
-        if bank_note := risk_weight_note(a.price, min(loan, max(0, need - a.cash)), a):
+        if bank_note := risk_weight_note(a.price, borrow, a):
             out["bank_note"] = bank_note
     return out
 

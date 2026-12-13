@@ -24,5 +24,5 @@ for s in SIDO:
             out[r["region_cd"][:5]] = r["locatadd_nm"]
 # 세종은 시군구가 없어 시도 코드를 그대로 쓴다
 out.setdefault("36110", "세종특별자치시")
-(DATA_DIR / "sgg.json").write_text(json.dumps(dict(sorted(out.items())), ensure_ascii=False, indent=0))
+(DATA_DIR / "sgg.json").write_text(json.dumps(dict(sorted(out.items())), ensure_ascii=False, indent=0), encoding="utf-8")
 print(len(out), "개 시군구 저장")

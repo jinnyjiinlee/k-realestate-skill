@@ -3,25 +3,25 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
 import json, statistics
 from common import KoParser, man, num
-from rt import resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, is_direct, sale_rows, deal_ym, area_type
+from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
+                deal_price, deal_ym, area_type, SAME_SIZE_M2)
 from analyze import age_stage
 
 def age_flag(build_year):
     return {"due": "재건축 연한 도래", "near": "연한 임박"}.get(age_stage(build_year), "")
 
-def scan(code, name, a):
-    """한 시군구의 최근 6개월 중개거래를 (단지, 동)별로 묶어 중위가를 낸다. 예산 거르기는 부르는 쪽에서."""
-    rows = [r for r in sale_rows(collect("trade", code, 6)) if not is_direct(r)]
+def scan(code, name, size):
+    """한 시군구의 최근 6개월 중개거래 중 전용 size㎡(±5)를 (단지, 동)별로 묶어 중위가를 낸다. 예산 거르기는 부르는 쪽에서."""
     groups = {}
-    for r in rows:
-        if abs(_num(r["excluUseAr"]) - a.size) > 5: continue
+    for r in broker_rows(sale_rows(collect("trade", code, 6))):
+        if abs(_num(r["excluUseAr"]) - size) > SAME_SIZE_M2: continue
         groups.setdefault((apt_name(r), dong_name(r)), []).append(r)   # 같은 이름 다른 동 분리
     out = []
     for (apt, _dong), rs in groups.items():
         by = rs[0].get("buildYear")
         out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
-                    "median": statistics.median(_num(r["dealAmount"]) for r in rs), "n6m": len(rs),
+                    "median": statistics.median(deal_price(r) for r in rs), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs)})
     return out
 
@@ -44,7 +44,7 @@ if __name__ == "__main__":
     for q in areas:
         try: hits = resolve_sgg(q)
         except AmbiguousRegion as e: exit_ambiguous(e)
-        for code, name in hits: allr += scan(code, name, a)
+        for code, name in hits: allr += scan(code, name, a.size)
     res = [x for x in allr if a.max * a.min_ratio <= x["median"] <= a.max]
     res.sort(key=lambda x: (-x["n6m"], -x["median"]))
     if not res:   # 예산 안이 0곳이면 빈 답 대신 가장 가까운 단지를 보여준다

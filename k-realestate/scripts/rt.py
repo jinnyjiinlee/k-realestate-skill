@@ -28,7 +28,7 @@ class AmbiguousRegion(Exception):
 @functools.lru_cache(maxsize=1)
 def load_sgg():
     """data/sgg.json(시군구 코드 → 이름). 한 실행에서 여러 번 불러도 파일은 한 번만 읽는다."""
-    return json.loads((DATA_DIR / "sgg.json").read_text())
+    return json.loads((DATA_DIR / "sgg.json").read_text(encoding="utf-8"))
 
 def exit_candidates(msg, cands):
     """지역을 하나로 못 정했을 때 CLI 공통 형식(JSON error + candidates, 종료코드 2)으로 끝낸다."""
@@ -128,6 +128,14 @@ def deal_order(r):
 def sale_rows(rows):
     """해제(취소)된 거래(cdealType=O)를 뺀 매매."""
     return [r for r in rows if str(r.get("cdealType", "")).strip() != "O"]
+def broker_rows(rows):
+    """중개거래만(직거래는 가족 간 거래가 섞여 시세를 왜곡한다)."""
+    return [r for r in rows if not is_direct(r)]
+def deal_price(r):
+    """거래금액(만원)."""
+    return _num(r["dealAmount"])
+
+SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 
 def fetch(kind, sgg_code, ym):
     items, page = [], 1

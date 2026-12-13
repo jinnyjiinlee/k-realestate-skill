@@ -4,9 +4,9 @@ usage: python3 doctor.py            # API마다 1건씩만 불러 본다(캐시 
 import datetime, json, os, sys
 import common
 from common import KEY_FILE, DATA_DIR, CACHE_DIR, API_NAMES
+from rt import EP
+from subscription import DETAIL, CMPET
 
-RT = "https://apis.data.go.kr/1613000"
-OD = "https://api.odcloud.kr/api"
 def _last_month():
     d = datetime.date.today().replace(day=1) - datetime.timedelta(days=1)
     return d.strftime("%Y%m")
@@ -16,12 +16,9 @@ def api_checks():
     ym = _last_month()
     rt = {"LAWD_CD": "11110", "DEAL_YMD": ym, "numOfRows": 1, "pageNo": 1, "_type": "json"}
     od = {"page": 1, "perPage": 1}
-    return [(True, "RTMSDataSvcAptTradeDev", f"{RT}/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev", rt),
-            (True, "RTMSDataSvcAptRent", f"{RT}/RTMSDataSvcAptRent/getRTMSDataSvcAptRent", rt),
-            (True, "ApplyhomeInfoDetailSvc", f"{OD}/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail", od),
-            (True, "ApplyhomeInfoCmpetRtSvc", f"{OD}/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet", od),
-            (False, "RTMSDataSvcOffiTrade", f"{RT}/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade", rt),
-            (False, "RTMSDataSvcSilvTrade", f"{RT}/RTMSDataSvcSilvTrade/getRTMSDataSvcSilvTrade", rt)]
+    return [(True, "RTMSDataSvcAptTradeDev", EP["trade"], rt), (True, "RTMSDataSvcAptRent", EP["rent"], rt),
+            (True, "ApplyhomeInfoDetailSvc", DETAIL, od), (True, "ApplyhomeInfoCmpetRtSvc", CMPET, od),
+            (False, "RTMSDataSvcOffiTrade", EP["offi"], rt), (False, "RTMSDataSvcSilvTrade", EP["silv"], rt)]
 
 def key_problems(text):
     """키 파일 내용에서 흔한 붙여넣기 실수를 찾는다. 문제 없으면 빈 목록."""
@@ -72,7 +69,7 @@ def main(argv):
         raise SystemExit("사용법: python3 doctor.py [--offline]")
     rows = local_checks()
     for ok, msg in rows: print(("통과  " if ok else "안 됨 ") + msg)
-    key_ok, blocked = rows[1][0], None
+    key_ok, blocked = rows[1][0], None   # blocked: 인터넷 끊김·한도처럼 나머지 API도 못 보는 이유
     need = [msg for ok, msg in rows if not ok]
     if offline:
         print("\n(--offline: API 승인 상태는 보지 않았어요)")
@@ -80,7 +77,7 @@ def main(argv):
         print("\n인증키부터 고친 뒤 다시 돌리면 API별 승인 상태를 볼 수 있어요")
     else:
         print("\nAPI 활용신청 상태 (각 1건씩 불러 봄)")
-        denied, blocked, checks = 0, None, api_checks()
+        denied, checks = 0, api_checks()
         for i, (required, name, url, params) in enumerate(checks):
             err = try_api(url, params)
             label = f"{API_NAMES[name]}" + ("" if required else " (선택)")
@@ -91,7 +88,7 @@ def main(argv):
                 blocked = err
                 if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
                 break
-        if denied == len(api_checks()):
+        if denied == len(checks):
             print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
         try:
             from rates import get_rates, RatesError

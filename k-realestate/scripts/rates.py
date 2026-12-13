@@ -26,12 +26,12 @@ def latest(stat, item):
 def get_rates():
     cf = CACHE_DIR / "rates.json"
     if cf.exists() and (datetime.datetime.now().timestamp() - cf.stat().st_mtime) < 86400:
-        try: return json.loads(cf.read_text())
+        try: return json.loads(cf.read_text(encoding="utf-8"))
         except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
     try: out = {k: latest(*v) for k, v in SERIES.items()}
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:   # URLError·타임아웃은 OSError
         raise RatesError("한국은행에 접속하지 못했어요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 주세요") from e
-    CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(json.dumps(out))
+    CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(json.dumps(out), encoding="utf-8")
     return out
 
 if __name__ == "__main__":
