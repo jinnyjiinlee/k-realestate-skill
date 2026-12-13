@@ -126,12 +126,20 @@ def candidate(c, rng=None):
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
-    <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
+    <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v)}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [], rng=rng)}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
+
+def vol_sub(v):
+    """거래량 칸 아랫줄: 직전 6개월 건수, 최근 달이 신고 기한 안이면 신고 끝난 달끼리 비교한 증감도."""
+    sub = "직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'
+    st = v.get("settled") or {}
+    if st.get("change_pct") is not None:
+        sub += f' · <span class="nw">신고 끝난 달 기준 {sgn(st["change_pct"])}</span>'
+    return sub
 
 COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
 

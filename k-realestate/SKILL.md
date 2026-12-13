@@ -81,7 +81,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」고만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지들의 1년 변화 중간값, `complexes`곳 비교)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말한다
-   - `volume.last6m`에는 신고 전인 최근 1~2달 거래가 빠져 있다(계약 후 30일 안 신고). 거래량 감소를 말할 땐 이 점도 말한다
+   - 거래량 증감은 `volume.settled`(신고 기한 30일이 끝난 6개월끼리 비교)로 말하고 `volume.note`를 붙인다
    - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함)
    - `jeonse.error`가 있으면 전월세 자료를 못 받은 것. 전세가율은 말하지 말고 이유와 `doctor.py` 점검을 안내한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내

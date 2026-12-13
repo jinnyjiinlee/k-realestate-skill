@@ -6,7 +6,7 @@ import collections, json, sys, statistics, datetime, re
 from common import usage, int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -85,11 +85,26 @@ def monthly_series(rows, ms):
     for r in broker_rows(rows): by_month.setdefault(r["ym"], []).append(deal_price(r))
     return [{"ym": m, "median": med_won(by_month.get(m, [])), "n": len(by_month.get(m, []))} for m in reversed(ms)]
 
-def volume_block(rows, ms):
-    if len(ms) < 6: return {"last6m": None, "prev6m": None, "change_pct": None}   # 6개월 미만으로 모으면 6개월 거래 수를 모름
-    a = len(window(rows, ms[:6]))
-    b = len(window(rows, ms[6:12])) if len(ms) >= 12 else None   # 12개월 미만으로 모았으면 직전 6개월은 모름(0건 아님)
-    return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
+def six_vs_six(rows, ms, k=0):
+    """ms[k:k+6] 거래 수와 그 직전 6개월 거래 수, 증감률. 모은 기간이 모자라면 None(0건 아님)."""
+    a = len(window(rows, ms[k:k + 6])) if len(ms) >= k + 6 else None
+    b = len(window(rows, ms[k + 6:k + 12])) if len(ms) >= k + 12 else None
+    return {"last6m": a, "prev6m": b, "change_pct": round((a / b - 1) * 100, 1) if a is not None and b else None}   # 0건이면 -100%(pct는 0을 빈 값으로 봄)
+
+def volume_block(rows, ms, today=None):
+    """최근 6개월 vs 직전 6개월 거래 수. 최근 1~2달은 신고 기한(계약 후 30일) 안이라 덜 잡히니,
+    그 달을 뺀 「신고 끝난 6개월」 비교(settled)도 같이 낸다. 거래량이 줄었다고 말할 땐 settled를 쓴다."""
+    out = six_vs_six(rows, ms)
+    if out["last6m"] is None: return out   # 6개월 미만으로 모으면 6개월 거래 수를 모름
+    pend = [m for m in pending_months(today) if m in ms]
+    if pend:
+        out["pending_months"] = [f"{m[:4]}.{m[4:]}" for m in reversed(pend)]
+        out["settled"] = {"months": f"{ms[len(pend) + 5][:4]}.{ms[len(pend) + 5][4:]}~{ms[len(pend)][:4]}.{ms[len(pend)][4:]}"
+                          if len(ms) >= len(pend) + 6 else None, **six_vs_six(rows, ms, len(pend))}
+        span = out["settled"]["months"]
+        out["note"] = (f"{'·'.join(out['pending_months'])} 거래는 아직 신고 기한(계약 후 30일) 안이라 더 늘 수 있어요"
+                       + (f". 그래서 거래량 증감은 신고가 끝난 {span}끼리도 비교했어요" if out["settled"]["change_pct"] is not None else ""))
+    return out
 
 REGION_MIN_COMPLEXES = 5   # 비교할 단지가 이보다 적으면 지역 흐름을 내지 않는다
 

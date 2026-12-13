@@ -116,6 +116,19 @@ def resolve_sgg(query):
     if len(hits) > 1 and len(parents) > 1: raise AmbiguousRegion(query, hits)
     return hits
 
+REPORT_DAYS = 30   # 실거래 신고 기한: 계약일부터 30일(부동산 거래신고법 제3조)
+
+def pending_months(today=None):
+    """아직 신고 기한(말일 + 30일)이 안 지나 거래가 더 들어올 수 있는 달 → ['202612', '202611'] (최근 → 과거).
+    12월 13일이면 12월·11월, 12월 31일이면 12월만."""
+    d = today or datetime.date.today()
+    out, y, m = [], d.year, d.month
+    while True:
+        last = (datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1))
+        if last + datetime.timedelta(days=REPORT_DAYS) < d: return out
+        out.append(f"{y}{m:02d}")
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+
 def months_back(n, today=None):
     d = today or datetime.date.today()
     y, m = d.year, d.month

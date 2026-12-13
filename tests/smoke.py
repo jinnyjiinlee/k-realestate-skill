@@ -1411,5 +1411,24 @@ for _f92 in ("score.py", "common.py", "watch.py"):
     _s92 = (_root / "scripts" / _f92).read_text(encoding="utf-8")
     check(f"R92 {_f92} 함수 안 import 없음", not any(l.startswith(("        import ", "    import ")) for l in _s92.splitlines()))
 
+# R93 실거래 신고 지연: 신고 기한 안 달은 빼고 거래량 비교
+import datetime as _d93
+check("R93 12/13이면 11·12월이 신고 기한 안", _rt.pending_months(_d93.date(2026, 12, 13)) == ["202612", "202611"])
+check("R93 12/31이면 12월만", _rt.pending_months(_d93.date(2026, 12, 31)) == ["202612"])
+check("R93 1/5이면 1월·작년 12월", _rt.pending_months(_d93.date(2026, 1, 5)) == ["202601", "202512"])
+_t93 = _d93.date(2026, 12, 13); _ms93 = _rt.months_back(36, _t93)
+_rows93 = [{"ym": m} for m in _ms93[2:8] for _ in range(1)] + [{"ym": m} for m in _ms93[8:14] for _ in range(2)]
+_v93 = _an.volume_block(_rows93, _ms93, _t93)
+check("R93 settled는 신고 끝난 5~10월 vs 그 전 6개월", _v93["settled"]["months"] == "2026.05~2026.10"
+      and _v93["settled"]["last6m"] == 6 and _v93["settled"]["prev6m"] == 12 and _v93["settled"]["change_pct"] == -50.0)
+check("R93 note에 신고 기한 달·비교 기간", "2026.11·2026.12" in _v93["note"] and "2026.05~2026.10" in _v93["note"])
+check("R93 기존 last6m 유지(호환)", _v93["last6m"] == 4 and _v93["prev6m"] == 10)
+check("R93 0건이면 -100%(빈 값 아님)", _an.volume_block([{"ym": m} for m in _ms93[8:14]], _ms93, _t93)["settled"]["change_pct"] == -100.0)
+check("R93 6개월만 모으면 settled 비교 없음·note 짧게", _an.volume_block([], _rt.months_back(6, _t93), _t93)["settled"]["change_pct"] is None
+      and "비교했어요" not in _an.volume_block([], _rt.months_back(6, _t93), _t93)["note"])
+import report as _rp93
+check("R93 리포트 거래량 칸에 신고 끝난 달 기준", "신고 끝난 달 기준 -50.0%" in _rp93.vol_sub(_v93) and "신고 끝난" not in _rp93.vol_sub({"prev6m": 3}))
+check("R93 SKILL에 volume.settled 안내", "volume.settled" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
