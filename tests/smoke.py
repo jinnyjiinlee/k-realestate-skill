@@ -1626,7 +1626,7 @@ check("R105 전세 흐름은 앞 3달 vs 최근 3달 중위(새 계약)", _tr105
       "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
 check("R105 한쪽 1건이면 흐름 안 냄", _an.jeonse_trend([_r105("202601", 1), _r105("202602", 1), _r105("202612", 2)], _ms12) is None
       and _an.jeonse_trend([], _ms12[:6]) is None)
-check("R105 전세 띠: 흐름 문구·없으면 마지막 달", "2026.01~2026.03 10억 → 2026.10~2026.12 11억 1,000만 (+11.0%)" in spark(_mm105, jeonse=_jj105, jtrend=_tr105)
+check("R105 전세 띠: 흐름 문구·없으면 마지막 달", "2026.01~2026.03 10억 →</span> <span class=\"nw\">2026.10~2026.12 11억 1,000만 (+11.0%)" in spark(_mm105, jeonse=_jj105, jtrend=_tr105)
       and "마지막 달 10억 6,000만 (2026.12)" in _sv105)
 check("R105 전세 띠: 같은 가로축·점선 안내", 'class="jstrip"' in _sv105
       and "M300.0" not in _sv105 and "점선은 거래가 없던 달" in _sv105)
@@ -1675,5 +1675,13 @@ check("R110 동네 시세 범위를 고른 단지로 만들지 않음", "「○�
 check("R110 동네 흐름 끝 요청은 하나만", "둘 중 하나만: 「단지 있으면" in _sit110)
 check("R110 초급 동네 흐름엔 고점 줄은 물을 때만", "「최고가 대비」 줄은 고점을 물었을 때만" in _sit110)
 check("R110 갈아타기 대출 예시는 ltv_note 문장, 손곱셈 금지", "`ltv_note` 문장 하나만" in _sit110 and "ltv_note" in (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+# R111 리포트: 거래량 칸 줄마다 따로(점 혼자 줄바꿈 방지)·전세 이동 문구 두 덩어리(모바일 넘침)·숫자칸 안쪽 span은 블록 아님
+_v111 = _rp93.vol_sub({"last6m": 1, "prev6m": 8, "settled": {"change_pct": -10.0}}, [{"ym": "2026%02d" % m, "n": 0} for m in range(1, 7)])
+check("R111 거래량 칸 줄마다 ln, 사이 점 없음", _v111.count('class="ln"') == 3 and "</span> · <span" not in _v111 and "중개 0건" in _v111)
+_j111 = _rp93.jeonse_strip([(0, 100000), (1, 107500)], lambda k: "2026.0%d" % (k + 1), lambda i: i * 10, 600,
+                           {"from": 100000, "to": 107500, "change_pct": 7.5, "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
+check("R111 전세 이동 문구 화살표 앞뒤 따로 묶음", "→</span> <span class=\"nw\">2026.10~2026.12" in _j111)
+_css111 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+check("R111 숫자칸 라벨만 블록(.nums>div>span)", ".nums>div>span{display:block" in _css111 and ".nums span{" not in _css111 and ".nums em .ln{display:block" in _css111)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

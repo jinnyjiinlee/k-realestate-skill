@@ -13,7 +13,7 @@ section{border-top:1px solid var(--line);padding:32px 0}
 .lead{font-size:16px;margin:10px 0 18px}
 .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .nums div{padding:14px 16px;box-shadow:1px 0 0 var(--line),0 1px 0 var(--line);min-width:0}
-.nums span{display:block;font-size:12.5px;color:var(--sub)}.nums b{display:block;font-size:21px;letter-spacing:-.01em;margin:2px 0;white-space:nowrap}.nums em{display:block;font-style:normal;font-size:12px;line-height:1.5;color:var(--sub)}
+.nums>div>span{display:block;font-size:12.5px;color:var(--sub)}.nums b{display:block;font-size:21px;letter-spacing:-.01em;margin:2px 0;white-space:nowrap}.nums em{display:block;font-style:normal;font-size:12px;line-height:1.5;color:var(--sub)}.nums em .ln{display:block;font-size:inherit;color:inherit}
 .spark{margin:22px 0 0}.spark figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--sub);margin-bottom:6px}.spark figcaption b{color:var(--ink)}
 .spark .plot{position:relative}.spark svg{display:block;width:100%;height:140px;border-bottom:1px solid var(--line)}.spark .grid{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
 .spark .yt,.spark .yb{position:absolute;right:0;width:72px;font-size:11px;line-height:1.3;color:var(--sub);white-space:nowrap}.spark .yt{top:0}.spark .yb{bottom:1px}

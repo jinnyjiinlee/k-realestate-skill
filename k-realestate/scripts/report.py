@@ -74,7 +74,8 @@ def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
         (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
     dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in jpts)
     t = trend or {}
-    move = (f'<span class="nw">{E(t.get("from_months", "앞 3달"))} {eok(t["from"])} → {E(t.get("to_months", "최근 3달"))} {eok(t["to"])} ({sgn(t.get("change_pct"))})</span>' if t.get("from") and t.get("to")
+    # 앞·뒤를 두 덩어리로 묶어요. 한 덩어리면 모바일(390폭)에서 오른쪽으로 넘쳐 잘려요
+    move = (f'<span><span class="nw">{E(t.get("from_months", "앞 3달"))} {eok(t["from"])} →</span> <span class="nw">{E(t.get("to_months", "최근 3달"))} {eok(t["to"])} ({sgn(t.get("change_pct"))})</span></span>' if t.get("from") and t.get("to")
             else f'<span class="nw">마지막 달 {eok(jpts[-1][1])} ({ym(jpts[-1][0])})</span>')
     return (f'<div class="jstrip"><p><b>전세 새 계약 중위</b>{move}'
             f'<span class="nw">갱신 계약 뺌, 전세끼리 눈금</span></p>'
@@ -175,15 +176,16 @@ def candidate(c, rng=None):
 def vol_sub(v, monthly=None):
     """거래량 칸 아랫줄: 직전 6개월 건수, 최근 달이 신고 기한 안이면 신고 끝난 달끼리 비교한 증감도.
     거래 수엔 직거래도 들어 있어서, 시세 계산에 쓴 중개거래가 더 적으면 그 수를 앞에 붙여요."""
-    sub = "직전 6개월 자료 없음" if v.get("prev6m") is None else f'<span class="nw">직전 6개월 {v["prev6m"]}건</span>'
+    lines = ["직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건']
     recent = (monthly or [])[-6:]
     if v.get("last6m") is not None and len(recent) == 6 and all("n" in m for m in recent):
         broker = sum(m["n"] for m in recent)
-        if broker < v["last6m"]: sub = f'<span class="nw">중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건</span> · ' + sub
+        if broker < v["last6m"]: lines.insert(0, f'중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건')
     st = v.get("settled") or {}
     if st.get("change_pct") is not None:
-        sub += f' · <span class="nw">신고 끝난 달 기준 {sgn(st["change_pct"])}</span>'
-    return sub
+        lines.append(f'신고 끝난 달 기준 {sgn(st["change_pct"])}')
+    # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요
+    return "".join(f'<span class="ln">{x}</span>' for x in lines)
 
 COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
 
