@@ -2803,6 +2803,17 @@ check("R246 모호 지역 시·도 붙이기 예", "시·도까지 붙여" in st
 
 _sit247 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R247 청약 잔금대출 공고일 경과조치(10·15 전 공고는 예전 규정 가능)", "2025-10-15까지" in _sit247 and "중도금 대출 은행에 확인" in _sit247 and "https://www.fsc.go.kr/po020201/85466" in (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+# R248 코드 품질: 동 없는 곳이 먼저여도 --dong 안내에 실제 동 이름 · 금리·환율 하루 캐시 한 함수(_daily)
+_wl248 = [{"area": "마포구", "apt": "현대", "size": 84}, {"area": "마포구", "apt": "현대", "size": 59, "dong": "아현동"}]
+try: _wt.remove_items(_wl248, "현대"); check("R248 동 없는 곳 먼저 → --dong 아현동", False)
+except SystemExit as e: check("R248 동 없는 곳 먼저 → --dong 아현동", "--dong 아현동처럼" in str(e))
+with _tf.TemporaryDirectory() as _h:
+    _oc = _rs177.CACHE_DIR; _rs177.CACHE_DIR = pathlib.Path(_h); _ou = _rs177.urllib.request.urlopen
+    (_rs177.CACHE_DIR / "fx_usd.json").write_text('{"krw": "x"}', encoding="utf-8")
+    _rs177.urllib.request.urlopen = lambda *a, **k: contextlib.nullcontext(io.BytesIO(b'{"StatisticSearch":{"row":[{"TIME":"20261211","DATA_VALUE":"1319.6"}]}}'))
+    try: check("R248 모양 깨진 환율 캐시는 새로 받음", _rs177.get_fx("usd")["krw"] == 1319.6 and "stale" not in _rs177.get_fx("usd"))
+    finally: _rs177.urllib.request.urlopen = _ou; _rs177.CACHE_DIR = _oc
+check("R248 금리·환율 캐시 처리 한 곳", (_root / "scripts" / "rates.py").read_text(encoding="utf-8").count("접속하지 못했어요") == 1)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

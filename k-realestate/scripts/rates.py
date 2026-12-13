@@ -35,28 +35,33 @@ def latest(stat, item, cycle="M"):
     last = max(rows, key=lambda r: r["TIME"])
     return {"value": float(str(last["DATA_VALUE"]).replace(",", "")), ("date" if cycle == "D" else "month"): last["TIME"]}
 
-def _cached(cf):
-    """캐시 파일의 금리(모양이 맞을 때만). 깨졌으면 None."""
+def _read_cache(cf, valid):
+    """캐시 파일 JSON(valid(j)가 참일 때만). 없거나 깨졌거나 모양이 다르면 None(새로 받는다)."""
     try: j = json.loads(cf.read_text(encoding="utf-8"))
     except (ValueError, OSError): return None
-    ok = isinstance(j, dict) and all(isinstance(j.get(k), dict) and isinstance(j[k].get("value"), (int, float)) for k in SERIES)
-    return j if ok else None
+    return j if isinstance(j, dict) and valid(j) else None
 
-def get_rates():
-    """하루 캐시. 하루 지난 캐시는 새로 받고, 접속이 안 되면 그 지난 값을 stale=True로 돌려준다
-    (몇 달 전 고정 기본값보다 어제 조회한 값이 실제 금리에 가깝다)."""
-    cf = CACHE_DIR / "rates.json"
-    old = _cached(cf) if cf.exists() else None   # 깨진 캐시는 무시하고 새로 받는다
+def _daily(cf, valid, fetch):
+    """하루 캐시. 하루 지난 캐시는 fetch()로 새로 받고, 접속이 안 되면 그 지난 값을 stale=True로 돌려준다
+    (몇 달 전 고정 기본값보다 어제 조회한 값이 실제 금리·환율에 가깝다). 금리·환율 공통."""
+    old = _read_cache(cf, valid)
     if old and (datetime.datetime.now().timestamp() - cf.stat().st_mtime) < 86400: return old
-    try: out = {k: latest(*v) for k, v in SERIES.items()}
+    try: out = fetch()
     except RatesError:
         if old: return {**old, "stale": True}
         raise
     except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError) as e:   # URLError·타임아웃은 OSError, 응답 도중 끊김은 HTTPException
         if old: return {**old, "stale": True}
         raise RatesError("한국은행에 접속하지 못했어요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 주세요") from e
-    save_cache(cf, json.dumps(out))
+    save_cache(cf, json.dumps(out, ensure_ascii=False))
     return out
+
+def _rates_ok(j):
+    return all(isinstance(j.get(k), dict) and isinstance(j[k].get("value"), (int, float)) for k in SERIES)
+
+def get_rates():
+    """주담대 평균금리·기준금리(하루 캐시, 접속 실패 때는 지난 값 stale)."""
+    return _daily(CACHE_DIR / "rates.json", _rates_ok, lambda: {k: latest(*v) for k, v in SERIES.items()})
 
 def fx_code(word):
     """「USD」「달러」「$」 → usd. 모르는 통화면 None."""
@@ -66,23 +71,11 @@ def fx_code(word):
 def get_fx(code):
     """통화 하나의 최근 영업일 매매기준율(하루 캐시, 접속 실패 때는 지난 값 stale)."""
     item, name, unit = FX[code]
-    cf = CACHE_DIR / f"fx_{code}.json"
-    try: old = json.loads(cf.read_text(encoding="utf-8")) if cf.exists() else None
-    except (ValueError, OSError): old = None
-    if not (isinstance(old, dict) and isinstance(old.get("krw"), (int, float)) and old.get("date")): old = None
-    if old and (datetime.datetime.now().timestamp() - cf.stat().st_mtime) < 86400: return old
-    try: v = latest("731Y001", item, "D")
-    except RatesError:
-        if old: return {**old, "stale": True}
-        raise
-    except (OSError, http.client.HTTPException, ValueError, KeyError, IndexError, TypeError) as e:
-        if old: return {**old, "stale": True}
-        raise RatesError("한국은행에 접속하지 못했어요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 주세요") from e
-    d = v["date"]
-    out = {"currency": code.upper(), "name": name, "unit": unit, "krw": v["value"], "date": f"{d[:4]}-{d[4:6]}-{d[6:]}",
-           "source": f"한국은행 경제통계시스템(ECOS) 원/{name} 매매기준율"}
-    save_cache(cf, json.dumps(out, ensure_ascii=False))
-    return out
+    def fetch():
+        v = latest("731Y001", item, "D"); d = v["date"]
+        return {"currency": code.upper(), "name": name, "unit": unit, "krw": v["value"], "date": f"{d[:4]}-{d[4:6]}-{d[6:]}",
+                "source": f"한국은행 경제통계시스템(ECOS) 원/{name} 매매기준율"}
+    return _daily(CACHE_DIR / f"fx_{code}.json", lambda j: isinstance(j.get("krw"), (int, float)) and bool(j.get("date")), fetch)
 
 def convert(fx, amount):
     """외화 금액 → 원·만원(스크립트 입력용, 만원은 반올림). 숫자는 「대략」으로 말할 것."""

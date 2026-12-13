@@ -113,8 +113,8 @@ def remove_items(items, name, size=None, area=None, dong=None):
     같은 이름이 다른 지역·동에 둘 이상이고 area·dong이 없으면 어느 쪽인지 묻는다(한꺼번에 몰래 빼지 않게).
     → (남길 목록, 뺀 목록). 없으면 지금 목록이나 그 단지의 평형을 알려주며 끝낸다."""
     name = name.strip()
-    pool = [x for x in items if (not area or same_region(area, x["area"])) and (not dong or same_dong(dong, x.get("dong")))]
     if not items: raise SystemExit(EMPTY_MSG)   # 빈 목록에서 remove 래미안: 「에는 감시 중인…」처럼 이름 없는 문장이 되지 않게
+    pool = [x for x in items if (not area or same_region(area, x["area"])) and (not dong or same_dong(dong, x.get("dong")))]
     if not pool:
         where = " ".join(w for w in (area, dong) if w)
         raise SystemExit(f"{where}에는 감시 중인 단지가 없어요. 지금 목록: " + (", ".join(label(x) for x in items) or "비어 있음"))
@@ -131,16 +131,20 @@ def remove_items(items, name, size=None, area=None, dong=None):
     if not gone:
         raise SystemExit(f"{name} {size:g}㎡는 감시 목록에 없어요. 감시 중인 평형: "
                          + ", ".join(f'{x["size"]:g}㎡' for x in same))
+    if not (area or dong): ask_which_place(items, gone, name)
+    return [x for x in items if x not in gone], gone
+
+def ask_which_place(items, gone, name):
+    """뺄 단지가 다른 지역·동 여러 곳에 걸치면(지역 이름이 달라도 같은 구면 한 곳) 어느 쪽인지 묻고 끝낸다."""
     places = []
-    for x in gone:   # 같은 이름이 다른 지역·동에 있으면 어느 쪽인지(지역 이름이 달라도 같은 구면 한 곳)
+    for x in gone:
         if not any(same_region(x["area"], a) and x.get("dong") == d for a, d in places): places.append((x["area"], x.get("dong")))
-    if len(places) > 1 and not (area or dong):
+    if len(places) > 1:
         diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
         hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
-                else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
+                else f'remove {name} --dong {next(d for _, d in places if d)}처럼 동을 붙여')   # 동 없는 곳이 먼저여도 실제 동 이름으로
         raise SystemExit(f"'{name}'{josa(name, '이', '가')} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
                          f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {items.index(gone[0]) + 1}처럼 빼도 돼요)")
-    return [x for x in items if x not in gone], gone
 
 def save_items(items):
     _write(CFG, json.dumps(items, ensure_ascii=False, indent=1), "관심 단지 목록")
