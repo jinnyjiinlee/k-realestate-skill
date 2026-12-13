@@ -164,13 +164,15 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                  if want_area and abs(area - want_area) > SAME_SIZE_M2 else None)
     ms = months_back(months)
     price = price_block(mine_a, ms)
-    rents = collect("rent", code, 6)
+    try: rents, rent_err = collect("rent", code, 6), None
+    except SystemExit as e: rents, rent_err = [], str(e)   # 전월세 API 미신청·접속 끊김: 매매 진단은 살리고 전세만 비운다
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong, "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
             "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for a, r in areas[:6]],
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
-            "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
-                                   {r.get("aptSeq") for r in mine if r.get("aptSeq")}),
+            "jeonse": {**jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
+                                      {r.get("aptSeq") for r in mine if r.get("aptSeq")}),
+                       **({"error": f"전세 자료를 못 받아 전세가율은 비워 뒀어요. 이유: {rent_err}"} if rent_err else {})},
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),
             **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),

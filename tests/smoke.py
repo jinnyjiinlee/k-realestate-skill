@@ -708,6 +708,45 @@ check("R41 용어 건축물대장·갱신요구권·주기형", all(f"**{w}" in 
 check("R41 타임라인 세입자 확인이 용어를 가리킴", "「계약갱신요구권」" in _ct41 and "가처분" in _gl41)
 check("R41 토허 시행일 10-20", "2025-10-20부터" in _pr41 and "2025-10-15 서울 전역" not in _pr41)
 
+# R42 에러·예외: 전월세만 실패해도 매매 진단은 살림, 관심 목록 모양 깨짐, 빈 후보 리포트, 평 단위 --size, 갈아타기 빚 초과 문구
+_ym42 = _rt.months_back(1)[0]
+_tr42 = [{"aptNm": "가", "umdNm": "동", "excluUseAr": "84.9", "dealYear": _ym42[:4], "dealMonth": _ym42[4:], "dealDay": str(d), "floor": "5",
+          "dealAmount": "100,000", "dealingGbn": "중개거래", "cdealType": " ", "buildYear": "2010", "ym": _ym42} for d in (1, 2, 3)]
+def _col42(kind, *a, **k):
+    if kind == "rent": raise SystemExit("공공데이터포털이 인증키를 받아주지 않았어요")
+    return _tr42
+_oc, _ol = _an.collect, _an.locate_complex
+_an.collect, _an.locate_complex = _col42, (lambda *a: ("11440", "서울특별시 마포구"))
+try:
+    _a42 = _an.analyze("마포구", "가", 84, months=3)
+    check("R42 전월세 실패해도 매매 진단", _a42.get("apt") == "가" and _a42["price"]["recent_median"] == 100000
+          and "인증키" in _a42["jeonse"].get("error", "") and _a42["jeonse"]["n"] == 0)
+finally: _an.collect, _an.locate_complex = _oc, _ol
+with _tf.TemporaryDirectory() as _h:
+    _cf = pathlib.Path(_h) / ".config" / "k-realestate"; _cf.mkdir(parents=True)
+    for _bad in ('[{"apt": "x"}]', '{}', '"x"'):
+        (_cf / "watch.json").write_text(_bad, encoding="utf-8")
+        _r = _run("watch.py", "list", home=_h)
+        check(f"R42 watch.json 모양 깨짐 {_bad}", _r.returncode != 0 and "깨졌어요" in _r.stderr and "Traceback" not in _r.stderr)
+    (_cf / "watch.json").write_text("[]", encoding="utf-8")
+    _r = _run("watch.py", "add", "마포구", " ", "84", home=_h)
+    check("R42 watch add 빈 단지명 거절", _r.returncode != 0 and "비우지" in _r.stderr and (_cf / "watch.json").read_text() == "[]")
+    _sp42 = pathlib.Path(_h) / "s.json"
+    _sp42.write_text('{"title": "t", "date": "2026-12-13", "candidates": []}', encoding="utf-8")
+    _r = _run("report.py", str(_sp42), str(pathlib.Path(_h) / "r.html"))
+    check("R42 report 빈 후보 거절", _r.returncode != 0 and "비어 있어요" in _r.stderr)
+    _sp42.write_text('{"title": "t", "date": "2026-12-13", "candidates": [{"name": "a", "analysis": {"error": "못 찾음"}}]}', encoding="utf-8")
+    _r = _run("report.py", str(_sp42), str(pathlib.Path(_h) / "r.html"))
+    check("R42 report 오류 후보는 오류 내용까지", _r.returncode != 0 and "(못 찾음)" in _r.stderr)
+import find as _fd42
+check("R42 find --size 34평", 84 <= _fd42.size_arg("34평") <= 85 and _fd42.size_arg("84㎡") == 84)
+_r = _run("find.py", "--max", "9억", "--areas", "마포구", "--size", "넓은거")
+check("R42 find --size 못 읽음 한 줄", _r.returncode == 2 and "34평처럼" in _r.stderr and "Traceback" not in _r.stderr)
+_n42 = budget.sale_plan(50000, 70000, 30000)["note"]
+check("R42 갈아타기 빚 초과 문구", "모자라요" in _n42 and "20,220만원" in _n42 and "갚을 돈이 남아요" not in _n42)
+_wt.STATE = pathlib.Path(_tf.mkdtemp()) / "st.json"; _wt.STATE.write_text("[1, 2]")
+check("R42 watch_state가 목록이어도 빈 기준", _wt.load_state() == {})
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

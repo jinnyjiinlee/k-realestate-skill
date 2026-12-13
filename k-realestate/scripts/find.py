@@ -3,7 +3,9 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import json, statistics, itertools
+import argparse
 from common import KoParser, man, num
+from analyze import parse_area
 from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 from analyze import age_stage
@@ -27,6 +29,11 @@ def scan(code, name, size):
                     **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out
 
+def size_arg(s):
+    """argparse용 전용면적: analyze와 같이 84, 84㎡, 34평 모두 받는다."""
+    try: return parse_area(s)
+    except SystemExit as e: raise argparse.ArgumentTypeError(str(e))
+
 def interleave(lists):
     """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
     return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
@@ -36,7 +43,7 @@ if __name__ == "__main__":
                   example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
     ap.add_argument("--max", type=man, required=True, metavar="만원", help="예산(살 수 있는 최대 가격). 9억처럼 써도 돼요")
     ap.add_argument("--areas", required=True, metavar="지역들", help='찾을 시군구, 쉼표로 구분. 예: "은평구,서대문구"')
-    ap.add_argument("--size", type=num, default=84, metavar="㎡", help="전용면적(기본 84, ±5㎡까지 같은 평형)")
+    ap.add_argument("--size", type=size_arg, default=84, metavar="㎡", help="전용면적(기본 84, 34평처럼 써도 돼요. ±5㎡까지 같은 평형)")
     ap.add_argument("--min-ratio", type=num, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%)")
     ap.add_argument("--top", type=int, default=12, metavar="개", help="최대 몇 곳 보여줄지(기본 12)")
     a = ap.parse_args()

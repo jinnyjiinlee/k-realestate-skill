@@ -114,7 +114,7 @@ def candidate(c, rng=None):
     <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} ({p.get("peak_when") or "-"})</em></div>
-    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else "최근 6개월 전세 거래 없음"}</em></div>
+    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [], rng=rng)}
@@ -176,7 +176,12 @@ if __name__ == "__main__":
            if not isinstance(c, dict) or not isinstance(c.get("analysis"), dict) or "error" in c["analysis"]
            or not all(k in c["analysis"] for k in ("region", "apt", "area_m2", "price"))]
     if not isinstance(spec["candidates"], list): raise SystemExit("spec의 candidates는 후보 목록([ ... ])이어야 해요. 형식은 templates/spec_example.json을 보세요")
-    if bad: raise SystemExit(f"{bad[0]}번째 후보의 analysis가 비었거나 오류 결과예요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요")
+    if not spec["candidates"]: raise SystemExit("spec의 candidates가 비어 있어요. analyze.py로 본 후보를 1곳 이상 넣어 주세요")
+    if bad:
+        c = spec["candidates"][bad[0] - 1]
+        err = c["analysis"].get("error") if isinstance(c, dict) and isinstance(c.get("analysis"), dict) else None
+        raise SystemExit(f"{bad[0]}번째 후보의 analysis가 " + (f"오류 결과예요({err}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
+                         if err else "비었거나 일부만 있어요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요"))
     try: html = render(spec)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
         what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""

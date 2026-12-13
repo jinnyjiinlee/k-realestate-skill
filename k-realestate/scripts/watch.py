@@ -22,8 +22,9 @@ def state_key(it):
 
 def load_state():
     """지난 확인 기준. 파일이 없거나 깨졌으면 빈 기준(이번엔 기준만 다시 저장)."""
-    try: return json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
-    except ValueError: return {}
+    try: st = json.loads(STATE.read_text(encoding="utf-8")) if STATE.exists() else {}
+    except (ValueError, OSError): return {}
+    return st if isinstance(st, dict) else {}
 
 def save_state(st):
     STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
@@ -76,7 +77,9 @@ if __name__ == "__main__":
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명>       → 감시 그만하기")
     try: items = json.loads(CFG.read_text(encoding="utf-8")) if CFG.exists() else []
-    except ValueError: raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
+    except ValueError: items = None
+    if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
+        raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd not in ("", "add", "list", "remove"): raise SystemExit(USAGE)
     if cmd == "list":
@@ -90,7 +93,9 @@ if __name__ == "__main__":
         print("감시 해제:", sys.argv[2]); sys.exit()
     if cmd == "add":
         if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
-        it = {"area": sys.argv[2], "apt": sys.argv[3], "size": parse_area(sys.argv[4])}
+        if not sys.argv[2].strip() or not sys.argv[3].strip():
+            raise SystemExit("지역과 단지 이름을 비우지 말고 넣어 주세요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84")
+        it = {"area": sys.argv[2].strip(), "apt": sys.argv[3].strip(), "size": parse_area(sys.argv[4])}
         if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):
             print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
         try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다

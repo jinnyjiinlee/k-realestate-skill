@@ -91,7 +91,8 @@ def sale_plan(sell_price, sell_loan, other_cash):
         out["tax_note"] = (f"판 값이 {R['one_home_tax_free_cap'] // 10000}억을 넘어서 넘는 부분에 양도세가 붙을 수 있어요. "
                            "보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
     if net < 0:
-        out["note"] = "남은 대출과 보증금이 매도가보다 많아서 집을 팔아도 갚을 돈이 남아요. 매도가나 남은 대출을 다시 확인해 주세요"
+        out["note"] = (f"남은 대출·보증금과 중개보수가 매도가보다 많아서 집을 팔아도 {-net:,}만원이 모자라요. "
+                       "모자란 돈은 다른 현금(--cash)에서 뺐어요. 매도가나 남은 대출이 맞는지 다시 확인해 주세요")
     return out
 
 def loan_limit(price, a):
