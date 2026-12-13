@@ -11,7 +11,13 @@
     "https://www.newsis.com/view/NISX20260630_0003689513",
     "https://www.ytn.co.kr/_ln/0102_202606300901021774",
     "https://www.ebn.co.kr/news/articleView.html?idxno=1734363",
-    "https://www.thepublic.kr/news/articleView.html?idxno=322023"
+    "https://www.thepublic.kr/news/articleView.html?idxno=322023",
+    "https://www.news1.kr/finance/general-finance/6382357",
+    "https://www.ddaily.co.kr/page/view/2026121015592395375",
+    "https://www.dailian.co.kr/news/view/1677858",
+    "https://view.asiae.co.kr/article/2026010111292517317",
+    "https://www.mt.co.kr/policy/2026/08/26/2026082609464888048",
+    "https://news.nate.com/view/20261209n09903"
   ],
   "regulated_codes_prefix": [
     "11"
@@ -64,7 +70,7 @@
     "capital_or_regulated": 3.0,
     "other": 0.75
   },
-  "land_permit_note": "토지거래허가구역은 2년 실거주 의무, 전세 끼고 매수 불가. 지정기간: 서울 전역·경기 12곳은 2026-12-31까지(연장 여부 12월 결정, 확인 필요), 동탄·기흥·구리는 2027-12-31까지.",
+  "land_permit_note": "토지거래허가구역은 2년 실거주 의무, 전세 끼고 매수 불가. 지정기간: 서울 전역·경기 12곳은 2026-12-31까지(국토부가 재지정 여부를 지자체에 묻는 중, 2026-12-13 기준 결정 전이라 확인 필요), 동탄·기흥·구리는 2027-12-31까지.",
   "default_rate_pct": 4.2,
   "default_term_years": 30,
   "acq_tax_first_home_relief_cap": 200,
@@ -104,5 +110,8 @@
   "one_home_tax_free_cap": 120000,
   "ltv_note": "생애최초: 수도권·규제지역 70%(6·27로 80→70, 10·15에도 유지), 지방 비규제 80%. 일반: 규제 40%, 비규제 70%.",
   "regulated_note": "규제지역(조정대상·투기과열): 서울 전역·경기 12곳(2025-10-16) + 화성 동탄구·용인 기흥구·구리(2026-07-01).",
-  "stress_note": "지방(수도권·규제지역 밖)은 스트레스 DSR 2단계(1.5%×50%=0.75%p)를 2027-06-30까지 유지(2026-12-10 금융위 가계부채 점검회의). 수도권·규제지역은 3단계(하한 3%p)."
+  "stress_note": "지방(수도권·규제지역 밖)은 스트레스 DSR 2단계(1.5%×50%=0.75%p)를 2027-06-30까지 유지(2026-12-10 금융위 가계부채 점검회의). 수도권·규제지역은 3단계(하한 3%p).",
+  "acq_relief_note": "생애최초 취득세 감면: 12억 이하 200만원 한도(계산에 쓰는 값). 인구감소지역 집은 300만원(2026-01-01부터). 40세 미만 300만원 확대·주거용 오피스텔 포함은 2026-08-26 정부 개편안이라 국회 통과 전까지 계산에 안 넣음.",
+  "bank_capital_note": "2026-12-10 금융위: 2027년 1분기부터 대출 4억 초과+DSR 35% 초과, 15억 이하 LTV 60% 초과, 15억 초과 LTV 40% 초과 주담대에 은행 위험가중치 2~4배. 한도(LTV·DSR) 자체는 그대로지만 금리·심사가 깐깐해질 수 있음.",
+  "risk_weight_loan_over": 40000
 }

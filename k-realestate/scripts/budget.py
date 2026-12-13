@@ -139,7 +139,22 @@ def report(a, region_name=""):
                     "shortfall": max(0, round(need - loan - a.cash)),
                     "monthly_payment": round(monthly_payment(min(loan, max(0, need - a.cash)), a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})
+        if a.first and a.price <= 120000:
+            out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
+                                      "인구감소지역 집이면 300만 원까지 깎여요. 신고 전에 구청에 확인하세요")
+        if bank_note := risk_weight_note(a.price, min(loan, max(0, need - a.cash)), a):
+            out["bank_note"] = bank_note
     return out
+
+def risk_weight_note(price, borrow, a):
+    """2027년 1분기부터 은행 위험가중치가 오르는 주담대(금융위 2026-12-10)면 안내 한 줄. 한도 계산은 그대로"""
+    if borrow <= 0: return None
+    high_ltv = borrow / price > (0.6 if price <= 150000 else 0.4)
+    dsr = (a.debt_yearly + monthly_payment(borrow, a.rate, a.years) * 12) / a.income if a.income > 0 else 1
+    if not high_ltv and not (borrow > R["risk_weight_loan_over"] and dsr > 0.35): return None
+    why = "집값의 60%를 넘게 빌리면" if high_ltv and price <= 150000 else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
+    return (f"{why} 2027년 1분기부터 은행 부담이 커져서 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
+            "한도 규칙은 그대로니 은행 사전심사에서 금리를 꼭 비교하세요")
 
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",

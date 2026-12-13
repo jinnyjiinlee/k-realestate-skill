@@ -444,5 +444,16 @@ _sp = _j.loads(_j.dumps(_spec)); _sp["candidates"][0]["analysis"]["volume"] = {"
 _h = render(_sp)
 check("R23 리포트 거래 수 모르면 None건 대신 -", "None" not in _h and "<b>-</b>" in _h)
 
+# R24 대출·세금 최신성: 생애최초 감면 안내·은행 위험가중치 안내(금융위 2026-12-10)
+_r = budget.report(ns(cash=20000, income=8000, region="", first=True, price=50000))
+check("R24 생애최초 12억 이하면 감면 안내(300만 언급)", "300만" in _r.get("acq_relief_note", ""))
+check("R24 12억 넘으면 감면 안내 없음", "acq_relief_note" not in budget.report(ns(cash=10000, income=15000, region="41135", first=True, price=140000)))
+check("R24 LTV 80%면 bank_note", "60%" in (_r.get("bank_note") or ""))
+check("R24 낮은 LTV·DSR이면 bank_note 없음", "bank_note" not in budget.report(ns(cash=30000, income=20000, region="41135", price=110000)))
+_rw = lambda price, borrow, **k: budget.risk_weight_note(price, borrow, ns(**k))
+check("R24 4억 넘고 DSR 35% 넘으면 안내", "4억" in (_rw(200000, 45000, income=7000) or "") and _rw(200000, 45000, income=99999) is None)
+check("R24 15억 초과는 LTV 40% 기준", "15억" in (_rw(160000, 70000, income=99999) or "") and _rw(160000, 60000, income=99999) is None)
+check("R24 loan_rules 메모·용어집 감면 300만 일치", "300만원" in budget.R["acq_relief_note"] and "300만 원까지" in _gt)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
