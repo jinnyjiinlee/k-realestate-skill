@@ -1,6 +1,7 @@
-"""K-부동산 스킬 50 시나리오 회귀 테스트. usage: python3 run50.py [시작번호]"""
+"""K-부동산 스킬 50 시나리오 종단 테스트(실제 공공데이터 호출).
+usage: python3 tests/run50.py [--from 1] [--only 1,5,16]   → 끝에 「이슈 N건」 출력, 이슈 있으면 종료코드 1"""
 import json, subprocess, sys, pathlib, time
-S = pathlib.Path.home() / ".claude/skills/k-realestate/scripts"
+S = pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "scripts"
 OUT = pathlib.Path(__file__).parent / "results"; OUT.mkdir(exist_ok=True)
 # (설명, 현금, 연소득, 지역, 생애최초, 평형)
 CASES = [
@@ -37,9 +38,12 @@ def run(args, timeout=240):
 def js(o):
     try: return json.loads(o)
     except Exception: return None
-start = int(sys.argv[1]) if len(sys.argv) > 1 else 1
+argv = sys.argv[1:]
+start = int(argv[argv.index("--from") + 1]) if "--from" in argv else 1
+only = {int(x) for x in argv[argv.index("--only") + 1].split(",")} if "--only" in argv else None
+total = 0
 for i, (desc, cash, inc, reg, first, size) in enumerate(CASES, 1):
-    if i < start: continue
+    if i < start or (only and i not in only): continue
     r = {"i": i, "desc": desc, "issues": []}
     code = subprocess.run([sys.executable, "-c", f"from rt import resolve_sgg, AmbiguousRegion; import json\ntry: print(json.dumps(resolve_sgg({reg!r})))\nexcept AmbiguousRegion as e: print(json.dumps({{'ambiguous': str(e), 'cands': e.cands}}))"], cwd=S, capture_output=True, text=True)
     hits = js(code.stdout) or []
@@ -47,6 +51,7 @@ for i, (desc, cash, inc, reg, first, size) in enumerate(CASES, 1):
     if isinstance(hits, dict):
         r["note"] = "모호/없음 → 후보 안내(정상): " + hits["ambiguous"]
         if not hits["cands"] and desc != "없는 지역": r["issues"].append("지역 못 찾음")
+        total += len(r["issues"])
         (OUT/f"{i:02d}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1)); print(i, desc, r["note"][:80], r["issues"], flush=True); continue
     c = hits[-1][0] if "동탄" in desc else hits[0][0]
     b = ["budget.py", "--cash", str(cash), "--income", str(inc), "--region", c, "--rate", "4.98"] + (["--first"] if first else [])
@@ -82,5 +87,8 @@ for i, (desc, cash, inc, reg, first, size) in enumerate(CASES, 1):
                 rm = pr.get("recent_median")
                 if rm and abs(rm - top["median"]) / top["median"] > 0.25: r["issues"].append(f"find중위 {top['median']} vs analyze {rm} 25%+ 차이")
                 if aj.get("area_m2") != top.get("area_m2"): r["issues"].append(f"평형 불일치 find {top.get('area_m2')} vs analyze {aj.get('area_m2')}")
+    total += len(r["issues"])
     (OUT/f"{i:02d}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
     print(i, desc, mp, r.get("note", len(r.get("find") or [])), r["issues"], flush=True)
+print(f"이슈 {total}건")
+sys.exit(1 if total else 0)
