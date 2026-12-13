@@ -19,7 +19,9 @@ RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"
 class AmbiguousRegion(Exception):
     def __init__(self, query, cands, note=""):
         self.cands = cands
-        msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])) if cands else f"'{query}' 지역을 못 찾았어요"
+        if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
+        elif cands: msg = f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
+        else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
         super().__init__(msg + (f" ({note})" if note else ""))
 
 def _tokens(query):
@@ -58,8 +60,9 @@ def find_sgg(query):
 
 def resolve_sgg(query):
     """한 지역(또는 한 시의 여러 구)으로 정해지면 [(코드, 이름)], 서로 다른 곳이 섞이면 AmbiguousRegion."""
-    hits = find_sgg(query)
     toks = _tokens(query)
+    if not toks: raise AmbiguousRegion(query, [])
+    hits = find_sgg(query)
     if not hits: raise AmbiguousRegion(query, [])
     if toks == ["광주"]:
         hits = hits + [(c, n) for c, n in find_sgg("전남광주통합특별시") if c[:2] == "12" and n.endswith("구")]
@@ -89,7 +92,11 @@ def fetch(kind, sgg_code, ym):
     while True:
         j = call_json(EP[kind], {"LAWD_CD": sgg_code, "DEAL_YMD": ym, "numOfRows": 1000,
                                  "pageNo": page, "_type": "json"}, cache_days=cache if ym != this_month else 0.5)
-        body = j["response"]["body"]
+        res = j.get("response") if isinstance(j, dict) else None
+        if not isinstance(res, dict) or "body" not in res:
+            h = (res or {}).get("header") or {}
+            raise SystemExit(f"공공데이터포털이 실거래 자료 대신 오류를 돌려줬어요({h.get('resultMsg') or '사유 없음'}). 잠시 뒤 다시 해 주세요")
+        body = res["body"]
         got = body.get("items") or {}
         got = got.get("item", []) if isinstance(got, dict) else []
         items += got if isinstance(got, list) else [got]
@@ -134,8 +141,11 @@ if __name__ == "__main__":
         except ValueError as e: raise SystemExit(str(e))
         sys.exit()
     area, apt = sys.argv[1], sys.argv[2]
-    n = int(sys.argv[3]) if len(sys.argv) > 3 else 36
-    cands = find_sgg(area)
+    n = sys.argv[3] if len(sys.argv) > 3 else "36"
+    if not n.isdigit() or not 1 <= int(n) <= 120: raise SystemExit("개월 수는 1~120 사이 숫자로 넣어 주세요. 예: python3 rt.py 마포 래미안 24")
+    n = int(n)
+    cands = find_sgg(area) if area.strip() else []
+    if not cands: raise SystemExit(str(AmbiguousRegion(area, [])))
     print("지역 후보:", cands[:8])
     code = cands[0][0]
     rows = collect("trade", code, n)

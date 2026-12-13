@@ -37,9 +37,15 @@ if __name__ == "__main__":
     ap.add_argument("--size", type=float, default=84); ap.add_argument("--min-ratio", type=float, default=0.75)
     ap.add_argument("--top", type=int, default=12)
     a = ap.parse_args(); a.any_price = False
+    if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
+    if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")
+    if not 0 <= a.min_ratio <= 1: raise SystemExit("--min-ratio는 0~1 사이로 넣어 주세요. 예: 0.75 = 예산의 75%~100% 단지")
+    if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
+    areas = [q.strip() for q in a.areas.split(",") if q.strip()]
+    if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     res, hits_all = [], []
-    for q in a.areas.split(","):
-        try: hits = resolve_sgg(q.strip())
+    for q in areas:
+        try: hits = resolve_sgg(q)
         except AmbiguousRegion as e:
             print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False)); raise SystemExit(2)
         hits_all += hits

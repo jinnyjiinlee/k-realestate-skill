@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import json, os, pathlib, time, urllib.error, urllib.parse, urllib.request, hashlib
+import json, os, pathlib, re, time, urllib.error, urllib.parse, urllib.request, hashlib
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -24,6 +24,21 @@ def key_error(url):
     return (f"공공데이터포털이 인증키를 받아주지 않았어요. data.go.kr에서 「{name}」 활용신청을 했는지 확인해 주세요. "
             "신청 직후 1~2시간은 승인이 반영 안 될 수 있어요. 키는 마이페이지 → 개인 API 인증키에서 다시 복사해 넣으면 돼요")
 
+QUOTA_MSG = ("공공데이터포털 하루 호출 한도를 다 썼어요. 내일 다시 하거나, 같은 단지는 캐시가 있어 바로 나오니 "
+             "이미 본 단지부터 이어서 봐 주세요")
+
+def api_error(url, text):
+    """공공데이터포털 오류 응답(OpenAPI_ServiceResponse·resultCode≠000)이면 사용자용 한 줄, 정상이면 None."""
+    head = text[:600]
+    if "LIMITED_NUMBER_OF_SERVICE_REQUESTS" in head or re.search(r'returnReasonCode"?\s*[:>]\s*"?22\b', head):
+        return QUOTA_MSG
+    if any(k in head for k in ("SERVICE_KEY_IS_NOT_REGISTERED", "SERVICE_ACCESS_DENIED", "UNREGISTERED_IP", "DEADLINE_HAS_EXPIRED")):
+        return key_error(url)
+    if "OpenAPI_ServiceResponse" in head or "SERVICE ERROR" in head:
+        m = re.search(r'(?:returnAuthMsg|errMsg)"?\s*[:>]\s*"?([^"<]+)', head)
+        return f"공공데이터포털이 오류를 돌려줬어요({m.group(1).strip() if m else '사유 없음'}). 잠시 뒤 다시 해 주세요"
+    return None
+
 def _get(url, params, retries=3):
     q = urllib.parse.urlencode({"serviceKey": service_key(), **params}, safe="%")
     for i in range(retries):
@@ -33,11 +48,13 @@ def _get(url, params, retries=3):
                 text = r.read().decode("utf-8")
         except urllib.error.HTTPError as e:
             if e.code in (401, 403): raise SystemExit(key_error(url))
+            if e.code == 429: raise SystemExit(QUOTA_MSG)
             if last: raise SystemExit(f"공공데이터포털이 지금 응답하지 않아요(HTTP {e.code}). 잠시 뒤 다시 해 주세요")
         except (urllib.error.URLError, OSError):
             if last: raise SystemExit("공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
         else:
-            if "SERVICE_KEY_IS_NOT_REGISTERED" in text or "SERVICE ERROR" in text[:300]: raise SystemExit(key_error(url))
+            err = api_error(url, text)
+            if err: raise SystemExit(err)
             return text
         time.sleep(2 * (i + 1))
 
@@ -46,9 +63,21 @@ def call_json(url, params, cache_days=None):
     key = hashlib.md5((url + json.dumps(params, sort_keys=True)).encode()).hexdigest()
     cf = CACHE_DIR / f"{key}.json"
     if cache_days and cf.exists() and time.time() - cf.stat().st_mtime < cache_days * 86400:
-        return json.loads(cf.read_text())
+        try: return json.loads(cf.read_text())
+        except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
     text = _get(url, params)
-    data = json.loads(text)
+    try: data = json.loads(text)
+    except ValueError:
+        raise SystemExit("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
     if cache_days:
         CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text)
     return data
+
+def int_opt(argv, name, default, lo, hi):
+    """argv에서 '--name 숫자'를 읽는다. 값이 없거나 숫자가 아니거나 범위 밖이면 친절한 한 줄로 끝낸다."""
+    if name not in argv: return default
+    i = argv.index(name)
+    v = argv[i + 1] if i + 1 < len(argv) else ""
+    if not v.isdigit() or not lo <= int(v) <= hi:
+        raise SystemExit(f"{name} 뒤에는 {lo}~{hi} 사이 숫자를 넣어 주세요. 예: {name} {default}")
+    return int(v)

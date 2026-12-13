@@ -3,6 +3,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import json, sys, statistics, datetime, re
+from common import int_opt
 from rt import collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion
 
 def med(xs): return statistics.median(xs) if xs else None
@@ -137,8 +138,9 @@ def parse_area(s):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
-    opt = lambda k: argv[argv.index(k) + 1] if k in argv else None
+    opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or not argv[i - 1].startswith("--"))]
-    if len(a) < 2: raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] [--months 36]')
-    r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int(opt("--months") or 36), opt("--dong"))
+    if len(a) < 2 or not a[1].strip(): raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] [--months 36]')
+    if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
+    r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
     print(json.dumps(r, ensure_ascii=False, indent=1))

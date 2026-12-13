@@ -134,6 +134,38 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "remove", "마포래미안푸르지오", home=_h); check("watch remove", "해제" in _r.stdout)
     _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", "사용법" in _r.stderr)
 
+# R6 에러·예외: 트레이스백 대신 한 줄 안내
+_q22 = '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"SERVICE ERROR","returnAuthMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR","returnReasonCode":"22"}}}'
+check("API 한도 초과 → 한도 안내", _cm.api_error("https://x/RTMSDataSvcAptTradeDev", _q22) == _cm.QUOTA_MSG)
+check("API 한도 초과(XML)", _cm.api_error("u", "<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnReasonCode>22</returnReasonCode>") == _cm.QUOTA_MSG)
+check("API 미등록 키 → 키 안내", "활용신청" in _cm.api_error("https://x/RTMSDataSvcAptRent", '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}}'))
+check("API 정상 응답은 통과", _cm.api_error("u", '{"response":{"header":{"resultCode":"000"},"body":{}}}') is None)
+class _R:
+    def __init__(s, t): s.t = t
+    def __enter__(s): return s
+    def __exit__(s, *a): pass
+    def read(s): return s.t.encode()
+_cm.urllib.request.urlopen = lambda *a, **k: _R("<html>점검 중</html>")
+try: _cm.call_json("https://x/y", {"a": 1}); check("HTML 응답 → 한 줄", False)
+except SystemExit as e: check("HTML 응답 → 한 줄", "읽지 못했어요" in str(e))
+finally: _cm.urllib.request.urlopen = _orig
+check("빈 지역 이름 안내", "비어 있어요" in str(AmbiguousRegion("", [])))
+for _args, _want in [(("analyze.py", "마포구", "래미안", "--months", "abc"), "1~120"),
+                     (("analyze.py", "마포구", "래미안", "--dong"), "동 이름"),
+                     (("subscription.py", "성남", "--months"), "1~36"),
+                     (("rt.py", "아틀란티스", "래미안"), "못 찾았어요"),
+                     (("find.py", "--max", "0", "--areas", "마포구"), "--max"),
+                     (("find.py", "--max", "90000", "--areas", ","), "--areas"),
+                     (("find.py", "--max", "90000", "--areas", "마포구", "--size", "-3"), "--size")]:
+    _r = _run(*_args); check(f"입력 오류 한 줄: {' '.join(_args)}", _r.returncode != 0 and _want in _r.stderr and "Traceback" not in _r.stderr)
+with _tf.TemporaryDirectory() as _d:
+    _s = pathlib.Path(_d) / "s.json"; _s.write_text("{}")
+    _r = _run("report.py", str(_s), str(pathlib.Path(_d) / "o.html")); check("report 빈 spec → 빠진 항목", "빠졌어요" in _r.stderr and "Traceback" not in _r.stderr)
+    _s.write_text('{"title":"a","date":"b","candidates":[{"analysis":{"error":"x"}}]}')
+    _r = _run("report.py", str(_s), str(pathlib.Path(_d) / "o.html")); check("report 오류 analysis 거절", "오류 결과" in _r.stderr)
+    (pathlib.Path(_d) / ".config" / "k-realestate").mkdir(parents=True); (pathlib.Path(_d) / ".config" / "k-realestate" / "watch.json").write_text("[{bad")
+    _r = _run("watch.py", "list", home=_d); check("watch 깨진 목록 → 안내", "깨졌어요" in _r.stderr and "Traceback" not in _r.stderr)
+
 # R5 용어·원칙: 문서 속 예시 숫자가 계산식·loan_rules와 맞는지
 _gt = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _ct = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")

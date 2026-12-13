@@ -2,7 +2,7 @@
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 최근 공고부터 10곳까지 경쟁률을 붙인다.
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률. 아직 접수 전이면 비어 있다."""
 import sys, json, datetime, re
-from common import call_json
+from common import call_json, int_opt
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
@@ -47,9 +47,9 @@ def competition(pblanc_no):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
-    months = int(argv[argv.index("--months") + 1]) if "--months" in argv else 6
+    months = int_opt(argv, "--months", 6, 1, 36)
     words = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or argv[i - 1] != "--months")]
-    if not words: raise SystemExit('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"')
+    if not words or not words[0].strip(): raise SystemExit('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"')
     out = notices(words[0], months)
     for n in out[:10]:
         n["competition_rank1"] = competition(n["no"])

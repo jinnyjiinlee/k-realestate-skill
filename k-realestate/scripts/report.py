@@ -109,6 +109,13 @@ if __name__ == "__main__":
     if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}. 형식은 templates/spec_example.json을 보세요")
     try: spec = json.loads(src.read_text())
     except json.JSONDecodeError as e: raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄): {e.msg}")
+    need = ["title", "date", "candidates"]
+    miss = [k for k in need if k not in spec] if isinstance(spec, dict) else need
+    if miss: raise SystemExit(f"spec에 꼭 있어야 할 항목이 빠졌어요: {', '.join(miss)}. 형식은 templates/spec_example.json을 보세요")
+    bad = [i + 1 for i, c in enumerate(spec["candidates"] if isinstance(spec["candidates"], list) else [None])
+           if not isinstance(c, dict) or not isinstance(c.get("analysis"), dict) or "error" in c["analysis"]
+           or not all(k in c["analysis"] for k in ("region", "apt", "area_m2", "price"))]
+    if bad: raise SystemExit(f"{bad[0]}번째 후보의 analysis가 비었거나 오류 결과예요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요")
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text(render(spec))
     print("saved", dst)

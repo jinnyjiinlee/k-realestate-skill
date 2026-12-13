@@ -55,7 +55,8 @@ if __name__ == "__main__":
              "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명>       → 감시 그만하기")
-    items = json.loads(CFG.read_text()) if CFG.exists() else []
+    try: items = json.loads(CFG.read_text()) if CFG.exists() else []
+    except ValueError: raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd not in ("", "add", "list", "remove"): raise SystemExit(USAGE)
     if cmd == "list":
@@ -76,7 +77,8 @@ if __name__ == "__main__":
         CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1))
         print("관심 단지 추가:", it["apt"]); sys.exit()
     if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
-    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    try: state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    except ValueError: state = {}   # 깨진 기준 파일은 새로 만든다(이번엔 기준만 다시 저장)
     out, baselined = [], []
     for it in items:
         k = f'{it["area"]}|{it["apt"]}|{it["size"]}'
