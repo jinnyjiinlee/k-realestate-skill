@@ -130,7 +130,7 @@ def volume_block(rows, ms, today=None):
         out["settled"] = {"months": f"{ym_label(ms[k + 5])}~{ym_label(ms[k])}" if len(ms) >= k + 6 else None, **six_vs_six(rows, ms, k)}
         span = out["settled"]["months"]
         out["note"] = (f"{'·'.join(out['pending_months'])} 거래는 아직 신고 기한(계약 후 30일) 안이라 더 늘 수 있어요"
-                       + (f". 그래서 거래량 증감은 신고가 끝난 {span}끼리도 비교했어요" if out["settled"]["change_pct"] is not None else ""))
+                       + (f". 그래서 거래량 증감은 신고 기한이 지난 {span}끼리도 비교했어요" if out["settled"]["change_pct"] is not None else ""))
     return out
 
 REGION_MIN_COMPLEXES = 5   # 비교할 단지가 이보다 적으면 지역 흐름을 내지 않는다

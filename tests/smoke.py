@@ -2852,7 +2852,7 @@ check("R253 해당지역 경쟁률 = 청약홈 발표값", _r253 == {"84A": 14.5
 check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.rank1_counts([_cr253("084.9442A", 114, 989, "14.54")])[1] == {"84A": 68.0}
       and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
 # R254 대화 품질(페르소나): find 후보는 위에서부터(골라 빼지 않기), 「안팎」 같은 어림말 금지, 초급 원칙 줄은 숫자 하나
-check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나)" in skill)
+check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나" in skill)
 # R256 README·설치: 사람이 치는 키 저장은 명령을 먼저 치고 키를 붙여넣는 방식(명령을 복사하면 클립보드의 키가 바뀜),
 # pbpaste·Get-Clipboard는 Claude가 「키 복사했어」 뒤에 치는 줄에만 / FAQ는 인증키도 보낸다고 정확히 / doctor 승인 문구 그대로
 _rd256 = open("README.md", encoding="utf-8").read()
@@ -3156,6 +3156,10 @@ check("R289 unit_note 예시가 넣은 숫자로", "0.5억이면 5000 또는 0.5
       and "연봉 8천만 원이면 8000으로" in (budget.unit_note(ns(income=8)) or "")
       and "3억이면 30000 또는 3억, 연봉 6천만 원이면 6000으로" in (budget.unit_note(ns(cash=3, income=6)) or "")
       and "연봉 6천만 원이면 6000으로" in (budget.unit_note(ns(cash=50)) or ""))
+
+# R290 페르소나(bank 5·6): 거래량 note 「신고가 끝난」이 신고가(최고가)로 읽혀 답장에 그대로 옮겨짐, 초급 원칙 줄 비교 숫자·특이 거래 줄
+check("R290 거래량 note는 「신고 기한이 지난」(신고가 X)", "신고 기한이 지난 2026.05~2026.10" in _v93["note"] and "신고가" not in _v93["note"])
+check("R290 초급 원칙 비교 숫자도 셈·특이 거래 줄 X", "숫자 하나, 비교값도" in skill and "→토허(특이 거래 X)" in skill)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
