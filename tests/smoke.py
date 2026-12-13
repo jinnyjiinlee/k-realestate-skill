@@ -860,5 +860,13 @@ check("R49 전세 0건이면 이유와 다른 평형 건수", _j49["n"] == 0 and
       and "note" not in _an.jeonse_block(_rr49, ["데시앙"], 84, 50000, _ms33, "송천동") and "note" not in _an.jeonse_block([], ["데시앙"], 59, 50000, _ms33))
 check("R49 SKILL small_supply_note·jeonse.note", all(w in (_root / "SKILL.md").read_text(encoding="utf-8") for w in ("small_supply_note", "jeonse.note")))
 
+# R50: 대화 품질 - 재건축 상황(총비용 4가지·확인처·첫 질문 단지), 영어 질문 첫 질문 국적·환율 링크 금지, 작업 과정 첫 문장 금지
+_sit50 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_re50 = _sit50.split("## 재건축 노리고 사기")[1].split("\n## ")[0] if "## 재건축 노리고 사기" in _sit50 else ""
+check("R50 재건축 상황 총비용 4가지·확인처·첫 질문", all(w in _re50 for w in ("추가분담금", "초과이익환수금", "이주 기간 주거비", "cleanup.seoul.go.kr", "첫 질문은 보고 있는 단지")))
+check("R50 재건축 상황 원칙 15번이 실제 총비용 원칙", "총비용" in (_root / "rules" / "principles.md").read_text(encoding="utf-8").split("**15.")[1][:120])
+check("R50 영어 질문 첫 질문 국적·환율 링크 금지", "첫 질문은 국적" in _sit50 and "링크는 붙이지 않는다" in _sit50 and "첫 질문은 **국적**" in skill)
+check("R50 SKILL 작업 과정 첫 문장 금지·재건축 포인터", "작업 과정을 알리는 첫 문장" in skill and "재건축 노리고 사기" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
