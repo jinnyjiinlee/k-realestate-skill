@@ -1035,5 +1035,12 @@ with _tf.TemporaryDirectory() as _h:
     check("R64 watch 추가·중복 안내에 지역·평형", "관심 단지 추가: 마포구 마포래미안푸르지오 84㎡" in _r.stdout
           and "이미 감시 중인 단지예요: 마포구 마포래미안푸르지오 84㎡" in _r2.stdout)
 check("R64 README Claude Code 사전 조건·budget 출력 예시에 years", "claude.com/claude-code" in _readme and '"max_price": 69400, "years": 30' in _readme)
+# R65 용어·원칙: 갱신거절 대법원 판례, 방공제·청약 가점 용어
+_g65 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R65 갱신거절 판례 반영(엇갈림 문구 없음)", "판결이 엇갈려" not in _g65 and "2021다266631" in _g65)
+check("R65 방공제 용어·예시 계산", "**방공제 (" in _g65 and "약 3억 4,500만 원" in _g65 and 40000 - 5500 == 34500
+      and "방공제" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
+check("R65 청약 가점 만점 = 32+35+17", "**청약 가점**" in _g65 and 32 + 35 + 17 == 84 and "84점 만점" in _g65)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
