@@ -224,6 +224,11 @@ check("용어 스트레스 = loan_rules", f"{budget.R['stress_add_pct']['capital
 check("용어 생애최초 감면 = loan_rules", f"최대 {budget.R['acq_tax_first_home_relief_cap']}만 원" in _gt)
 check("용어 LTV 생애최초 = loan_rules", f"70%, 그 밖의 지방 {round(budget.R['ltv']['first_home_noncapital']*100)}%" in _gt)
 check("용어 취득세 예시 = 계산", round(100000 * 0.03 * 1.1) == 3300 and "3,300만 원" in _gt)
+# R89 용어: 취득세 주택 수(분양권·오피스텔), 갱신 5% 상한, 확정일자 우선변제
+check("용어 주택 수 항목", "**주택 수 (취득세 중과 기준)**" in _gt and "분양권·입주권" in _gt and "1억 원 이하" in _gt)
+check("용어 갱신 5% 상한", "직전 금액의 5%까지만" in _gt)
+check("용어 확정일자 우선변제", "우선변제권" in _gt and "날짜 순서대로 보증금을 돌려받는다." not in _gt)
+check("타임라인 주택 수 안내", "「주택 수」" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
 # R29 용어·원칙: 스크립트가 꺼내는 말(위험가중치·중도상환수수료)이 용어 사전에 있고 숫자가 loan_rules·budget와 같음
