@@ -1807,7 +1807,7 @@ check("R117 문서에 새 전세 흐름", _d117.count("새 전세 흐름") >= 3)
 _d118 = skill.split("---")[1]
 check("R118 단독 질문 뒤 「볼까요?」 겹질문 금지", "「내 숫자로 볼게요」" in skill and "「내 숫자로 볼까요?」 +" not in skill)
 check("R118 초급 덧붙임만 2줄", "표 + 이유 2개, 덧붙임은" in skill)
-check("R118 트리거 전세 올랐어·청약 vs 매매", "전세 올랐어" in _d118 and "청약이랑 매매" in _d118)
+check("R118 트리거 전세 올랐어·청약 vs 매매", "전세 올랐어" in _d118 and "청약 기다릴까 그냥 살까" in _d118)
 check("R118 용어 예시만이면 면책 없음", "용어 사전 예시 숫자만 쓴 답장도" in skill)
 check("R118 SKILL 17.45KB 이하(여유)", len(skill.encode("utf-8")) <= 17450)
 # R119 스크립트 정확성: '아파트'만으로 아무 단지를 진단하지 않기 · 따옴표 없는 띄어 쓴 지역 · --sise 오타 · 레미안 오타
@@ -2209,5 +2209,10 @@ with _tf.TemporaryDirectory() as _h:
           and "감시 해제: 마포구 래미안 84㎡, 부산 중구 신당 59㎡" in _r3.stdout and len(_j.loads((_c / "watch.json").read_text())) == 3
           and _j.loads((_s / "watch_state.json").read_text()) == {})
 check("R153 문서에 remove 번호", "remove 2처럼 번호로" in _readme and "`watch.py remove 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+# R154: SKILL.md 다듬기 - 청약 vs 매매 경로·새 상황 트리거
+_d154 = re.search(r"^description: (.*)$", skill, re.M).group(1)
+check("R154 청약 vs 매매는 생년월 먼저·당첨 뒤 경로", "청약 vs 매매" in skill and "첫 질문은 **생년월**" in skill and "「청약 당첨 뒤」" in skill
+      and "## 청약 가점(「가점 몇 점이야」「청약 기다릴까 그냥 살까」)" in _sit and "## 청약 당첨 뒤" in _sit)
+check("R154 트리거 당첨 뒤 잔금·집 있는데 하나 더", "청약 당첨됐는데 잔금" in _d154 and "집 있는데 하나 더" in _d154 and len(_d154) <= 1024)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
