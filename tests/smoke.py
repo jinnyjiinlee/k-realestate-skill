@@ -700,6 +700,14 @@ with _tf.TemporaryDirectory() as _h:
 _readme40 = (_scripts.parent.parent / "README.md").read_text(encoding="utf-8")
 check("R40 README 지우기 안내", "### 지우기" in _readme40 and "rm -rf ~/.claude/skills/k-realestate" in _readme40)
 
+# R41 용어·원칙: 계약 전 서류·세입자·금리 종류 용어, 토허 시행일
+_gl41 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_ct41 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_pr41 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R41 용어 건축물대장·갱신요구권·주기형", all(f"**{w}" in _gl41 for w in ("건축물대장", "계약갱신요구권", "변동금리 / 고정금리 / 주기형")))
+check("R41 타임라인 세입자 확인이 용어를 가리킴", "「계약갱신요구권」" in _ct41 and "가처분" in _gl41)
+check("R41 토허 시행일 10-20", "2025-10-20부터" in _pr41 and "2025-10-15 서울 전역" not in _pr41)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
