@@ -3243,5 +3243,11 @@ finally: _rt.collect = _oc297
 check("R297 README·regions에 12개월 재시도", "12개월까지" in (_root.parent / "README.md").read_text(encoding="utf-8")
       and "12개월로 한 번 더" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
 
+# R298 SKILL.md 다듬기: 「이제 답장을 적을게요」 예고 금지, 갈아타기 assumptions 줄이지 않기, 본문 17.4KB
+_sit298 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R298 SKILL 답장 예고 문장 금지", "「이제 답장을 적을게요」" in skill)
+check("R298 갈아타기 assumptions 전부·덧붙임 제한과 따로", "`assumptions`는 줄이지 말고 전부" in _sit298 and "초급 덧붙임 2줄 제한과 따로" in _sit298)
+check("R298 SKILL 17.4KB 이하", len(skill.encode("utf-8")) <= 17400)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
