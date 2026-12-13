@@ -39,7 +39,7 @@ def key_check():
     elif KEY_FILE.exists():
         where, probs = str(KEY_FILE), key_problems(KEY_FILE.read_text(encoding="utf-8-sig"))
     else:
-        return False, f"인증키 파일이 없어요({KEY_FILE}). README 설치 2단계 4번대로 저장해 주세요"
+        return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요(README 설치 2단계)"
     return not probs, f"인증키: {where}" + ("" if not probs else " - " + " / ".join(probs))
 
 KEY_ROW = 1   # local_checks에서 인증키 줄의 자리(main이 API 확인 여부를 정할 때 쓴다)

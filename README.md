@@ -33,11 +33,48 @@
 
 ## 빠른 시작
 
+### 가장 쉬운 방법: Claude Code에게 맡기기
+
+Claude Code를 열고 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요.
+
+```text
+https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
+```
+
+**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 하면 Claude가 파일로 저장해요.
+
+<details>
+<summary><b>Claude Code가 설치할 때 따라 할 순서 (펼치기)</b></summary>
+
+설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요.
+
+1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
+2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 링크(`ls -l`에 `->`)거나 안에서 고친 흔적이 있으면 지우기 전에 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요
+3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요
+
+   ```bash
+   cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
+   ```
+
+   `git`이 없으면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기)의 PowerShell 명령을 `cd ~` 뒤에 쳐요
+4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우·리눅스는 2단계 4번). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
+
+   ```bash
+   mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
+   ```
+
+5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요. 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
+6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. 「인증키를 받아주지 않았어요」만 남았으면 활용신청 직후라 서버 반영(1~2시간)을 기다리는 중일 수 있어요. 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요
+
+</details>
+
+### 직접 설치하기
+
 이미 Claude Code와 파이썬이 있다면 이게 전부예요. 처음이면 아래 [설치 (10분)](#설치-10분)를 따라 하세요.
 
 ```bash
-# 1. 스킬 넣기
-git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
+# 1. 스킬 넣기 (홈 폴더에 받아요)
+cd ~ && git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
 mkdir -p ~/.claude/skills && cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 
 # 2. data.go.kr에서 받은 인증키를 복사한 뒤 저장 (맥)
@@ -153,9 +190,10 @@ python3 --version     # Python 3.9 이상이면 돼요
 
 ### 1. 스킬 폴더에 넣기
 
-`git`이 없으면 이 페이지 위쪽 「Code → Download ZIP」으로 받아 압축을 풀고, 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 그 폴더가 있는 곳에서 아래 `git clone` 줄만 빼고 치면 돼요.
+홈 폴더에 받아 두면 나중에 업데이트할 때 찾기 쉬워요. `git`이 없으면 이 페이지 위쪽 「Code → Download ZIP」으로 받아 홈 폴더에 압축을 풀고, 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 아래 `git clone` 줄만 빼고 치면 돼요.
 
 ```bash
+cd ~
 git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
 mkdir -p ~/.claude/skills
 cp -r k-realestate-skill/k-realestate ~/.claude/skills/
@@ -164,6 +202,7 @@ cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 윈도우(PowerShell)라면 이렇게 넣으면 돼요.
 
 ```powershell
+cd ~
 git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
 New-Item -ItemType Directory -Force "$HOME\.claude\skills" | Out-Null
 Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
@@ -271,9 +310,10 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 ### 업데이트
 
-처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥)에서 쳐요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
+처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥, 위 안내대로 했다면 홈 폴더)에서 쳐요. Claude Code에게 「k-realestate 스킬 업데이트해 줘」라고 해도 돼요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
 
 ```bash
+cd ~
 git -C k-realestate-skill pull
 rm -rf ~/.claude/skills/k-realestate
 cp -r k-realestate-skill/k-realestate ~/.claude/skills/
@@ -282,6 +322,7 @@ cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 윈도우(PowerShell):
 
 ```powershell
+cd ~
 git -C k-realestate-skill pull
 Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"
 Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"

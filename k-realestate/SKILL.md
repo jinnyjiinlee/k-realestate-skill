@@ -8,7 +8,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
 시세 조회에서 끝내지 않는다. **"우리 돈으로, 어느 집을, 지금 사도 되나"**까지 데려간다.
 
 ## 처음 한 번 (설치, 금리는 키 없이 동작)
-- 공공데이터포털(data.go.kr) 인증키를 `~/.config/k-realestate/data_go_kr.key`에 한 줄로 저장. 활용신청할 API(필수 4개·선택 3개)와 순서는 `README.md`
+- 공공데이터포털(data.go.kr) 인증키를 `~/.config/k-realestate/data_go_kr.key`에 한 줄로 저장. 활용신청할 API(필수 4개·선택 3개)·키 저장은 `rules/setup.md`
 - 설치 직후이거나 「키 넣었는데 안 돼」면 `scripts`에서 `python3 doctor.py`로 키·활용신청·금리를 점검하고 「안 됨」 줄만 전한다
 
 ## 0. 첫 만남 인터뷰 (처음이거나 정보가 없을 때)

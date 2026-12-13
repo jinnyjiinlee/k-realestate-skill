@@ -1525,5 +1525,25 @@ check("R98 area_auto_note 키·SKILL·README", '"area_auto_note"' in _src98 and 
 check("R98 매수 시점 규칙(사전심사·2%p 풀이)", "## 매수 시점" in _sit98 and "사전심사" in _sit98.split("## 매수 시점")[1].split("## ")[0]
       and "퍼센트포인트" in _sit98 and "매수 시점" in skill)
 
+# R100 README·설치: Claude Code에게 설치 맡기기(빠른 시작 맨 위), README 안 앵커 전부 실제 제목, 설치된 스킬 안에서 README 대신 rules/setup.md
+import re as _r100
+_rm100 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_qs100 = _rm100.split("## 빠른 시작\n", 1)[1].split("\n## ", 1)[0]
+check("R100 빠른 시작 맨 위가 Claude에게 설치 맡기기", _qs100.lstrip().startswith("### 가장 쉬운 방법: Claude Code에게 맡기기")
+      and "k-realestate-skill 이거 설치해 줘" in _qs100.split("### 직접 설치하기")[0] and "직접 해야 하는 건 하나" in _qs100)
+_slug100 = {_r100.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in _r100.findall(r"^#{2,4} (.+)$", _rm100, _r100.M)}
+_bad100 = [a for a in _r100.findall(r"\]\(#([^)]+)\)", _rm100) if a not in _slug100]
+check("R100 README 안 링크(#)가 모두 실제 제목", not _bad100)
+_setup100 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+_apis100 = _r100.findall(r"^\s*\| 필수 \| ([^|]+) \|", _rm100, _r100.M)
+check("R100 setup.md에 README 필수 API 4개 이름", len(_apis100) == 4 and all(a.strip() in _setup100 for a in _apis100))
+_shipped100 = [f for f in (_root).rglob("*") if f.suffix in (".md", ".py") and "__pycache__" not in f.parts]
+check("R100 설치되는 파일은 `README.md`를 열라고 하지 않음(스킬 폴더에 없음)", not [f.name for f in _shipped100 if "`README.md`" in f.read_text(encoding="utf-8")]
+      and "rules/setup.md" in skill)
+_inst100 = _qs100.split("### 직접 설치하기")[0]
+check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기·ZIP·키 다시 적지 않기", "if [ -d k-realestate-skill ]" in _inst100
+      and "fi && mkdir -p ~/.claude/skills && rm -rf" in _inst100 and "->" in _inst100 and "main.zip" in _inst100 and "다시 적지 않아요" in _inst100)
+check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 2)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

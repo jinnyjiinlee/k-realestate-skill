@@ -1,0 +1,26 @@
+# 설치·키 안내 (스킬 폴더 안 사본)
+
+README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안내만 여기 둔다. 정본은 GitHub README(https://github.com/jinnyjiinlee/k-realestate-skill).
+
+## 인증키 받기 (사용자가 직접)
+1. data.go.kr 회원가입·로그인
+2. 아래 API를 하나씩 검색해 「활용신청」(활용 목적 「개인 학습」, 대부분 바로 자동 승인. 서버 반영까지 1~2시간 걸릴 수 있음)
+   - 필수: 아파트 매매 실거래가 상세 자료 · 아파트 전월세 실거래가 자료 (국토교통부)
+   - 필수: 청약홈 분양정보 조회 서비스 · 청약홈 청약접수 경쟁률 및 특별공급 신청현황 조회 서비스 (한국부동산원)
+   - 선택: 오피스텔 매매 실거래가 자료 · 아파트 분양권전매 실거래가 자료 (국토교통부), 법정동코드 (행정안전부, 지역 코드 갱신용)
+3. 마이페이지 → 개인 API 인증키 → 「일반 인증키(Encoding)」 복사 (Decoding 키도 됨)
+
+## 키 저장 (Claude가 대신 해도 됨)
+- 사용자가 키를 복사해 두었다고 하면 맥은 `mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key`, 윈도우 PowerShell은 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`
+- 키를 대화창에 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장한다. 키를 답장에 다시 적지 않는다
+- 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝
+
+## 매일 자동 확인 (사용자가 직접 넣게 안내)
+`crontab -e`를 열고 한 줄을 넣으면 매일 아침 9시에 관심 단지를 확인하고 결과를 `~/k-realestate-watch.log`에 쌓는다.
+
+```
+0 9 * * * cd ~/.claude/skills/k-realestate/scripts && (date; /usr/bin/python3 watch.py) >> ~/k-realestate-watch.log 2>&1
+```
+
+- `/usr/bin/python3`는 `which python3` 경로로 바꿔도 됨. 예약 실행엔 환경변수 키가 안 따라가니 키 파일을 쓴다
+- 그만두려면 `crontab -e`에서 그 줄을 지운다. 윈도우는 「작업 스케줄러」
