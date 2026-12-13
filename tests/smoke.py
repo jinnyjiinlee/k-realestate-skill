@@ -3042,6 +3042,11 @@ check("R277 find 띄어쓰기 예시 --areas", '--areas "청주 흥덕"' in _r.s
 _r = _run("budget.py", "--cash", "3억", "5천", "--income", "9000")
 check("R277 budget 띄어쓰기 예시 --cash", '--cash "3억 5천"' in _r.stderr and "Traceback" not in _r.stderr)
 
+# R278 대화 품질: 머리말(「아래가 답장이에요」) 금지, 1주택자도 수도권 추가 매수 주담대 원칙 불가
+_lr278 = _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+check("R278 머리말 금지 예시", "「아래가 답장이에요」" in skill)
+check("R278 multi_home_note 수도권 한 채라도", "집이 한 채라도" in _lr278["multi_home_note"] and "2주택 이상이면 안 나와요" not in _lr278["multi_home_note"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
