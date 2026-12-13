@@ -1004,5 +1004,12 @@ check("R61 지방 만기 40년 그대로", budget.cap_term(_b61) is None and _b6
 check("R61 청약 미달 안내", "모든 주택형" in (_sb.undersubscribed_note({"84A": 0.07, "84B": 0.5}) or "")
       and "84B 주택형" in (_sb.undersubscribed_note({"84A": 3.2, "84B": 0.5}) or "") and _sb.undersubscribed_note({"84A": 1.2}) is None)
 check("R61 SKILL years_note·undersubscribed_note", all(w in _skill60 for w in ("years_note", "undersubscribed_note")))
+# R62 대화 품질: 단지 없는 동네 시세 질문에 손으로 만든 범위·중간값 금지, 갈아타기 지역 모호
+_sit62 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+_fl62 = _sit62.split("## 동네 흐름")[1].split("\n## ")[0]
+check("R62 동네 시세 질문도 동네 흐름으로", "시세 어때" in _fl62 and "동네 시세를 물으면" in _skill60)
+check("R62 손으로 만든 범위·중간값 금지·초급 분량", all(w in _fl62 for w in ("단지 절반", "만들지 않는다", "초급", "analyze 숫자 하나")))
+check("R62 답장 표에 <br> 금지", "`<br>`" in _skill60)
+check("R62 갈아타기 지역 모호하면 6번으로 확인", "새로 살 곳인지" in _sit62.split("## 갈아타기")[1].split("\n## ")[0])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
