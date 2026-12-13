@@ -222,7 +222,7 @@ if __name__ == "__main__":
     if a.rate is None:
         from rates import get_rates, RatesError
         try:
-            m = get_rates()["mortgage"]; a.rate = m["value"]; src = f"한국은행 주담대 평균금리 {m['month']}"
+            g = get_rates(); m = g["mortgage"]; a.rate = m["value"]; src = f"한국은행 주담대 평균금리 {m['month']}" + ("(접속 실패로 지난번 조회값)" if g.get("stale") else "")
         except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
             a.rate, src = R["default_rate_pct"], "기본값(한국은행 조회 실패)"
     else:

@@ -35,10 +35,18 @@ def save_state(st):
 
 def load_items():
     """관심 목록. 파일이 없으면 빈 목록, 모양이 깨졌으면 한 줄로 끝낸다."""
-    try: items = json.loads(CFG.read_text(encoding="utf-8")) if CFG.exists() else []
+    broken = f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요"
+    try: text = CFG.read_text(encoding="utf-8-sig") if CFG.exists() else ""
+    except (OSError, UnicodeDecodeError): raise SystemExit(broken)
+    try: items = json.loads(text) if text.strip() else []   # 빈 파일은 빈 목록
     except ValueError: items = None
     if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
-        raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
+        raise SystemExit(broken)
+    for x in items:   # 손으로 고친 파일: "84"·"34평"처럼 글자로 넣은 면적도 숫자로 맞춘다
+        if not isinstance(x["size"], (int, float)) or isinstance(x["size"], bool):
+            try: x["size"] = parse_area(str(x["size"]) if x["size"] is not None else "")
+            except SystemExit: raise SystemExit(f'관심 목록에서 {x["apt"]}의 전용면적({x["size"]})을 못 읽었어요. '
+                                                f"{CFG}에서 84처럼 숫자로 고치거나 지우고 다시 add 해 주세요")
     return items
 
 def already_watching(items, it):
@@ -160,9 +168,14 @@ if __name__ == "__main__":
              "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래 한 줄\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
-    items = load_items()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("", "add", "list", "remove", "summary"): usage(USAGE)
+    CMDS = ("add", "list", "remove", "summary")
+    if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
+        if {"-h", "--help"} & set(sys.argv[1:]): usage(USAGE)
+        import difflib
+        near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
+        raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
+    items = load_items()
     if cmd == "list":
         print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); sys.exit()
     if cmd == "summary":   # 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게

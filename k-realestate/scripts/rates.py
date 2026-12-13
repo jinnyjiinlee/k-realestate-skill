@@ -23,13 +23,25 @@ def latest(stat, item):
     last = rows[-1]
     return {"value": float(last["DATA_VALUE"]), "month": last["TIME"]}
 
+def _cached(cf):
+    """캐시 파일의 금리(모양이 맞을 때만). 깨졌으면 None."""
+    try: j = json.loads(cf.read_text(encoding="utf-8"))
+    except (ValueError, OSError): return None
+    ok = isinstance(j, dict) and all(isinstance(j.get(k), dict) and isinstance(j[k].get("value"), (int, float)) for k in SERIES)
+    return j if ok else None
+
 def get_rates():
+    """하루 캐시. 하루 지난 캐시는 새로 받고, 접속이 안 되면 그 지난 값을 stale=True로 돌려준다
+    (몇 달 전 고정 기본값보다 어제 조회한 값이 실제 금리에 가깝다)."""
     cf = CACHE_DIR / "rates.json"
-    if cf.exists() and (datetime.datetime.now().timestamp() - cf.stat().st_mtime) < 86400:
-        try: return json.loads(cf.read_text(encoding="utf-8"))
-        except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
+    old = _cached(cf) if cf.exists() else None   # 깨진 캐시는 무시하고 새로 받는다
+    if old and (datetime.datetime.now().timestamp() - cf.stat().st_mtime) < 86400: return old
     try: out = {k: latest(*v) for k, v in SERIES.items()}
+    except RatesError:
+        if old: return {**old, "stale": True}
+        raise
     except (OSError, ValueError, KeyError, IndexError, TypeError) as e:   # URLError·타임아웃은 OSError
+        if old: return {**old, "stale": True}
         raise RatesError("한국은행에 접속하지 못했어요. 인터넷 연결을 확인하거나 잠시 뒤 다시 해 주세요") from e
     CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(json.dumps(out), encoding="utf-8")
     return out
@@ -37,6 +49,9 @@ def get_rates():
 if __name__ == "__main__":
     if len(sys.argv) > 1:   # 옵션이 없는 스크립트라 --help 등은 사용법만
         usage("사용법: python3 rates.py   → 한국은행 최신 주담대 평균금리·기준금리(키 없이 돼요, 하루 캐시)")
-    try: print(json.dumps(get_rates(), ensure_ascii=False))
+    try:
+        r = get_rates()
+        if r.get("stale"): r["stale_note"] = "한국은행에 접속하지 못해 지난번에 받아 둔 금리를 보여줘요"
+        print(json.dumps(r, ensure_ascii=False))
     except RatesError as e:
         raise SystemExit(f"{e}. 예산 계산은 금리를 못 받아도 기본값으로 돌아가요")

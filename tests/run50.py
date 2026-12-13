@@ -82,7 +82,7 @@ for i, (desc, cash, inc, reg, first, size) in enumerate(CASES, 1):
                 if not (mp * 0.75 <= x["median"] <= mp): r["issues"].append(f"범위밖 {x['apt']}")
             top = fj[0]
             rc, o, e, t = run(["analyze.py", reg, top["apt"], str(top.get("area_m2") or size), "--dong", top["dong"]]); aj = js(o); r["analyze_sec"] = t
-            if rc or not aj: r["issues"].append(f"analyze 오류 {e}")
+            if not aj: r["issues"].append(f"analyze 오류 {e}")   # 못 찾음은 JSON error + 종료코드 2
             else:
                 r["analyze"] = {k: aj.get(k) for k in ("apt","included_names","area_m2","price","jeonse","volume","rebuild","region","error")}
                 pr = aj.get("price") or {}

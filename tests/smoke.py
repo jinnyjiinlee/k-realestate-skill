@@ -1042,5 +1042,39 @@ check("R65 방공제 용어·예시 계산", "**방공제 (" in _g65 and "약 3�
       and "방공제" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 check("R65 청약 가점 만점 = 32+35+17", "**청약 가점**" in _g65 and 32 + 35 + 17 == 84 and "84점 만점" in _g65)
 
+# R66 에러·예외: 하루 지난 금리 캐시는 접속 실패 때 기본값 대신 씀 / watch.json 글자 면적·빈 파일·오타 명령·깨진 파일 --help / analyze 못 찾음 종료코드 2·빈 단지명
+import rates as _rs66, time as _tm66
+with _tf.TemporaryDirectory() as _h:
+    _oc = _rs66.CACHE_DIR; _rs66.CACHE_DIR = pathlib.Path(_h); _ou = _rs66.urllib.request.urlopen
+    _cf66 = _rs66.CACHE_DIR / "rates.json"
+    _cf66.write_text('{"mortgage": {"value": 4.5, "month": "202609"}, "base": {"value": 3.0, "month": "202609"}}')
+    _os.utime(_cf66, (_tm66.time() - 3 * 86400,) * 2)
+    def _down66(*a, **k): raise _ue.URLError("down")
+    try:
+        _rs66.urllib.request.urlopen = _down66
+        _g66 = _rs66.get_rates()
+        check("R66 금리 접속 실패 → 지난 캐시 stale", _g66.get("stale") is True and _g66["mortgage"]["value"] == 4.5)
+        _cf66.write_text('{"mortgage": 1}')
+        try: _rs66.get_rates(); check("R66 모양 깨진 캐시는 안 씀", False)
+        except _rs66.RatesError: check("R66 모양 깨진 캐시는 안 씀", True)
+    finally: _rs66.urllib.request.urlopen = _ou; _rs66.CACHE_DIR = _oc
+with _tf.TemporaryDirectory() as _h:
+    _cfg66 = pathlib.Path(_h) / ".config" / "k-realestate"; _cfg66.mkdir(parents=True)
+    (_cfg66 / "watch.json").write_text('[{"area":"마포구","apt":"래미안","size":"34평"}]')
+    _r = _run("watch.py", "list", home=_h); check("R66 watch.json 글자 면적 읽기", _r.returncode == 0 and "래미안 84㎡" in _r.stdout)
+    (_cfg66 / "watch.json").write_text('[{"area":"마포구","apt":"래미안","size":null}]')
+    _r = _run("watch.py", "list", home=_h); check("R66 watch.json 면적 비면 한 줄", _r.returncode != 0 and "전용면적" in _r.stderr and "Traceback" not in _r.stderr)
+    (_cfg66 / "watch.json").write_text("")
+    _r = _run("watch.py", "list", home=_h); check("R66 watch.json 빈 파일 = 빈 목록", _r.returncode == 0 and "없어요" in _r.stdout)
+    (_cfg66 / "watch.json").write_text("{bad")
+    _r = _run("watch.py", "--help", home=_h); check("R66 깨진 목록이어도 --help", _r.returncode == 0 and "사용법" in _r.stdout)
+    _r = _run("watch.py", "lst", home=_h); check("R66 watch 오타 명령 → 비슷한 명령", _r.returncode != 0 and "혹시 list인가요?" in _r.stderr)
+_r = _run("analyze.py", "마포구", " "); check("R66 analyze 빈 단지명 한 줄", _r.returncode != 0 and "단지 이름이 비어 있어요" in _r.stderr)
+_oc = _an.collect; _an.collect = lambda *a, **k: []
+_ol = _an.locate_complex; _an.locate_complex = lambda *a, **k: ("47940", "경상북도 울릉군")
+try: check("R66 거래 0건 → error(종료코드 2 대상)", "error" in _an.analyze("울릉", "아무", None, 12) and "region" not in _an.analyze("울릉", "아무", None, 12))
+finally: _an.collect, _an.locate_complex = _oc, _ol
+check("R66 analyze CLI 못 찾음은 종료코드 2", "sys.exit(2)" in (_scripts / "analyze.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

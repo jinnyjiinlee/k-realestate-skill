@@ -233,9 +233,12 @@ if __name__ == "__main__":
         else: argv.append(size)   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, ("--dong", "--months"))
-    if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): usage('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
+    if len(a) >= 2 and not a[1].strip() and not {"-h", "--help"} & set(argv):
+        raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
+    if len(a) < 2 or {"-h", "--help"} & set(argv): usage('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
     if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
     print(json.dumps(r, ensure_ascii=False, indent=1))
+    if r.get("error") and "region" not in r: sys.exit(2)   # 못 찾음: rt.exit_candidates와 같은 종료코드(전세만 빈 건 정상)
