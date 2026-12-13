@@ -1849,5 +1849,13 @@ _readme124 = (_scripts.parent.parent / "README.md").read_text(encoding="utf-8")
 check("R124 README 설치 6번 문구 = doctor 거절 문구", "「활용신청이 안 됐거나 승인 대기 중이에요」" in _readme124 and _dr124.DENIED.startswith("활용신청이 안 됐거나 승인 대기 중이에요")
       and "「인증키를 받아주지 않았어요」만 남았으면" not in _readme124)
 check("R124 README 에러표에 스킬 위치 안내", "`한 겹 더 들어가 있어요`" in _readme124 and "`아직 Claude 스킬 폴더에 없어요`" in _readme124)
+# R125 용어·원칙: 해제 거래·특별공급·등기필정보 용어, 일시적 2주택 경과조치, 해제 거래는 시세에서 뺌
+from rt import sale_rows as _sr125
+_k125 = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
+_g125 = (_k125 / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R125 용어에 해제 거래·특별공급·등기필정보", all(f"**{w}" in _g125 for w in ("해제 거래", "특별공급", "등기필정보")))
+check("R125 해제 거래(cdealType=O)는 매매에서 뺌", len(_sr125([{"cdealType": "O"}, {"cdealType": " "}, {}])) == 2)
+check("R125 일시적 2주택 경과조치(8-03 계약금)·잔금일 기준", "2026-08-03까지 계약하고 계약금을 냈으면 3년" in _g125 and "기존 집 잔금일로 센다" in _g125)
+check("R125 타임라인 등기필정보 → 용어 연결", "「등기필정보」" in (_k125 / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
