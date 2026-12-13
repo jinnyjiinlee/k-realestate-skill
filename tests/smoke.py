@@ -2676,7 +2676,7 @@ check("R231 비교표 3열 모바일 라벨폭·금액 안 끊김", '<table clas
 # R233 용어·원칙: 청약통장 1순위 조건·납입 인정액, 방공제 기준 개정일, 확정일자 전월세 신고
 _gl233 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R233 청약통장 1순위·인정액", "**청약통장 / 1순위 / 경쟁률**" in _gl233 and "25만 원까지만 인정" in _gl233
-      and "투기과열지구 2년" in _gl233 and "competition_rank1" in _gl233)
+      and "투기과열지구·조정대상지역(청약과열지역) 2년" in _gl233 and "competition_rank1" in _gl233)
 check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고를 해야 하고(경기도를 뺀 도의 군 지역은 대상 아님)" in _gl233)
 
 # R234 에러·예외: 분양 타입·전용 붙인 면적, 숫자 아닌 세 번째 칸, find 일부 지역 0건 안내
@@ -3058,6 +3058,12 @@ check("R280 README 키 복사했어 직접 치기·허락·/exit", "**직접 쳐
       and "직접 쳐 달라고" in _rd280 and "직접 쳐서 보내 달라고" in _st280)
 check("R280 전부 거절 → 방금 신청이면 1~2시간 뒤", "전부 거절됐어요」 줄이 같이 나와도" in _rd280 and "그 줄들의 API 이름을 모두" in _rd280
       and "방금 활용신청했다면" in pathlib.Path(_dr.__file__).read_text(encoding="utf-8") and "키를 다시 받게 하지 말고" in _st280)
+
+# R281 용어·원칙: 원칙의 「㎡당 가격 추세」는 analyze에 없음 → region_trend.yoy_pct, 1순위 2년은 조정대상지역도, 추첨제
+_pr281 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+_gl281 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R281 원칙에 ㎡당 추세 없음·region_trend", "㎡당" not in _pr281 and _pr281.count("region_trend.yoy_pct") >= 4)
+check("R281 1순위 2년 조정대상지역·추첨제", "투기과열지구·조정대상지역(청약과열지역) 2년" in _gl281 and "- 추첨제:" in _gl281)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
