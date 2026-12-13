@@ -311,5 +311,21 @@ check("R14 SKILL 동네 흐름은 손 집계 금지", "손으로 모아 세지 �
 check("R14 analyze 출력에 region_trend·volume 키", all(k in _an.region_block([], _rt.months_back(12)) for k in ("yoy_pct", "trades_last6m"))
       and "last6m" in _an.volume_block([], _rt.months_back(12)))
 
+# R16 README·설치: watch add는 오타를 등록하지 않고, 키가 없어도 막히지 않음 / report 완료 문구 / README 업데이트 절차
+_env_nokey = {k: v for k, v in _os.environ.items() if k != "DATA_GO_KR_KEY"}
+def _run_nokey(*args, home):
+    return _sp.run([sys.executable, *args], cwd=_scripts, capture_output=True, text=True, env=dict(_env_nokey, HOME=home))
+with _tf.TemporaryDirectory() as _h:
+    _r = _run_nokey("watch.py", "add", "없는구", "아무", "84", home=_h)
+    check("R16 watch add 지역 오타 → 등록 안 함", _r.returncode != 0 and "등록하지 않았어요" in _r.stderr
+          and not (pathlib.Path(_h) / ".config" / "k-realestate" / "watch.json").exists())
+    _r = _run_nokey("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
+    check("R16 watch add 키 없음 → 등록하고 안내", "관심 단지 추가" in _r.stdout and "처음 실행할 때" in _r.stdout)
+    _r = _run("report.py", str(_root / "templates" / "spec_example.json"), str(pathlib.Path(_h) / "r.html"))
+    check("R16 report 완료 문구 한국어", _r.returncode == 0 and "리포트를 만들었어요" in _r.stdout and "saved" not in _r.stdout)
+check("R16 README 업데이트는 옛 폴더 지우고 복사", "rm -rf ~/.claude/skills/k-realestate" in _readme and "Remove-Item" in _readme)
+check("R16 README 파이썬 확인·ZIP 안내", "python3 --version" in _readme and "Download ZIP" in _readme)
+check("R16 README·SKILL 원칙 단계 이름 일치", "판단 원칙에 비춰 보기" in _readme and "판단 원칙에 비춰 보기" in skill and "원칙 대입" not in _readme + skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

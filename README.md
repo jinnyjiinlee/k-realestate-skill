@@ -20,10 +20,10 @@
 | **단지 찾기** | 예산과 동네를 넣으면 최근 6개월 실거래 기준으로 살 수 있는 단지를 찾아요. 예산 안에 없으면 조금 넘는 곳과 더 싼 대안을 보여줘요 |
 | **단지 진단** | 최근 시세, 1년 전 대비, 최고가 대비, 전세가율, 거래량, 동네 평균과 비교. 가족 간 거래일 수 있는 **직거래는 시세에서 빼고**, 준공 25·30년이 넘으면 **재건축 연한**을 표시해요 |
 | **근처 청약** | 청약홈 분양 공고와 1순위 경쟁률 |
-| **판단 원칙 대입** | 매수 판단 원칙 30개와 의견이 갈리는 쟁점 8개(지금 사기 vs 기다리기, 신축 vs 구축 등)에 후보를 대입해 통과·주의·미달로 나눠요 |
+| **판단 원칙에 비춰 보기** | 매수 판단 원칙 30개와 의견이 갈리는 쟁점 8개(지금 사기 vs 기다리기, 신축 vs 구축 등)에 후보를 대입해 통과·주의·미달로 나눠요 |
 | **관심 단지 감시** | 신고가·급매(최근 시세의 95% 미만)·직거래가 뜨면 알려줘요 |
 | **계약 타임라인** | 사전심사 → 가계약 → 본계약 → 대출 → 잔금 → 입주까지 날짜별 할 일 |
-| **결정 리포트 한 장** | 결론, 우리 예산, 후보 카드(시세 그래프·원칙 체크), 근처 청약, 계약 전에 할 일을 HTML 한 장으로. PDF로도 뽑을 수 있어요 |
+| **결정 리포트 한 장** | 결론, 우리 예산, 후보 카드(시세 그래프·최근 실거래 5건·원칙 체크), 근처 청약, 계약 전에 할 일을 HTML 한 장으로. 대화하던 폴더의 `k-realestate-reports/`에 저장되고, PDF로도 뽑을 수 있어요 |
 
 ## 대화 예시
 
@@ -61,7 +61,17 @@
 
 Claude Code에서 쓰는 스킬이에요. 맥에서 확인했고, 파이썬 기본 기능만 써서 윈도우·리눅스도 같은 방법으로 돼요. Python 3.9 이상이 필요하고, 따로 설치할 라이브러리는 없어요.
 
+먼저 터미널에서 파이썬이 있는지 봐요.
+
+```bash
+python3 --version     # Python 3.9 이상이면 돼요
+```
+
+맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」를 누르고 끝난 뒤 다시 치면 돼요. 윈도우는 [python.org](https://www.python.org/downloads/)에서 설치하고(설치 첫 화면에서 「Add python.exe to PATH」 체크), `python3` 대신 `python`으로 쳐요.
+
 ### 1. 스킬 폴더에 넣기
+
+`git`이 없으면 이 페이지 위쪽 「Code → Download ZIP」으로 받아 압축을 풀고, 풀린 폴더 이름을 `k-realestate-skill`로 바꾼 뒤 그 폴더가 있는 곳에서 아래 `git clone` 줄만 빼고 치면 돼요.
 
 ```bash
 git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
@@ -154,13 +164,26 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 | `하루 호출 한도를 다 썼어요` | 공공데이터포털 무료 한도(API마다 하루 1만 건)를 넘었어요. 다음 날 다시 하세요. 이미 본 단지는 캐시로 바로 나와요 |
 | `지역을 못 찾았어요` | 「마포구」「분당」「수원 영통」처럼 시·군·구 이름으로 넣어 보세요 |
 | `여러 곳이에요` + `candidates` | 「중구」처럼 이름이 겹치는 지역이에요. 「서울 중구」처럼 도시를 붙이세요 |
+| `등록하지 않았어요` (watch.py add) | 지역이나 단지 이름이 틀렸어요. 함께 나온 「비슷한 이름」으로 다시 넣으세요. 지역에 띄어쓰기가 있으면 `"서울 중구"`처럼 따옴표로 묶어요 |
+| `거래가 한 건도 없어요` (watch.py add) | 면적이 틀렸을 수 있어요. `analyze.py`의 `areas`(평형별 거래 수)에서 실제 있는 면적을 보고 다시 넣으세요 |
 | Claude가 스킬을 안 쓰는 것 같아요 | `~/.claude/skills/k-realestate/SKILL.md`가 있는지 확인하고 Claude Code를 다시 여세요 |
 
 ### 업데이트
 
+처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳에서 쳐요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요.
+
 ```bash
 cd k-realestate-skill && git pull
+rm -rf ~/.claude/skills/k-realestate
 cp -r k-realestate ~/.claude/skills/
+```
+
+윈도우(PowerShell):
+
+```powershell
+cd k-realestate-skill; git pull
+Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"
+Copy-Item -Recurse k-realestate "$HOME\.claude\skills\"
 ```
 
 키 파일과 관심 단지 목록은 `~/.config/k-realestate/`에 따로 있어서 업데이트해도 그대로예요.
@@ -224,16 +247,18 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 - 이름이 똑같은 다른 단지가 다른 동에 있으면(송파 「현대」는 송파동·잠실동·문정동 3곳) 거래가 많은 동을 쓰고 `same_name_other_dongs`로 알려줘요 → `--dong`으로 지정
 - 시세는 **중개거래만**, 최근 6개월 중 최신 3건의 중위가예요. 거래가 3건 미만이면 `thin: true`(시세가 흔들릴 수 있음)
 - 면적은 `84`, `84㎡`, `34평`(공급 평형, 전용으로 바꿔 계산) 모두 돼요
+- 「마포래미안」처럼 이름 앞부분만 넣으면 거래가 가장 많은 한 단지(예: 4단지)만 보고, 나머지는 `other_names`로 알려줘요. 여러 단지를 합쳐 보려면 공통 이름(「마포래미안푸르지오」)까지 넣으세요
 - 이름이 부분일치로도 안 잡히면 비슷한 단지로 바꿔 진단하지 않고 `error`와 `did_you_mean`(비슷한 이름)을 돌려줘요
 
 ### 그 밖의 스크립트
 
 ```bash
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 없으면 competition_note로 이유)
-python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록
-python3 watch.py                                   # 새 신고가·급매·직거래만 알림
+python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함)
+python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명>)
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
+open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)
 ```
 

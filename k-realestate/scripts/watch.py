@@ -4,9 +4,10 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
        python3 watch.py add 마포구 마포래미안푸르지오 84
        python3 watch.py list | remove <단지명>
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
-새로 추가한 단지는 처음 한 번 기준만 저장하고 알림을 보내지 않는다."""
+추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
+인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import json, sys, pathlib
-from rt import collect, match_complex, _num, locate_complex, AmbiguousRegion, apt_name, dong_name, is_direct, sale_rows
+from rt import collect, match_complex, _num, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct, sale_rows
 from analyze import pick_names, pick_dong, parse_area
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -73,9 +74,21 @@ if __name__ == "__main__":
         it = {"area": sys.argv[2], "apt": sys.argv[3], "size": parse_area(sys.argv[4])}
         if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):
             print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
+        try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
+        except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
+        note = ""
+        try:
+            _, keys = check(it, set())
+            st = json.loads(STATE.read_text()) if STATE.exists() else {}
+            st[f'{it["area"]}|{it["apt"]}|{it["size"]}'] = keys
+            STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(st, ensure_ascii=False))
+            note = (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
+                    f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
+        except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
+        except SystemExit as e: note = f"지금은 거래를 확인하지 못해 이름 확인은 처음 실행할 때 해요({e})"
         items.append(it)
         CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1))
-        print("관심 단지 추가:", it["apt"]); sys.exit()
+        print("관심 단지 추가:", it["apt"]); print(note); sys.exit()
     if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
     try: state = json.loads(STATE.read_text()) if STATE.exists() else {}
     except ValueError: state = {}   # 깨진 기준 파일은 새로 만든다(이번엔 기준만 다시 저장)

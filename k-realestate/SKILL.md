@@ -64,11 +64,11 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `volume.last6m`에는 아직 신고 안 된 최근 1~2달 거래가 빠져 있다(계약 후 30일 안 신고). 거래량이 줄었다고 말할 땐 이 점을 같이 말한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 `competition_note`(접수 전인지, 공공분양처럼 자료에 없는지)를 그대로 말한다
-5. **판단 원칙 대입**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 답: 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
+5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 답: 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 크롬으로 띄우기. 형식 `templates/spec_example.json`. 후보의 `analysis`와 `budget`은 스크립트 결과를 손대지 말고 통째로 넣는다(최근 실거래 표·거래 끊김 안내·dsr_note가 거기서 나온다)
    - 저장: 작업 폴더 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 크롬 headless `--print-to-pdf`
-7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 신고가·급매·직거래만 알림. 목록 `watch.py list`, 해제 `watch.py remove <단지>`. 매주 돌리려면 사용자 동의 후 예약 실행
+7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` (지역·단지 이름을 바로 확인해서 틀리면 「등록하지 않았어요」와 비슷한 이름이 나온다 → 사용자에게 골라 달라고 하기. 「거래가 한 건도 없어요」면 면적을 analyze의 areas로 다시 확인) 후 `python3 watch.py` → 등록 뒤 새로 생긴 신고가·급매·직거래만 알림. 목록 `watch.py list`, 해제 `watch.py remove <단지>`. 매주 돌리려면 사용자 동의 후 예약 실행
 
 ## 지켜야 할 것
 - 숫자는 전부 스크립트 결과에서만. 기억·추측으로 시세를 말하지 않는다
