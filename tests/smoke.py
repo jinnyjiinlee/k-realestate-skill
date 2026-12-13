@@ -897,5 +897,11 @@ check("R52 README 대화 예시는 질문 하나·수준 안 묻기·사전심�
 _r = _run("budget.py", "--cash", "2억", "--income", "7천", "--region", "해운대구", "--first", "--rate", "4.98")
 check("R52 README 대화 예시 숫자(5억 9,200만)와 budget 결과 일치", '"max_price": 59200' in _r.stdout and "5억 9,200만 원" in _ex)
 
+# R53 용어·원칙: 등기부 수수료(2026-11-23 인상), 토허 지정기간, 새 용어
+_g53 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R53 등기부 수수료 최신(열람 1,100원)", "몇백 원" not in _g53 and "열람 1,100원" in _g53)
+check("R53 토허 지정기간이 loan_rules와 같음", "2026-12-31" in _g53 and "2026-12-31" in budget.R["land_permit_note"])
+check("R53 새 용어(주담대·용적률·대항력)", all(f"**{t}" in _g53 for t in ("주담대 (", "용적률 / 대지지분", "전입신고 / 확정일자 / 대항력")))
+check("R53 타임라인 세입자 보증금 승계", "매매대금에서 빼고" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
