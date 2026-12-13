@@ -219,16 +219,25 @@ def vol_sub(v, monthly=None):
     if broker is not None: lines.insert(0, f'중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건')
     st = v.get("settled") or {}
     if st.get("change_pct") is not None:
-        lines.append(f'신고 끝난 달 기준 {sgn(st["change_pct"])}')
+        pct = st["change_pct"]
+        pct = f"{pct:+.0f}%" if abs(pct) >= 100 else sgn(pct)   # +260.0%보다 +260%
+        span = settled_span(st.get("months"))
+        lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
     # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요
     return "".join(f'<span class="ln">{x}</span>' for x in lines)
+
+def settled_span(months):
+    """「2026.05~2026.10」 → 「5~10월」, 해를 넘으면 「25.12~26.05」. 거래량 칸이 좁아 길면 오른쪽이 잘려요."""
+    m = re.fullmatch(r"(\d{4})\.(\d\d)~(\d{4})\.(\d\d)", str(months or ""))
+    if not m: return ""
+    return f"{int(m[2])}~{int(m[4])}월" if m[1] == m[3] else f"{m[1][2:]}.{m[2]}~{m[3][2:]}.{m[4]}"
 
 COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
 
 def budget_notes(b, over85=True):
     """budget 결과의 안내 문장들을 이름표와 함께 목록으로. 문장은 스크립트 그대로 써요."""
     sale = b.get("sale") or {}
-    items = [("규칙", b.get("rules_note")), ("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
+    items = [("규칙", b.get("rules_note")), ("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("금리", b.get("rate_note")), ("금리", b.get("stress_type_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
              ("매도", sale.get("note")), ("양도세", sale.get("tax_note")), ("은행", b.get("bank_note")),
              ("취득세", b.get("acq_relief_note")),
              ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
@@ -262,7 +271,7 @@ def budget_block(b, over85=True):
              if len(lim) > 1 else f'<table><caption>대출 한도 계산</caption>{rows}</table>' if rows else "")
     pay = b.get("monthly_payment")
     term = f' · {b["years"]}년' if b.get("years") else ""
-    rate = f'<span class="nw">금리 {b["rate_pct"]}%{term} ·</span> {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
+    rate = f'<span class="nw">금리 {b["rate_pct"]}%{term} ·</span> <span class="nw">{E(ym_dot(b.get("rate_source", "")))}</span>' if b.get("rate_pct") is not None else "금리 정보 없음"
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
         return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums one">

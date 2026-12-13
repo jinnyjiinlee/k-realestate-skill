@@ -1493,7 +1493,7 @@ check("R93 0건이면 -100%(빈 값 아님)", _an.volume_block([{"ym": m} for m 
 check("R93 6개월만 모으면 settled 비교 없음·note 짧게", _an.volume_block([], _rt.months_back(6, _t93), _t93)["settled"]["change_pct"] is None
       and "비교했어요" not in _an.volume_block([], _rt.months_back(6, _t93), _t93)["note"])
 import report as _rp93
-check("R93 리포트 거래량 칸에 신고 끝난 달 기준", "신고 끝난 달 기준 -50.0%" in _rp93.vol_sub(_v93) and "신고 끝난" not in _rp93.vol_sub({"prev6m": 3}))
+check("R93 리포트 거래량 칸에 신고 끝난 달 기준", "신고 끝난" in _rp93.vol_sub(_v93) and "-50.0%" in _rp93.vol_sub(_v93) and "신고 끝난" not in _rp93.vol_sub({"prev6m": 3}))
 check("R93 SKILL에 volume.settled 안내", "volume.settled" in skill)
 
 # R94: SKILL.md 다듬기 - 빈 태그도 금지, 고르는 보기에 기본 선택 금지, 트리거(고점 대비·복비·외국인)
@@ -1853,7 +1853,7 @@ check("R122 토허·규제 질문 뒤엔 6번 지역부터", "6번 지역부터"
 import report as _rp123
 _spec123 = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
 _h123 = _rp123.render(_spec123)
-check("R123 날짜 점 표기", _rp123.date_dot("2026-12-13") == "2026.12.13" and "리포트 · 2026.12.13" in _h123 and "기준일 2026.12.13" in _h123)
+check("R123 날짜 점 표기", _rp123.date_dot("2026-12-13") == "2026.12.13" and "리포트 · 2026.12.14" in _h123 and "기준일 2026.12.14" in _h123)
 check("R123 최고가 칸은 최고 거래", "최고 거래 " in _h123)
 _t123 = "가는 안 됨. 예외: 유예(늦어도 입주. 이때 못 씀). 지정기간: 2026-12-31까지."
 check("R123 안내 문장 나누기(괄호 안은 그대로)", _rp123.sentences(_t123) == ["가는 안 됨.", "예외: 유예(늦어도 입주. 이때 못 씀).", "지정기간: 2026-12-31까지."]
@@ -2394,6 +2394,15 @@ _sit170 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R170 갈아타기 지역 모호 6번 먼저", "다음 질문은 6번" in skill and "소득(4번)보다 먼저 6번" in _sit170)
 check("R170 5번 묻기 전 표 X", "5번을 안 묻고" in skill and "그 대출 말고 신용대출·할부" in _sit170)
 check("R170 최고가 대비 부호만 X", "「시세는 -3.5%」 X" in skill and "최고가보다 -17.9%" not in _sit170)
+
+# R171 리포트 디자인: 예산의 금리 안내(rate_note·stress_type_note)도 보이게, 거래량 칸 「신고 끝난 5~10월: 직전보다 +260%」(좁은 칸 잘림 X), 예시 날짜 = 규칙 기준일
+import report as _rp171
+_n171 = _rp171.budget_notes({"stress_type_note": "변동금리 기준이에요", "rate_note": "금리를 다시 확인하세요"})
+check("R171 예산 안내에 stress_type_note·rate_note", "변동금리 기준" in _n171 and "다시 확인" in _n171)
+_vs171 = _rp171.vol_sub({"last6m": 42, "prev6m": 9, "settled": {"months": "2026.05~2026.10", "change_pct": 260.0}})
+check("R171 거래량 칸 신고 끝난 구간·큰 증감은 소수점 없이", "신고 끝난 5~10월: 직전보다 +260%" in _vs171 and "260.0" not in _vs171)
+check("R171 해를 넘는 구간은 연도 둘 다", _rp171.settled_span("2025.12~2026.05") == "25.12~26.05" and _rp171.settled_span(None) == "")
+check("R171 예시 spec 날짜 = 규칙 기준일", _spec123["rules_as_of"] == _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))["as_of"])
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
