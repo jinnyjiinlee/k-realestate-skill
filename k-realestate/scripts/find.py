@@ -97,19 +97,24 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
             + ("(넓은 평형이나 더 좋은 입지도 볼 수 있어요)" if not above else "") if below else
             f"{basis} 예산 안 단지가 없어요" if allr else
             f"최근 {SCAN_MONTHS}개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
-    if above and not below and above[0]["over_budget_pct"] > FAR_OVER_PCT:   # 강남 84㎡에 3억: 가장 싼 곳도 3배라 「조금 넘는 곳」이 아니다
-        x = above[0]["median"] / budget
-        gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
-        note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
-                 + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 and x < 2 else
-                    "평형을 줄여도 메우기 어려운 차이라 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
-    if below and not above and below[0]["median"] < budget * FAR_UNDER:   # 강남 84㎡에 500억(50억 오타): 가장 비싼 곳도 예산의 30%가 안 된다
-        note += (f". 이 지역·평형에서 가장 비싼 단지도 {eok(below[0]['median'])}원으로 예산({eok(budget)}원)의 {below[0]['median'] / budget * 100:.0f}%예요. "
-                 "금액을 잘못 넣었다면 만원 단위로 다시 넣어 주세요(10억 = 100000 또는 10억)")
+    note += far_note(above, below, budget, size)
     big = pyeong_big_hint(size_raw) or pyeong_small_hint(size_raw)
     if big: note += ". " + big
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
+
+def far_note(above, below, budget, size):
+    """0곳일 때 예산과 시세가 아주 멀면 덧붙이는 한 토막(없으면 ""). above·below는 pick의 closest_above·cheaper_options."""
+    if above and not below and above[0]["over_budget_pct"] > FAR_OVER_PCT:   # 강남 84㎡에 3억: 가장 싼 곳도 3배라 「조금 넘는 곳」이 아니다
+        x = above[0]["median"] / budget
+        gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
+        return (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
+                + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 and x < 2 else
+                   "평형을 줄여도 메우기 어려운 차이라 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
+    if below and not above and below[0]["median"] < budget * FAR_UNDER:   # 강남 84㎡에 500억(50억 오타): 가장 비싼 곳도 예산의 30%가 안 된다
+        return (f". 이 지역·평형에서 가장 비싼 단지도 {eok(below[0]['median'])}원으로 예산({eok(budget)}원)의 {below[0]['median'] / budget * 100:.0f}%예요. "
+                "금액을 잘못 넣었다면 만원 단위로 다시 넣어 주세요(10억 = 100000 또는 10억)")
+    return ""
 
 def other_sizes_text(counts):
     """[(47, 1), (59, 3)] → '. 같은 기간 다른 평형 거래: 59㎡ 3건, 47㎡ 1건(--size 59)'. 없으면 아파트 거래 자체가 없다고."""

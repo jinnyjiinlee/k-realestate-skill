@@ -3086,5 +3086,15 @@ _sit283 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R283 갈아타기 양도세 → 일시적 2주택·남은 대출", "「갈아타려는데 양도세」" in _sit283 and "「일시적 2주택」 한 줄" in _sit283 and "**일시적 2주택**" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
 check("R283 청약 당첨 표 앞 줄글 반복 X", "표 앞에 같은 순서를 줄글로 한 번 더 쓰지 않는다" in _sit283)
 
+# R284 코드 품질: summary 마지막 거래·find 예산과 먼 안내·budget 최대가 0 안내를 함수로 분리(동작 그대로)
+_ld284 = [_mk45("202606", 9, 94000), _mk45("202606", 10, 90000), _mk45("202606", 10, 60000)]
+check("R284 last_deal_text 같은 날 여러 건·특이 섞임", _wt.last_deal_text(_ld284, 90000) == " · 마지막 거래 2026.06.10 9.00억·6.00억(같은 날 2건)(시세와 20% 넘게 차이 나는 특이 거래 섞임)")
+check("R284 last_deal_text 한 건", _wt.last_deal_text(_ld284[:1], 94000) == " · 마지막 거래 2026.06.09 9.40억")
+check("R284 far_note 예산 3배·평형 줄여도 X", "예산의 3.0배라" in _fd.far_note([{"median": 90000, "over_budget_pct": 200.0}], [], 30000, 84)
+      and "평형을 줄여도" in _fd.far_note([{"median": 90000, "over_budget_pct": 200.0}], [], 30000, 84))
+check("R284 far_note 금액 오타·가까우면 빈칸", "만원 단위로" in _fd.far_note([], [{"median": 100000}], 5000000, 84) and _fd.far_note([{"median": 31000, "over_budget_pct": 3.3}], [], 30000, 84) == "")
+check("R284 max_price_note 갈아타기 빚·0·작음·정상", "팔아도" in budget.max_price_note(0, {"net_from_sale": -5000, "other_cash": 1000})
+      and "현금이 없거나" in budget.max_price_note(0) and "300만원뿐" in budget.max_price_note(300) and budget.max_price_note(50000) is None)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

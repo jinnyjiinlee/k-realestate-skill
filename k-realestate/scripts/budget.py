@@ -210,16 +210,21 @@ def report(a, region_name=""):
     if a.cash > 0 and dsr_cap(a) <= 0:
         out["dsr_note"] = ("소득이 0이라 새 대출이 안 나와서 현금만으로 계산했어요" if a.income <= 0 else
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
-    if out["max_price"] == 0 and "sale" in out and out["sale"]["net_from_sale"] + out["sale"]["other_cash"] < 0:
-        out["note"] = "집을 팔아도 남은 대출·보증금을 다 못 갚아서 새 집에 쓸 현금이 없어요(sale.note 참고). 그래서 살 수 있는 집이 없어요"
-    elif out["max_price"] == 0:
-        out["note"] = "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
-    elif out["max_price"] < TINY["--price"]:   # --cash 100이면 「300만원 집」이 답으로 나와 숫자만 보면 말이 안 된다
-        out["note"] = (f"현금이 적어서 살 수 있는 최대 가격이 {out['max_price']:,}만원뿐이에요. 대출이 안 되는 부분과 "
-                       "취득세·중개보수(집값의 약 1~2%)는 현금으로 내야 해서, 집을 사려면 현금을 더 모아야 해요")
+    if note := max_price_note(out["max_price"], out.get("sale")): out["note"] = note
     if a.price: out.update(price_check(a, code))
     if note := stress_type_note(a, out): out["stress_type_note"] = note
     return out
+
+def max_price_note(mp, sale=None):
+    """살 수 있는 최대 가격이 0이거나 너무 작을 때 이유 한 줄(아니면 None). sale = sale_plan 결과(갈아타기일 때)."""
+    if mp == 0 and sale and sale["net_from_sale"] + sale["other_cash"] < 0:
+        return "집을 팔아도 남은 대출·보증금을 다 못 갚아서 새 집에 쓸 현금이 없어요(sale.note 참고). 그래서 살 수 있는 집이 없어요"
+    if mp == 0:
+        return "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
+    if mp < TINY["--price"]:   # --cash 100이면 「300만원 집」이 답으로 나와 숫자만 보면 말이 안 된다
+        return (f"현금이 적어서 살 수 있는 최대 가격이 {mp:,}만원뿐이에요. 대출이 안 되는 부분과 "
+                "취득세·중개보수(집값의 약 1~2%)는 현금으로 내야 해서, 집을 사려면 현금을 더 모아야 해요")
+    return None
 
 def stress_type_note(a, out):
     """DSR이 한도를 정했으면: 스트레스 가산은 변동금리 기준(가장 보수적)이라는 안내 한 줄. 숫자는 그대로 둔다.

@@ -296,6 +296,17 @@ def peak_skip_text(lone, wait):
             ([f"뒤 거래로 확인 전인 튀는 최근 거래 {len(wait)}건"] if wait else [])
     return f"({', '.join(parts)} 뺌)" if parts else ""
 
+def last_deal_text(brk, ref):
+    """summary의 마지막 거래 토막: ' · 마지막 거래 2026.12.10 2.58억·2.31억(같은 날 2건)'. brk = 중개거래(오래된 것 → 최근).
+    마지막 날 거래가 여러 건이면 3건까지 다 보인다: 신고 자료엔 시각이 없어 어느 게 마지막인지 모르고, 한 건만 고르면
+    analyze 최근 거래 목록과 다른 값을 보였다(창원 성원 59㎡ 2026.12.10 2.58억·2.31억 중 summary는 2.31억만)."""
+    last = brk[-1]
+    day = [r for r in brk if deal_order(r) == deal_order(last)][:3]
+    odd = any(is_unusual(deal_price(r), ref) for r in day)
+    return (f' · 마지막 거래 {deal_date(last)} {"·".join(eok_dec(deal_price(r)) for r in day)}'
+            + (f'(같은 날 {len(day)}건)' if len(day) > 1 else "")
+            + ("(시세와 20% 넘게 차이 나는 특이 거래" + (" 섞임)" if len(day) > 1 else ")") if odd else ""))
+
 def summary_line(item, mine, jeonse=None, num=None):
     """감시 단지 하나를 한 줄로: 최근 시세 · 24개월 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
     · 전세(jeonse = jeonse_block 결과, 없으면 생략). num을 주면 「- 」 대신 list 번호(「2. 」)로 시작한다."""
@@ -306,20 +317,13 @@ def summary_line(item, mine, jeonse=None, num=None):
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
     ref, used = summary_ref(brk)
     top, lone, wait = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
-    peak, last = deal_price(top), brk[-1]
-    # 마지막 날 거래가 여러 건이면 다 보인다: 신고 자료엔 시각이 없어 어느 게 마지막인지 모르고, 한 건만 고르면
-    # analyze 최근 거래 목록과 다른 값을 보였다(창원 성원 59㎡ 2026.12.10 2.58억·2.31억 중 summary는 2.31억만)
-    last_day = [r for r in brk if deal_order(r) == deal_order(last)][:3]
+    peak = deal_price(top)
     gap = (ref / peak - 1) * 100
     n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
     basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
     return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 24개월 최고가 {eok_dec(peak)}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
-            peak_skip_text(lone, wait) +
-            f' · 마지막 거래 {deal_date(last)} {"·".join(eok_dec(deal_price(r)) for r in last_day)}'
-            + (f'(같은 날 {len(last_day)}건)' if len(last_day) > 1 else "")
-            + ("(시세와 20% 넘게 차이 나는 특이 거래" + (" 섞임)" if len(last_day) > 1 else ")")
-               if any(is_unusual(deal_price(r), ref) for r in last_day) else "") +
+            peak_skip_text(lone, wait) + last_deal_text(brk, ref) +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
             + jeonse_text(jeonse))
 
@@ -426,9 +430,10 @@ def baseline(it):
         if size != it["size"]:
             note += f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
             it["size"] = size
-        if rows and not same_size(rows, size):   # 단지는 있는데 이 평형 거래가 없으면 평생 「새 거래 없음」만 나오니 등록하지 않는다
+        mine = same_size(rows, size)
+        if rows and not mine:   # 단지는 있는데 이 평형 거래가 없으면 평생 「새 거래 없음」만 나오니 등록하지 않는다
             raise ValueError(no_size_msg(it, rows))
-        _, keys = check(it, set(), same_size(rows, size))
+        _, keys = check(it, set(), mine)
         st = load_state(); st[state_key(it)] = keys; save_state(st)
         return note + (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
                        f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
