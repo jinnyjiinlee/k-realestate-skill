@@ -587,5 +587,30 @@ check("R32 broker_rows·deal_price", [_rtm.deal_price(r) for r in _rtm.broker_ro
 check("R32 doctor 주소 = 실제 스크립트 주소", {u for _, _, u, _ in _dr.api_checks()} == set(_rtm.EP.values()) | {__import__("subscription").DETAIL, __import__("subscription").CMPET})
 check("R32 budget same_rules", budget.same_rules([("11110", "a"), ("11140", "b")]) and not budget.same_rules([("11110", "a"), ("26110", "b")]))
 
+# R33 새 기능: 토지임대부 아파트 표시 (find·analyze·리포트)
+import copy as _cp
+check("R33 토지임대부 판단", _rtm.is_land_lease({"landLeaseholdGbn": "Y", "aptNm": "가"}) and _rtm.is_land_lease({"aptNm": "강남브리즈힐(토지임대부아파트)"})
+      and not _rtm.is_land_lease({"landLeaseholdGbn": "N", "aptNm": "래미안"}) and not _rtm.is_land_lease({}))
+_ll = [{"aptNm": "가", "umdNm": "세곡동", "excluUseAr": "84.9", "dealAmount": "130,000", "dealYear": "2026", "dealMonth": "9", "dealDay": "1",
+        "buildYear": "2014", "dealingGbn": "중개거래", "landLeaseholdGbn": "Y"},
+       {"aptNm": "나", "umdNm": "세곡동", "excluUseAr": "84.9", "dealAmount": "150,000", "dealYear": "2026", "dealMonth": "9", "dealDay": "2",
+        "buildYear": "2014", "dealingGbn": "중개거래", "landLeaseholdGbn": "N"}]
+_orig_col = _fd.collect; _fd.collect = lambda *a, **k: _ll
+try: _scan = {x["apt"]: x for x in _fd.scan("11680", "강남구", 84)}
+finally: _fd.collect = _orig_col
+check("R33 find land_lease는 해당 단지에만", "land_lease" in _scan["가"] and "land_lease" not in _scan["나"])
+_s33 = _cp.deepcopy(_spec); _s33["candidates"][0]["analysis"]["land_lease"] = _rtm.LAND_LEASE_NOTE
+check("R33 리포트 토지임대부 안내", "토지임대료" in render(_s33) and "토지임대료" not in render(_spec))
+check("R33 SKILL·README·용어에 land_lease", all("land_lease" in (_root / f).read_text(encoding="utf-8") for f in ("SKILL.md", "rules/glossary.md"))
+      and "land_lease" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+
+_ms33 = _rt.months_back(6)
+_rent33 = [{"aptNm": "강남브리즈힐", "aptSeq": "11680-4341", "umdNm": "자곡동", "excluUseAr": "84.29", "deposit": "80,000", "monthlyRent": "0", "ym": _ms33[0]},
+           {"aptNm": "다른단지", "aptSeq": "11680-9999", "umdNm": "자곡동", "excluUseAr": "84.29", "deposit": "50,000", "monthlyRent": "0", "ym": _ms33[0]}]
+_j33 = _an.jeonse_block(_rent33, ["강남브리즈힐(토지임대부아파트)"], _rt.area_type(_rent33[0]), 130000, _ms33, "자곡동", {"11680-4341"})
+check("R33 전세는 이름 달라도 단지번호로 맞춤", _j33["n"] == 1 and _j33["jeonse_median"] == 80000)
+_s33b = _cp.deepcopy(_spec); _s33b["candidates"][0]["analysis"]["jeonse"] = {"jeonse_median": None, "n": 0, "ratio_pct": None}
+check("R33 전세 0건 문구", "최근 6개월 전세 거래 없음" in render(_s33b) and "전세 - · 0건" not in render(_s33b))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

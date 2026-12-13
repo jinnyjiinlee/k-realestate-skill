@@ -98,6 +98,7 @@ def candidate(c, rng=None):
     checks = "".join(f'<li><span class="tag {TONE.get(k["result"], "")}">{E(k["result"])}</span>'
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
     thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") else ""
+    if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
   <h2>{E(a["apt"])}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
@@ -107,7 +108,7 @@ def candidate(c, rng=None):
     <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} ({p.get("peak_when") or "-"})</em></div>
-    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>전세 {eok(j.get("jeonse_median"))} · {j.get("n", 0)}건</em></div>
+    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else "최근 6개월 전세 거래 없음"}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [], rng=rng)}

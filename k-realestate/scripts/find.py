@@ -4,7 +4,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 import json, statistics
 from common import KoParser, man, num
 from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
-                deal_price, deal_ym, area_type, SAME_SIZE_M2)
+                deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 from analyze import age_stage
 
 def age_flag(build_year):
@@ -22,7 +22,8 @@ def scan(code, name, size):
         out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
                     "median": statistics.median(deal_price(r) for r in rs), "n6m": len(rs),
-                    "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs)})
+                    "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
+                    **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out
 
 if __name__ == "__main__":

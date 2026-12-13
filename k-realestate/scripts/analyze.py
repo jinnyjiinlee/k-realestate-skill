@@ -6,7 +6,7 @@ import json, sys, statistics, datetime, re
 from common import int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
-                SAME_SIZE_M2)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -74,8 +74,10 @@ def region_block(all_rows, ms):
     now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
     return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
 
-def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None):
-    rs = [r for r in window(rent_rows, ms[:6]) if apt_name(r) in names
+def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
+    """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금. 전월세 자료는 단지 이름이 매매와 다를 수 있어
+    (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
+    rs = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
           and (not dong or dong_name(r) == dong)
           and area_type(r) == area and _num(r.get("monthlyRent", 0)) == 0]
     dep = med([_num(r["deposit"]) for r in rs])
@@ -146,9 +148,11 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
             "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for a, r in areas[:6]],
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
-            "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong),
+            "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
+                                   {r.get("aptSeq") for r in mine if r.get("aptSeq")}),
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),
+            **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),
             **({"months_note": "1년 전 대비(yoy)는 --months 15 이상이어야 나와요"} if months < 15 else {})}
 
 def parse_area(s):

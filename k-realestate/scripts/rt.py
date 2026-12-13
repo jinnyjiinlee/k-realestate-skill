@@ -120,6 +120,11 @@ def area_type(r):
     return int(_num(r["excluUseAr"]) + 1e-9)
 def dong_name(r): return str(r.get("umdNm", "")).strip()
 def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
+def is_land_lease(r):
+    """토지임대부 아파트(땅은 공공 소유, 건물만 산다). API 표시(landLeaseholdGbn=Y)나 단지 이름으로 판단."""
+    return str(r.get("landLeaseholdGbn", "")).strip() == "Y" or "토지임대부" in apt_name(r)
+LAND_LEASE_NOTE = ("토지임대부 아파트예요. 땅은 공공 소유라 건물만 사고 매달 토지임대료를 따로 내요. "
+                   "그래서 값이 싸 보여도 주변 일반 아파트와 시세를 바로 비교하면 안 돼요. 전매·거주 제한은 분양 공고로 확인하세요")
 def deal_ym(r): return f'{r["dealYear"]}.{int(r["dealMonth"]):02d}'
 def deal_date(r): return f'{deal_ym(r)}.{int(r["dealDay"]):02d}'
 def deal_order(r):
