@@ -260,7 +260,7 @@ def locate_complex(query_region, apt, probe_months=12):
 BRAND_KO = (("IPARK", "아이파크"), ("I-PARK", "아이파크"), ("E-편한세상", "이편한세상"), ("E편한세상", "이편한세상"),
             ("SKVIEW", "SK뷰"), ("HILLSTATE", "힐스테이트"), ("PRUGIO", "푸르지오"), ("RAEMIAN", "래미안"),
             ("LOTTECASTLE", "롯데캐슬"), ("THESHARP", "더샵"),
-            ("에스케이", "SK"), ("엘에이치", "LH"), ("지에스", "GS"))   # '범어SK뷰'로 물어도 자료의 '범어에스케이뷰'를 찾게
+            ("에스케이", "SK"), ("엘에이치", "LH"), ("지에스", "GS"), ("레미안", "래미안"))   # 흔한 오타 「레미안」도 · '범어SK뷰'로 물어도 자료의 '범어에스케이뷰'를 찾게
 
 def name_key(s):
     """단지 이름 비교용: 띄어쓰기를 빼고 영문은 대문자로, 브랜드 영문 표기는 한글로('해운대 I PARK' → '해운대아이파크')."""
@@ -272,8 +272,15 @@ def _name_hit(q, key):
     """q가 key 안에 있는지. q가 숫자로 끝나면 바로 뒤에 숫자가 오면 안 된다('신시가지1'이 '신시가지11'에 걸리지 않게)."""
     return re.search(re.escape(q) + (r"(?!\d)" if q[-1:].isdigit() else ""), key) is not None
 
+GENERIC_NAME = re.compile(r"^(아파트|APT|단지|아파트단지)?$")
+
+def is_generic_name(name):
+    """'아파트'·'APT'·'단지'처럼 단지 이름이 아닌 말인가. 이걸로 찾으면 이름에 '아파트'가 붙은 아무 단지나 걸린다."""
+    return bool(GENERIC_NAME.match(name_key(name)))
+
 def match_complex(rows, name):
-    """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터"""
+    """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터. '아파트'처럼 이름이 아닌 말이면 빈 목록"""
+    if is_generic_name(name): return []
     hits = lambda q: collections.Counter(n for n in map(apt_name, rows) if _name_hit(q, name_key(n)))
     q = name_key(name)
     names = hits(q)

@@ -1772,5 +1772,16 @@ check("R118 초급 덧붙임만 2줄", "표 + 이유 2개, 덧붙임은" in skil
 check("R118 트리거 전세 올랐어·청약 vs 매매", "전세 올랐어" in _d118 and "청약이랑 매매" in _d118)
 check("R118 용어 예시만이면 면책 없음", "용어 사전 예시 숫자만 쓴 답장도" in skill)
 check("R118 SKILL 17.45KB 이하(여유)", len(skill.encode("utf-8")) <= 17450)
+# R119 스크립트 정확성: '아파트'만으로 아무 단지를 진단하지 않기 · 따옴표 없는 띄어 쓴 지역 · --sise 오타 · 레미안 오타
+_g119 = [{"aptNm": n, "umdNm": "갑동"} for n in ("송정해변아파트", "우미린아파트", "교동1주공")]
+check("R119 '아파트'·'APT'는 단지 이름 아님", _rt.match_complex(_g119, "아파트") == [] and _rt.match_complex(_g119, " apt ") == []
+      and _rt.match_complex(_g119, "우미린")[0][0] == "우미린아파트")
+check("R119 not_found '아파트' 안내", "단지를 고를 수 없어요" in _an.not_found("강릉시", "아파트", 36, [], _g119)["error"]
+      and "거래가 많은 단지" in _an.not_found("강릉시", "아파트", 36, [], _g119)["hint"])
+_r = _run("analyze.py", "창원", "의창", "유니시티", "84")
+check("R119 띄어 쓴 지역 따옴표 안내", _r.returncode != 0 and "따옴표" in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("analyze.py", "마포구", "래미안", "--sise", "84")
+check("R119 --sise → --size 안내", _r.returncode != 0 and "--size" in _r.stderr)
+check("R119 레미안 오타", _rt.name_key("마포레미안푸르지오") == _rt.name_key("마포래미안푸르지오"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

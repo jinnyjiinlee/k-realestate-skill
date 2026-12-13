@@ -6,7 +6,7 @@ import collections, json, sys, statistics, datetime, re
 from common import usage, int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -205,6 +205,9 @@ def not_found(where, apt_q, months, cands, trades=()):
     (이 지역 거래 많은 단지 5곳을 같이 적어 고를 거리를 준다)."""
     busy = [n for n, _ in collections.Counter(map(apt_name, trades)).most_common(5)]
     tip = f" 이 지역에서 거래가 많은 단지: {', '.join(busy)}." if busy else ""
+    if is_generic_name(apt_q):   # '강릉 아파트'로 물으면 이름에 '아파트'가 붙은 아무 단지를 진단하지 않는다
+        return {"error": f"'{apt_q}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요", "did_you_mean": [],
+                "hint": f"단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 주세요.{tip}"}
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
             "did_you_mean": [n for n, _ in cands],
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
@@ -357,8 +360,11 @@ def main(raw):
     if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
     if len(a) < 2 or {"-h", "--help"} & set(argv): usage(USAGE, raw)
-    unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
+    unknown_opts(argv, ("--dong", "--months", "--size"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
+    if len(a) > 3 or (len(a) == 3 and not re.match(r"^\s*-?\d", a[2])):   # '창원 의창 유니시티 84'처럼 따옴표 없이 띄어 쓴 이름
+        raise SystemExit(f"지역·단지 이름·전용㎡ 세 가지만 넣어 주세요(지금 {len(a)}개: {' / '.join(a)}). "
+                         '이름에 띄어쓰기가 있으면 따옴표로 묶어 주세요. 예: python3 analyze.py "창원 의창" 유니시티 84')
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))
     if len(a) > 2 and "평" in a[2] and r.get("area_note"): r["area_note"] += pyeong_mixup_hint(a[2], r.get("areas", []))
     print(json.dumps(r, ensure_ascii=False, indent=1))

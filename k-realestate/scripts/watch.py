@@ -9,7 +9,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, sys, pathlib
 from common import usage
-from rt import (months_back, collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
@@ -112,6 +112,8 @@ def complex_pick(item):
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
+    if is_generic_name(item["apt"]):
+        raise ValueError(f"'{item['apt']}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요(예: watch.py add 마포구 마포래미안푸르지오 84)")
     if not any(c for _, c in cands):
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' +
                          (f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
