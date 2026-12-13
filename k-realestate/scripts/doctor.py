@@ -98,7 +98,8 @@ def api_status(need):
             if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
             return err
     if denied == len(checks):
-        print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
+        print("     → 전부 거절됐어요. 방금 활용신청했다면 승인이 반영되는 1~2시간 뒤 다시 돌려 보세요. "
+              "그 뒤에도 전부 거절되면 키가 틀린 거라 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
     return None
 
 def rates_line():

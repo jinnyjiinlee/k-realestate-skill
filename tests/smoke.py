@@ -3051,5 +3051,13 @@ check("R278 multi_home_note 수도권 한 채라도", "집이 한 채라도" in 
 check("R279 꼬리말 구분점이 줄끝에 안 남음", '</span> · <span' not in _html.split("<footer>")[1] and '<span class="nw">· 대출 규제 기준일' in _html)
 check("R279 청약 목록 마지막 줄 밑줄 없음", ".plain li:last-child{border-bottom:0}" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/templates/report.css").read_text(encoding="utf-8"))
 
+# R280 README·설치 경험: 「키 복사했어」 직접 치기·허락 창·새로 열기(/exit)·API 전부 거절이어도 방금 신청이면 기다리기
+_rd280 = (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+_st280 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+check("R280 README 키 복사했어 직접 치기·허락·/exit", "**직접 쳐서**" in _rd280 and "허락(Yes)" in _rd280 and "`/exit`" in _rd280
+      and "직접 쳐 달라고" in _rd280 and "직접 쳐서 보내 달라고" in _st280)
+check("R280 전부 거절 → 방금 신청이면 1~2시간 뒤", "전부 거절됐어요」 줄이 같이 나와도" in _rd280 and "그 줄들의 API 이름을 모두" in _rd280
+      and "방금 활용신청했다면" in pathlib.Path(_dr.__file__).read_text(encoding="utf-8") and "키를 다시 받게 하지 말고" in _st280)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

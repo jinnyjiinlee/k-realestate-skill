@@ -14,7 +14,8 @@ README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안�
 - 사용자가 키를 복사해 두었다고 하면 맥은 `mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key`, 윈도우 PowerShell은 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`
 - 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장한다. 둘 다 없으면 사용자가 터미널에서 `mkdir -p ~/.config/k-realestate && printf '인증키 붙여넣고 엔터: ' && read -rs KEY && echo && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY`를 직접 치게 한다(키 입력을 기다려서 Claude가 대신 못 친다)
 - 키를 대화창에 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장한다. 키를 답장에 다시 적지 않는다
-- 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝
+- 「키 복사했어」는 직접 쳐서 보내 달라고 한다(그 말을 복사해 붙이면 클립보드가 키 대신 그 글로 바뀐다)
+- 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝. 방금 활용신청했는데 API가 전부 거절되면 키를 다시 받게 하지 말고 1~2시간 뒤 다시 점검하자고 한다(키 모양은 doctor가 이미 봤다)
 
 ## 스킬 업데이트 (「k-realestate 스킬 업데이트해 줘」)
 - 받기 전에 고친 흔적을 본다: `~/.claude/skills/k-realestate`가 링크(`ls -ld`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「지금 스킬 폴더가 받은 원본과 달라요. 새 버전으로 바꾸면 고친 내용이 덮여요. 바꿀까요?」라고 묻는다. 홈 폴더에 `k-realestate-skill`이 없어 견줄 원본이 없을 때도 같은 질문을 한다. 「아니」면 받지 않고 doctor 점검만

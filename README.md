@@ -43,7 +43,9 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 > **설치를 맡은 Claude Code에게:** 아래 「Claude Code가 설치할 때 따라 할 순서」 1~6번을 그대로 따라 하세요. 그 아래 「직접 설치하기」는 사람이 치는 짧은 판이라, 이미 깔린 폴더 확인과 인증키 받기를 건너뛰어요. 웹 요약에서 명령이 빠졌으면 `curl -fsSL https://raw.githubusercontent.com/jinnyjiinlee/k-realestate-skill/main/README.md`로 원문을 받아 보세요.
 
-**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 하면 Claude가 파일로 저장해요. 컴퓨터에 파이썬이 없으면 그 설치도 직접 눌러야 해요(Claude가 알려 줘요).
+**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 **직접 쳐서** 보내면 Claude가 파일로 저장해요(이 말을 복사해 붙이면 키 대신 그 글이 클립보드에 들어가요). 컴퓨터에 파이썬이 없으면 그 설치도 직접 눌러야 해요(Claude가 알려 줘요).
+
+설치 중에 Claude Code가 「이 명령을 실행해도 될까요?」라고 물으면 명령을 보고 허락(Yes)하면 돼요. 받기(`git clone`)·복사·키 저장·점검 명령뿐이고, `rm -rf`는 스킬 폴더(`~/.claude/skills/k-realestate`)를 새 버전으로 바꿀 때만 지워요. 설치가 끝나면 Claude Code를 새로 열어요(`/exit`로 나간 뒤 터미널에서 `claude`를 다시 쳐요). 스킬은 새 대화부터 잡혀요.
 
 <details>
 <summary><b>Claude Code가 설치할 때 따라 할 순서 (펼치기)</b></summary>
@@ -65,14 +67,14 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    ```
 
    윈도우(PowerShell)는 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기)의 PowerShell 명령을 써요(git이 없으면 그 아래 ZIP 명령). 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령이에요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요). PowerShell은 앞 줄이 실패해도 다음 줄을 치니, 한 줄씩 쳐서 오류가 나면 거기서 멈추고 오류 첫 줄을 전해요
-4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 바로 5번(doctor 점검)으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 [2단계](#2-공공데이터포털-인증키-받기-무료) 4번의 맥·리눅스 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
+4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 바로 5번(doctor 점검)으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요(이 말은 복사하지 말고 직접 쳐 달라고 같이 전해요. 복사하면 키가 그 글로 바뀌어요). 그다음 맥은 아래 줄로 저장해요(윈도우는 `New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null; Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"`. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 [2단계](#2-공공데이터포털-인증키-받기-무료) 4번의 맥·리눅스 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
    ```
 
 5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요(윈도우 PowerShell은 파이썬에 넘기는 `~`를 홈 폴더로 바꿔 주지 않으니 `python "$HOME\.claude\skills\k-realestate\scripts\doctor.py"`). 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
-6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄의 API 이름을 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요. 그 밖의 「안 됨」(키 모양·접속 실패·스킬 폴더 위치)은 그 줄의 안내대로 고친 뒤 5번을 다시 돌려요
+6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고(`/exit` 뒤 `claude`) "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄들의 API 이름을 모두 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 「전부 거절됐어요」 줄이 같이 나와도 방금 신청했다면 키를 다시 받게 하지 말고 같은 말로 끝내요(키 모양은 doctor가 이미 봤어요). 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요. 그 밖의 「안 됨」(키 모양·접속 실패·스킬 폴더 위치)은 그 줄의 안내대로 고친 뒤 5번을 다시 돌려요
 
 </details>
 
@@ -98,7 +100,7 @@ mkdir -p ~/.config/k-realestate && printf '인증키 붙여넣고 엔터: ' && r
 python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 ```
 
-그다음 Claude Code를 새로 열고 이렇게 말해 보세요.
+그다음 Claude Code를 새로 열고(열려 있었다면 `/exit`로 나간 뒤 `claude`를 다시 쳐요) 이렇게 말해 보세요.
 
 ```text
 집 사고 싶은데 뭐부터 해야 할지 모르겠어
