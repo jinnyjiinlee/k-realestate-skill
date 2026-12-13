@@ -2970,6 +2970,18 @@ check("R269 신축/준신축/구축 용어·상급지", "**신축 / 준신축 / 
 check("R269 토허 유예 4개월 안 등기", "4개월 안에 잔금·등기까지" in _g269)
 check("R269 인지세 가산세 「몇 배」 단정 없음", "몇 배" not in _g269.split("**인지세")[1].split("\n\n")[0])
 
+# R270 에러·예외: 값만 넣었을 때 값 모양에 맞는 옵션 예시, 따옴표 값 뒤 조사, 잘못 쓴 옵션 안내가 사용법보다 먼저
+_e270 = lambda *a: _run(*a).stderr
+check("R270 find 마포구만 → --areas 예시", "(예: --areas 마포구)" in _e270("find.py", "마포구") and "(예: --max 90000)" in _e270("find.py", "90000"))
+check("R270 budget 마포구만 → --region 예시", "(예: --region 마포구)" in _e270("budget.py", "마포구") and "(예: --cash 9000)" in _e270("budget.py", "9000"))
+check("R270 조사: '0원'은·'삼년'은·'99999'를", "'0원'은 1만원도" in _e270("budget.py", "--cash", "0원", "--income", "5000")
+      and "'삼년'은 준공" in _e270("find.py", "--max", "9억", "--areas", "마포구", "--since", "삼년")
+      and "'3'은 3%인지" in _e270("find.py", "--max", "9억", "--areas", "마포구", "--min-ratio", "3"))
+check("R270 rt 단지 후보 조사 josa", "'{apt}'{josa(apt, '과', '와')}" in (_scripts / "rt.py").read_text(encoding="utf-8"))
+_s270 = _run("subscription.py", "--region"); _a270 = _run("analyze.py", "--region", "마포구", "--apt", "래미안")
+check("R270 잘못 쓴 옵션 → 사용법보다 모르는 옵션 안내", "모르는 옵션이에요: --region" in _s270.stderr and "모르는 옵션이에요: --region --apt" in _a270.stderr
+      and _run("analyze.py", "-h").returncode == 0 and _run("subscription.py", "--help").returncode == 0)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

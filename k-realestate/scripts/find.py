@@ -51,7 +51,7 @@ def ratio_arg(s):
     """argparse용 --min-ratio: 0.75, 75, 75% 모두 75%. 1.5처럼 1~10 사이 맨숫자는 1.5%인지 150%인지 애매해 거절한다."""
     v = num(s)
     if "%" in str(s) or v >= 10: v /= 100
-    elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'는 {s}%인지 {v * 100:g}%인지 헷갈려요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
+    elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'{josa(s, '은', '는')} {s}%인지 {v * 100:g}%인지 헷갈려요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
     return v
 
 def since_arg(s):
@@ -60,7 +60,7 @@ def since_arg(s):
     try:
         if t.endswith("년") and len(t) <= 4: return datetime.date.today().year - int(t[:-1])
         y = int(t.rstrip("년"))
-    except ValueError: raise argparse.ArgumentTypeError(f"'{s}'는 준공 연도(2016) 또는 몇 년 안(10년)으로 넣어 주세요")
+    except ValueError: raise argparse.ArgumentTypeError(f"'{s}'{josa(s, '은', '는')} 준공 연도(2016) 또는 몇 년 안(10년)으로 넣어 주세요")
     if not 1960 <= y <= datetime.date.today().year: raise argparse.ArgumentTypeError(f"{y}년은 준공 연도로 맞지 않아요(1960~올해). 예: --since 2016 또는 --since 10년")
     return y
 

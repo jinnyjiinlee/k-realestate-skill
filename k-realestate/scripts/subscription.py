@@ -218,9 +218,10 @@ def empty_note(word, months):
 def main(argv):
     argv = split_lumped(argv, ("--months",))
     words = positionals(argv, ("--months",))
+    if not {"-h", "--help"} & set(argv):   # --region 성남처럼 옵션을 잘못 쓰면 사용법보다 그 안내가 먼저
+        unknown_opts(argv, ("--months",), 'python3 subscription.py "성남" --months 6')
     if not words or not words[0].strip() or {"-h", "--help"} & set(argv):
         usage('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"', argv)
-    unknown_opts(argv, ("--months",), 'python3 subscription.py "성남" --months 6')
     months = int_opt(argv, "--months", 6, 1, 36)
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()

@@ -1,7 +1,7 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
 import collections, json, sys, datetime, difflib, functools, re, statistics, unicodedata
-from common import call_json, DATA_DIR, usage
+from common import call_json, DATA_DIR, usage, josa
 
 BASE = "https://apis.data.go.kr/1613000"
 EP = {"trade": f"{BASE}/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
@@ -419,4 +419,4 @@ if __name__ == "__main__":
     if found: print("단지 후보: " + (", ".join(f"{x} {c}건" for x, c in found) if found[0][1] else ", ".join(suggest_names([x for x, _ in found]))))
     else:
         busy = [f"{x} {c}건" for x, c in busy_complexes(rows)]
-        print(f"단지 후보: '{apt}'와 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))
+        print(f"단지 후보: '{apt}'{josa(apt, '과', '와')} 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))

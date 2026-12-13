@@ -223,17 +223,17 @@ def man(s):
         small *= 1000
     if m.group(6) and not (m.group(2) or m.group(4) or m.group(5)):   # '300000000원'처럼 원 단위라고 밝힌 숫자
         if small < 10000:
-            raise argparse.ArgumentTypeError(f"금액 '{s}'는 1만원도 안 돼요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
+            raise argparse.ArgumentTypeError(f"금액 '{s}'{josa(s, '은', '는')} 1만원도 안 돼요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
         small /= 10000
     v = float(m.group(2) or 0) * 10000 + small
     v = -v if m.group(1) else v
-    if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
+    if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'{josa(s, '이', '가')} 너무 커요")
     if abs(v) >= WON_SUSPECT and m.group(2):   # '99999억'처럼 억을 붙였으면 원 단위 실수가 아니다
-        raise argparse.ArgumentTypeError(f"금액 '{s}'는 1000억이 넘어요. 금액이 맞는지 확인해 주세요(예: 9억, 3억5000)")
+        raise argparse.ArgumentTypeError(f"금액 '{s}'{josa(s, '은', '는')} 1000억이 넘어요. 금액이 맞는지 확인해 주세요(예: 9억, 3억5000)")
     if round(abs(v) / 10000) >= WON_SUSPECT:   # 원 단위로 봐도 1000억이 넘으면 바꿔 넣을 값을 권하지 않는다
-        raise argparse.ArgumentTypeError(f"금액 '{s}'는 원 단위로 봐도 1000억이 넘어요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
+        raise argparse.ArgumentTypeError(f"금액 '{s}'{josa(s, '은', '는')} 원 단위로 봐도 1000억이 넘어요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
     if abs(v) >= WON_SUSPECT:   # 3억을 원 단위(300000000)로 넣으면 만원 단위로는 3조가 된다
-        raise argparse.ArgumentTypeError(f"금액 '{s}'는 만원 단위로 1000억이 넘어요. 원 단위로 넣었다면 "
+        raise argparse.ArgumentTypeError(f"금액 '{s}'{josa(s, '은', '는')} 만원 단위로 1000억이 넘어요. 원 단위로 넣었다면 "
                                          f"{v / 10000:g}만원이니 {v / 10000:g} 또는 {v / 1e8:g}억으로 넣어 주세요")
     return v
 
@@ -271,6 +271,15 @@ class KoParser(argparse.ArgumentParser):
         """모르는 옵션(값은 빼고) + 쓸 수 있는 옵션 목록 + 가장 비슷한 옵션 하나."""
         known = [o for o in self._opts() if o.startswith("--") and o != "--help"]
         return f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}"
+    def _fit_opt(self, missing, value):
+        """빠진 옵션 중 값 모양에 맞는 것(숫자가 들었으면 숫자 옵션, 「마포구」처럼 글자뿐이면 글자 옵션). 못 고르면 첫째."""
+        names = [o.strip() for o in missing.split(",")]
+        kinds = {o: a.type for a in self._actions for o in a.option_strings}
+        numeric = bool(re.search(r"\d", value))
+        fit = [o for o in names if (kinds.get(o) not in (None, str)) == numeric]
+        if not fit and not numeric:   # budget.py 마포구: 빠진 건 숫자 옵션뿐이면 값을 받는 글자 옵션(--region)
+            fit = [o for a in self._actions if a.nargs != 0 and a.type in (None, str) for o in a.option_strings if o.startswith("--")]
+        return (fit or names)[0]
     def error(self, message):
         m = re.search(r"required: (.+)", message)
         known = self._opts()
@@ -280,7 +289,7 @@ class KoParser(argparse.ArgumentParser):
         elif m:
             msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
             stray = sys.argv[1:2] and not sys.argv[1].startswith("-")
-            if stray: msg += f". 값만 넣으면 어느 옵션인지 몰라요. 값마다 앞에 옵션 이름을 붙여 주세요(예: {m.group(1).split(',')[0].strip()} {sys.argv[1]})"
+            if stray: msg += f". 값만 넣으면 어느 옵션인지 몰라요. 값마다 앞에 옵션 이름을 붙여 주세요(예: {self._fit_opt(m.group(1), sys.argv[1])} {sys.argv[1]})"
         elif (m := re.match(r"argument ([^:]+): expected one argument", message)): msg = f"{m.group(1).split('/')[-1]} 뒤에 값을 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): invalid \w+ value: '(.*)'", message)): msg = f"{m.group(1).split('/')[-1]} 값을 못 읽었어요('{m.group(2)}'). 숫자로 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"

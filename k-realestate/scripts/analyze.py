@@ -451,8 +451,9 @@ def main(raw):
     asked_help = bool({"-h", "--help"} & set(raw))   # --size만 있고 단지명이 없을 때 넣는 '--help'는 오류(종료코드 1)로
     if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
+    if not {"-h", "--help"} & set(argv):   # --region 마포구 --apt 래미안처럼 옵션을 잘못 쓰면 사용법보다 그 안내가 먼저
+        unknown_opts(argv, VALUE_OPTS + ("--size",), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if len(a) < 2 or {"-h", "--help"} & set(argv): usage(USAGE, raw)
-    unknown_opts(argv, VALUE_OPTS + ("--size",), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     if len(a) == 3 and not re.match(r"^\s*(?:전용\s*)?-?\d", a[2]) and not NATIONAL_SIZE.fullmatch(a[2]):   # 'abc'처럼 숫자가 아닌 세 번째 칸
         raise SystemExit(f"세 번째 칸은 전용면적 자리인데 '{a[2]}'{josa(a[2], '을', '를')} 못 읽었어요. 84 또는 34평처럼 넣어 주세요. "
