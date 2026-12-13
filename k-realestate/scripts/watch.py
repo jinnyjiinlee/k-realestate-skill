@@ -85,7 +85,7 @@ if __name__ == "__main__":
             note = (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
                     f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
         except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
-        except SystemExit as e: note = f"지금은 거래를 확인하지 못해 이름 확인은 처음 실행할 때 해요({e})"
+        except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
         items.append(it)
         CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1))
         print("관심 단지 추가:", it["apt"]); print(note); sys.exit()

@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import json, os, pathlib, re, time, urllib.error, urllib.parse, urllib.request, hashlib
+import argparse, json, math, os, pathlib, re, time, urllib.error, urllib.parse, urllib.request, hashlib
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -81,3 +81,38 @@ def int_opt(argv, name, default, lo, hi):
     if not v.isdigit() or not lo <= int(v) <= hi:
         raise SystemExit(f"{name} 뒤에는 {lo}~{hi} 사이 숫자를 넣어 주세요. 예: {name} {default}")
     return int(v)
+
+AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
+
+def man(s):
+    """금액 → 만원(float). '90000', '9억', '3.5억', '3억5000', '3억 5천만', '5천만원', '9,000' 모두 받는다.
+    argparse type으로 쓰면 못 읽을 때 한국어 한 줄이 나온다."""
+    t = re.sub(r"[\s,]", "", str(s)).replace("만원", "만")
+    m = AMOUNT.match(t)
+    if not t or not m or not (m.group(2) or m.group(3)):
+        raise argparse.ArgumentTypeError(f"금액을 못 읽었어요('{s}'). 만원 단위 숫자(90000) 또는 9억, 3억5000처럼 넣어 주세요")
+    v = float(m.group(2) or 0) * 10000 + float(m.group(3) or 0) * (1000 if m.group(4) else 1)
+    v = -v if m.group(1) else v
+    if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
+    return v
+
+def num(s):
+    """argparse용 보통 숫자(면적·비율·금리). nan·inf는 거절."""
+    try: v = float(str(s).replace(",", ""))
+    except ValueError: v = float("nan")
+    if not math.isfinite(v): raise argparse.ArgumentTypeError(f"숫자가 아니에요('{s}')")
+    return v
+
+class KoParser(argparse.ArgumentParser):
+    """argparse 영어 오류(usage: … error: …) 대신 한국어 한 줄 + 예시로 끝낸다."""
+    def __init__(self, *a, example="", **k):
+        super().__init__(*a, **k); self.example = example
+    def error(self, message):
+        m = re.search(r"required: (.+)", message)
+        if m: msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
+        elif (m := re.match(r"argument ([^:]+): expected one argument", message)): msg = f"{m.group(1).split('/')[-1]} 뒤에 값을 넣어 주세요"
+        elif (m := re.match(r"argument ([^:]+): invalid \w+ value: '(.*)'", message)): msg = f"{m.group(1).split('/')[-1]} 값을 못 읽었어요('{m.group(2)}'). 숫자로 넣어 주세요"
+        elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"
+        elif (m := re.search(r"unrecognized arguments: (.+)", message)): msg = f"모르는 옵션이에요: {m.group(1)}"
+        else: msg = message
+        self.exit(2, msg + (f"\n예: {self.example}" if self.example else "") + "\n")

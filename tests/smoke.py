@@ -333,5 +333,39 @@ check("R16 README 업데이트는 옛 폴더 지우고 복사", "rm -rf ~/.claud
 check("R16 README 파이썬 확인·ZIP 안내", "python3 --version" in _readme and "Download ZIP" in _readme)
 check("R16 README·SKILL 원칙 단계 이름 일치", "판단 원칙에 비춰 보기" in _readme and "판단 원칙에 비춰 보기" in skill and "원칙 대입" not in _readme + skill)
 
+# R18 에러·예외: 한국어 금액, 영어 argparse 오류 없음, 금리 오류 한 줄, 0건 안내
+check("R18 금액 9억·3억5000·5천만원", [_cm.man(x) for x in ("9억", "3억5000", "3억 5천만", "5천만원", "9,000", "90000")] == [90000, 35000, 35000, 5000, 9000, 90000])
+for _bad in ("abc", "nan", "inf", "억", ""):
+    try: _cm.man(_bad); check(f"R18 금액 거절 {_bad!r}", False)
+    except Exception as e: check(f"R18 금액 거절 {_bad!r}", "못 읽었어요" in str(e))
+for _args, _want in [(("budget.py", "--income", "9000"), "빠졌어요: --cash"),
+                     (("budget.py", "--cash", "3억요", "--income", "9000"), "금액을 못 읽었어요"),
+                     (("budget.py", "--cash", "1억", "--income", "9000", "--years", "abc"), "--years 값을 못 읽었어요"),
+                     (("budget.py", "--cash", "1억", "--income", "9000", "--rate", "nan"), "숫자가 아니에요"),
+                     (("budget.py", "--cash", "1억", "--income", "9000", "--cash"), "뒤에 값을"),
+                     (("find.py", "--max", "9억", "--areas", "마포구", "--foo"), "모르는 옵션"),
+                     (("find.py",), "빠졌어요")]:
+    _r = _run(*_args); check(f"R18 한국어 옵션 오류: {' '.join(_args)}", _r.returncode != 0 and _want in _r.stderr and "usage:" not in _r.stderr)
+_r = _run("budget.py", "--cash", "3억", "--income", "9천", "--price", "6억", "--rate", "4")
+check("R18 budget 9천·6억 계산", '"price": 60000' in _r.stdout and _r.returncode == 0)
+import rates as _rs
+with _tf.TemporaryDirectory() as _h:
+    _oc = _rs.CACHE_DIR; _rs.CACHE_DIR = pathlib.Path(_h)
+    (_rs.CACHE_DIR / "rates.json").write_text("{bad")
+    _ou = _rs.urllib.request.urlopen
+    try:
+        _rs.urllib.request.urlopen = lambda *a, **k: _R('{"RESULT":{"CODE":"INFO-100","MESSAGE":"인증키가 유효하지 않습니다."}}')
+        try: _rs.get_rates(); check("R18 ECOS 키 오류 안내", False)
+        except _rs.RatesError as e: check("R18 ECOS 키 오류 안내(깨진 캐시 무시)", "ECOS_KEY" in str(e))
+        def _down(*a, **k): raise _ue.URLError("down")
+        _rs.urllib.request.urlopen = _down
+        try: _rs.get_rates(); check("R18 ECOS 접속 실패 안내", False)
+        except _rs.RatesError as e: check("R18 ECOS 접속 실패 안내", "접속하지 못했어요" in str(e))
+    finally: _rs.urllib.request.urlopen = _ou; _rs.CACHE_DIR = _oc
+_oc = _an.collect; _an.collect = lambda *a, **k: []
+_ol = _an.locate_complex; _an.locate_complex = lambda *a: ("47940", "경상북도 울릉군")
+try: check("R18 analyze 지역 거래 0건 안내", "한 건도 없어요" in _an.analyze("울릉군", "아파트", months=3)["error"])
+finally: _an.collect, _an.locate_complex = _oc, _ol
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

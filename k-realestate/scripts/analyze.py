@@ -110,6 +110,9 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     try: code, sgg_name = locate_complex(area_q, apt_q)
     except AmbiguousRegion as e: return {"error": str(e), "candidates": [n for _, n in e.cands]}
     trades = sale_rows(collect("trade", code, months))
+    if not trades:
+        return {"error": f"{sgg_name}에는 최근 {months}개월 아파트 매매 신고가 한 건도 없어요. --months를 늘리거나 이웃 지역을 넣어 보세요",
+                "did_you_mean": []}
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
         where = sgg_name if len(resolve_sgg(area_q)) == 1 else area_q

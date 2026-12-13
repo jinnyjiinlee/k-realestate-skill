@@ -192,7 +192,7 @@ Copy-Item -Recurse k-realestate "$HOME\.claude\skills\"
 
 ## 직접 실행하기 (스크립트 사용법)
 
-Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 스크립트는 `k-realestate/scripts/`에서 실행하고, **금액 단위는 만원**이에요(30000 = 3억).
+Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 스크립트는 `k-realestate/scripts/`에서 실행하고, **금액 단위는 만원**이에요(30000 = 3억). `budget.py`·`find.py`의 금액은 `3억`, `3억5000`, `9천`처럼 써도 알아들어요.
 
 ### 예산 — `budget.py`
 

@@ -1,7 +1,8 @@
 """예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
-import argparse, json, statistics
+import json, statistics
+from common import KoParser, man, num
 from rt import resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, is_direct, sale_rows
 from analyze import building_age, REBUILD_AGE, NEAR_AGE
 
@@ -28,9 +29,10 @@ def scan(code, name, a):
     return out
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--max", type=float, required=True); ap.add_argument("--areas", required=True)
-    ap.add_argument("--size", type=float, default=84); ap.add_argument("--min-ratio", type=float, default=0.75)
+    ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
+                  example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
+    ap.add_argument("--max", type=man, required=True); ap.add_argument("--areas", required=True)
+    ap.add_argument("--size", type=num, default=84); ap.add_argument("--min-ratio", type=num, default=0.75)
     ap.add_argument("--top", type=int, default=12)
     a = ap.parse_args(); a.any_price = False
     if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
@@ -52,7 +54,9 @@ if __name__ == "__main__":
         above = sorted([x for x in allr if x["median"] > a.max], key=lambda x: x["median"])[:5]
         below = sorted([x for x in allr if x["median"] < a.max * a.min_ratio], key=lambda x: -x["median"])[:3]
         for x in above: x["over_budget_pct"] = round((x["median"] / a.max - 1) * 100, 1)
-        print(json.dumps({"results": [], "note": f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요",
+        note = (f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
+                f"최근 6개월 이 지역에 전용 {a.size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+        print(json.dumps({"results": [], "note": note,
                           "closest_above": above, "cheaper_options": below}, ensure_ascii=False, indent=1))
     else:
         print(json.dumps(res[:a.top], ensure_ascii=False, indent=1))

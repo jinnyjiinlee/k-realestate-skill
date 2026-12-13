@@ -2,8 +2,8 @@
 금액 단위는 만원. usage:
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
-import json, argparse
-from common import SKILL_DIR
+import json
+from common import SKILL_DIR, KoParser, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text())
@@ -140,12 +140,13 @@ def report(a, region_name=""):
     return out
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--cash", type=float, required=True); ap.add_argument("--income", type=float, required=True)
-    ap.add_argument("--debt-yearly", type=float, default=0); ap.add_argument("--region", default="")
-    ap.add_argument("--first", action="store_true"); ap.add_argument("--price", type=float)
-    ap.add_argument("--rate", type=float, default=None); ap.add_argument("--years", type=int, default=R["default_term_years"])
-    ap.add_argument("--sell-price", type=float); ap.add_argument("--sell-loan", type=float)
+    ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
+                  example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
+    ap.add_argument("--cash", type=man, required=True); ap.add_argument("--income", type=man, required=True)
+    ap.add_argument("--debt-yearly", type=man, default=0); ap.add_argument("--region", default="")
+    ap.add_argument("--first", action="store_true"); ap.add_argument("--price", type=man)
+    ap.add_argument("--rate", type=num, default=None); ap.add_argument("--years", type=int, default=R["default_term_years"])
+    ap.add_argument("--sell-price", type=man); ap.add_argument("--sell-loan", type=man)
     a = ap.parse_args()
     bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
                           ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]
