@@ -2985,6 +2985,19 @@ check("R270 잘못 쓴 옵션 → 사용법보다 모르는 옵션 안내", "모
 _sit271 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R271 정책대출: 지역 모르면 「볼게요」 뒤 질문만 X·사전심사 안내 한 번", "「볼게요」라고 해 놓고 질문만 하지 말고" in _sit271 and "또 붙이지 않는다" in _sit271)
 
+# R272 코드 품질: watch 옵션 떼기 take_opts 하나로, find 0곳 안내 덧붙이기 zero_note 분리, score 배우자 점수 이름 정리
+_t272 = _w244.take_opts(["remove", "래미안", "--area", "마포구", "--dong", "공덕"], _w244.CMD_OPTS["remove"])
+check("R272 take_opts remove --area·--dong", _t272 == ({"--area": "마포구", "--dong": "공덕"}, ["remove", "래미안"]))
+check("R272 add는 --area 안 뗌", _w244.take_opts(["add", "--area", "마포구"], _w244.CMD_OPTS["add"])[1] == ["add", "--area", "마포구"])
+try: _w244.take_opts(["remove", "래미안", "--dong"], ("--dong",)); _m272 = ""
+except SystemExit as e: _m272 = str(e)
+check("R272 take_opts 값 빠짐 안내", _m272 == "--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 공덕동")
+check("R272 zero_note --since 거른 뒤 0곳", "2016년 이후 준공 단지가 없어요" in _fd42.zero_note("x", [[{"a": 1}]], [[]], 2016, 84, [])
+      and _fd42.zero_note("x", [[{"a": 1}]], [[{"a": 1}]], 2016, 84, []) == "x(2016년 이후 준공 단지만 봤어요)")
+_s272 = _sc81.calc(_d93.date(1985, 1, 1), 3, _d93.date(2005, 1, 1), spouse_since=_d93.date(2010, 1, 1), on=_d93.date(2026, 12, 1))
+check("R272 score 배우자 점수 17점 상한", _s272["items"]["청약통장"]["score"] == 17 and _s272["items"]["청약통장"]["spouse_bonus"] == 0
+      and "배우자 점수 중 3점은" in " ".join(_s272["notes"]))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

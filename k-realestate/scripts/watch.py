@@ -480,6 +480,23 @@ def cmd_check(items):
     if out or not baselined: print("\n".join(out) or "새 거래 없음")
     return 1 if stopped else 0
 
+# 명령마다 받는 옵션 → (뜻, 예). 같은 이름 단지가 여러 동에: add 마포구 래미안 84 --dong 공덕동
+# add는 지역이 첫 칸이라 --area를 받지 않는다(넣으면 「--옵션이 없어요」)
+OPT_HINT = {"--dong": ("동", "공덕동"), "--area": ("지역", "마포구")}
+CMD_OPTS = {"add": ("--dong",), "remove": ("--dong", "--area")}
+
+def take_opts(argv, names):
+    """argv에서 names 옵션과 값을 떼어 낸다 → ({옵션: 값}, 남은 argv). 값이 빠졌으면 예를 들어 한 줄로 멈춘다."""
+    opts = {}
+    for opt in names:
+        if opt not in argv: continue
+        i = argv.index(opt)
+        if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
+            what, ex = OPT_HINT[opt]
+            raise SystemExit(f"{opt} 뒤에 {what} 이름을 넣어 주세요. 예: {opt} {ex}")
+        opts[opt], argv = argv[i + 1], argv[:i] + argv[i + 2:]
+    return opts, argv
+
 def main(argv):
     argv = split_lumped(argv, ("--dong", "--area"))
     if argv and len(argv[0].split()) > 1 and argv[0].split()[0] in CMDS + ("check",):   # 「summary 2」가 따옴표로 한 덩어리
@@ -491,14 +508,7 @@ def main(argv):
         if cmd.startswith("--"): raise SystemExit(f"watch.py에는 --옵션이 없어요: {cmd}\n" + USAGE)   # watch check --days 0
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
-    opts = {}
-    for opt in (("--dong", "--area") if cmd in ("add", "remove") else ()):   # 같은 이름 단지가 여러 동에: add 마포구 래미안 84 --dong 공덕동
-        if opt == "--area" and cmd == "add": continue   # add는 지역이 첫 칸이라 --area가 필요 없다
-        if opt in argv:
-            i = argv.index(opt)
-            if i + 1 >= len(argv) or argv[i + 1].startswith("--"):
-                raise SystemExit(f"{opt} 뒤에 {'동' if opt == '--dong' else '지역'} 이름을 넣어 주세요. 예: {opt} {'공덕동' if opt == '--dong' else '마포구'}")
-            opts[opt], argv = argv[i + 1], argv[:i] + argv[i + 2:]
+    opts, argv = take_opts(argv, CMD_OPTS.get(cmd, ()))
     dong = opts.get("--dong")
     bad = [a for a in argv if a.startswith("--")]
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)

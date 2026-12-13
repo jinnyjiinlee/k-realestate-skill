@@ -83,12 +83,10 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
     acc_m, minor_cap = account_months(account_since, birth, on)
     acc = account_score(acc_m)
     dep = dependents_score(dependents)
-    sp = 0
-    if spouse_since:
-        sp = min(3, account_score(months_between(spouse_since, on) // 2))   # 배우자 가입기간의 50%로 센 점수, 3점까지
-    acc_total = min(17, acc + sp)
-    sp_cut = sp - (acc_total - acc)   # 본인 통장이 이미 17점 가까우면 배우자 점수가 다 못 들어간다
-    sp = acc_total - acc
+    sp_raw = min(3, account_score(months_between(spouse_since, on) // 2)) if spouse_since else 0   # 배우자 가입기간의 50%로 센 점수, 3점까지
+    acc_total = min(17, acc + sp_raw)
+    sp = acc_total - acc        # 실제로 더해진 배우자 점수
+    sp_cut = sp_raw - sp        # 본인 통장이 이미 17점 가까우면 배우자 점수가 다 못 들어간다
     total = h_score + dep + acc_total
     if add_years(birth, 19) > on:   # 주택공급에 관한 규칙 제4조: 미성년자는 자녀를 키우거나 형제자매를 부양하는 세대주만 신청
         notes.append("모집공고일에 만 19세가 안 돼요. 미성년자는 자녀를 키우거나 부모가 안 계셔서 형제자매를 부양하는 세대주일 때만 청약할 수 있어요")

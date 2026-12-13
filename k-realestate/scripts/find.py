@@ -146,6 +146,17 @@ def empty_area_notice(hit_groups, per_area, size):
     names = "·".join(empty)
     return f"{names}{josa(names, '은', '는')} {window_text(size)} 중개거래가 없어서 목록에 없어요. 나머지 지역 단지만 보여 줘요"
 
+def zero_note(note, scanned, per_area, since, size, hit_groups):
+    """0곳일 때 pick의 안내에 --since·평형 사정을 덧붙인다. scanned = --since로 거르기 전, per_area = 거른 뒤."""
+    if since and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
+        note = (f"{window_text(size)} 중개거래 중 {since}년 이후 준공 단지가 없어요. "
+                f"--since를 낮추거나(예: --since {since - 10}) 빼서 구축까지 보세요")
+    elif since and any(per_area):
+        note += f"({since}년 이후 준공 단지만 봤어요)"
+    if not any(scanned):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
+        note += other_sizes_text(size_counts([code for hits in hit_groups for code, _ in hits]))
+    return note
+
 def check_args(a):
     """숫자 옵션 범위 확인(API 부르기 전). 단위 실수면 사용자용 한 줄로 멈춘다."""
     if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
@@ -177,13 +188,7 @@ def main():
     if notice: print(notice, file=sys.stderr)
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
-    if a.since and isinstance(out, dict) and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
-        out["note"] = (f"{window_text(a.size)} 중개거래 중 {a.since}년 이후 준공 단지가 없어요. "
-                       f"--since를 낮추거나(예: --since {a.since - 10}) 빼서 구축까지 보세요")
-    elif a.since and isinstance(out, dict) and any(per_area):
-        out["note"] += f"({a.since}년 이후 준공 단지만 봤어요)"
-    if isinstance(out, dict) and not any(scanned):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
-        out["note"] += other_sizes_text(size_counts([code for hits in hit_groups for code, _ in hits]))
+    if isinstance(out, dict): out["note"] = zero_note(out["note"], scanned, per_area, a.since, a.size, hit_groups)
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 
