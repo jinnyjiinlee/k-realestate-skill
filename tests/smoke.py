@@ -1321,5 +1321,12 @@ check("R83 성인 가입은 그대로", _c83["total"] == 43 and not any("19세" 
 _tie83 = [_mk59(ym, 1, p) for ym, p in (("202607", 43800), ("202608", 41500), ("202609", 41000), ("202610", 41400), ("202611", 42000), ("202612", 43800))]
 check("R83 같은 최고가면 최근 거래", _rt.peak_deal(_tie83)[0]["ym"] == "202612")
 
+# R84: 대출·세금 규칙 최신성 - 취득세 일시적 2주택도 조정대상지역끼리 2년, 3주택 이상 위험가중치 2.5배
+check("R84 세금 노트에 취득세 일시적 2주택 2년", "취득세" in budget.R["tax_note_2027"] and "28조의5" in budget.R["tax_note_2027"])
+check("R84 갈아타기 가정에 취득세 중과 기한", any("취득세" in x and "2년" in x for x in budget.sale_plan(90000, 20000, 0)["assumptions"]))
+check("R84 위험가중치 노트에 3주택 2.5배", "2.5배" in budget.R["bank_capital_note"])
+_g84 = (budget.SKILL_DIR / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R84 용어집 취득세 중과 일시적 2주택 기한", "모두 조정대상지역이면 2026-10-01부터 2년" in _g84)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
