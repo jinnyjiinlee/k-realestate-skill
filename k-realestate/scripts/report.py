@@ -355,12 +355,11 @@ def written_problem(spec):
                     "(세 칸 모두 글자로)")
     return None
 
-if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
-        usage("사용법: python3 report.py <spec.json> <출력.html>\n"
-                         "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
-    src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
-    if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}. 형식은 templates/spec_example.json을 보세요")
+SPEC_HELP = ". 형식은 templates/spec_example.json을 보세요"
+
+def load_spec(src):
+    """spec 파일 → dict. 없음·폴더·인코딩·JSON 문법·묶음이 아닌 꼴은 고칠 곳 한 줄로 멈춘다."""
+    if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}{SPEC_HELP}")
     if src.is_dir(): raise SystemExit(f"spec 자리에 폴더를 넣었어요: {src}. spec JSON 파일 경로를 넣어 주세요")
     try: spec = json.loads(src.read_text(encoding="utf-8-sig"))
     except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
@@ -368,27 +367,26 @@ if __name__ == "__main__":
         raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄 {e.colno}번째 글자 근처). "
                          "쉼표 빠짐·따옴표 짝·마지막 쉼표를 확인해 주세요")
     if not isinstance(spec, dict):
-        raise SystemExit("spec 파일은 { 로 시작하는 묶음 하나여야 해요(지금은 " + ("[ ]로 시작하는 목록" if isinstance(spec, list) else "글자나 숫자 하나") + "). 형식은 templates/spec_example.json을 보세요")
-    need = ["title", "date", "candidates"]
-    miss = [k for k in need if k not in spec] if isinstance(spec, dict) else need
-    if miss: raise SystemExit(f"spec에 꼭 있어야 할 항목이 빠졌어요: {', '.join(miss)}. 형식은 templates/spec_example.json을 보세요")
-    bad = [i + 1 for i, c in enumerate(spec["candidates"] if isinstance(spec["candidates"], list) else [None])
-           if not isinstance(c, dict) or not isinstance(c.get("analysis"), dict) or "error" in c["analysis"]
-           or not all(k in c["analysis"] for k in ("region", "apt", "area_m2", "price"))]
-    if not isinstance(spec["candidates"], list): raise SystemExit("spec의 candidates는 후보 목록([ ... ])이어야 해요. 형식은 templates/spec_example.json을 보세요")
-    if not spec["candidates"]: raise SystemExit("spec의 candidates가 비어 있어요. analyze.py로 본 후보를 1곳 이상 넣어 주세요")
-    if bad:
-        c = spec["candidates"][bad[0] - 1]
-        err = c["analysis"].get("error") if isinstance(c, dict) and isinstance(c.get("analysis"), dict) else None
-        raise SystemExit(f"{bad[0]}번째 후보의 analysis가 " + (f"오류 결과예요({err}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
-                         if err else "비었거나 일부만 있어요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요"))
-    msg = written_problem(spec)
-    if msg: raise SystemExit(msg + ". 형식은 templates/spec_example.json을 보세요")
-    try: page = render(spec)
-    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
-        what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
-        raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
-                         "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
+        raise SystemExit("spec 파일은 { 로 시작하는 묶음 하나여야 해요(지금은 " + ("[ ]로 시작하는 목록" if isinstance(spec, list) else "글자나 숫자 하나") + ")" + SPEC_HELP)
+    return spec
+
+def candidates_problem(spec):
+    """필수 칸(title·date·candidates)과 후보마다 analyze 결과가 온전한지. 문제면 고칠 곳 한 줄, 괜찮으면 None."""
+    miss = [k for k in ("title", "date", "candidates") if k not in spec]
+    if miss: return f"spec에 꼭 있어야 할 항목이 빠졌어요: {', '.join(miss)}{SPEC_HELP}"
+    cands = spec["candidates"]
+    if not isinstance(cands, list): return "spec의 candidates는 후보 목록([ ... ])이어야 해요" + SPEC_HELP
+    if not cands: return "spec의 candidates가 비어 있어요. analyze.py로 본 후보를 1곳 이상 넣어 주세요"
+    for i, c in enumerate(cands, 1):
+        a = c.get("analysis") if isinstance(c, dict) else None
+        if isinstance(a, dict) and "error" in a:
+            return f"{i}번째 후보의 analysis가 오류 결과예요({a['error']}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
+        if not isinstance(a, dict) or not all(k in a for k in ("region", "apt", "area_m2", "price")):
+            return f"{i}번째 후보의 analysis가 비었거나 일부만 있어요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요"
+    return None
+
+def save_page(page, src, dst):
+    """리포트 저장 → 실제 저장한 경로와 .html을 붙였는지. 폴더·spec 덮어쓰기·권한 문제는 한 줄로 멈춘다."""
     if dst.is_dir():
         raise SystemExit(f"출력 자리에 폴더를 넣었어요: {dst}. 파일 이름까지 넣어 주세요(예: {dst / '리포트.html'})")
     renamed = dst.suffix.lower() not in (".html", ".htm")
@@ -397,7 +395,25 @@ if __name__ == "__main__":
         raise SystemExit(f"출력 파일이 spec 파일과 같아요: {dst}. spec을 덮어쓰지 않게 다른 이름(예: {dst.with_name('리포트.html')})으로 넣어 주세요")
     try:
         dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(page, encoding="utf-8")
-    except OSError as e:
+    except OSError:
         raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
+    return dst, renamed
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
+        usage("사용법: python3 report.py <spec.json> <출력.html>\n"
+                         "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
+    src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
+    spec = load_spec(src)
+    msg = candidates_problem(spec)
+    if msg: raise SystemExit(msg)
+    msg = written_problem(spec)
+    if msg: raise SystemExit(msg + SPEC_HELP)
+    try: page = render(spec)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
+        what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
+        raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
+                         "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
+    dst, renamed = save_page(page, src, dst)
     print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)"
           + ("\n브라우저로 바로 열리게 이름 끝에 .html을 붙였어요" if renamed else ""))

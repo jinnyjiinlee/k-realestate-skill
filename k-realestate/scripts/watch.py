@@ -142,9 +142,8 @@ def remove_items(items, name, size=None, area=None, dong=None):
         diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
         hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
                 else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
-        nums = " ".join(str(items.index(x) + 1) for x in gone)
         raise SystemExit(f"'{name}'{i_ga(name)} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
-                         f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {nums.split()[0]}처럼 빼도 돼요)")
+                         f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {items.index(gone[0]) + 1}처럼 빼도 돼요)")
     return [x for x in items if x not in gone], gone
 
 def save_items(items):

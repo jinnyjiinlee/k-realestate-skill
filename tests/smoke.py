@@ -2451,5 +2451,21 @@ check("R175 감면 조건 한 줄·단지 덧붙임 순서", "3개월 안 입주
 import budget as _bg175
 check("R175 취득세 출처 키(공식 법령)", "법제처" in _bg175.ACQ_SOURCE and "acq_source" in skill and '"acq_source": ACQ_SOURCE' in open("k-realestate/scripts/budget.py", encoding="utf-8").read())
 
+# R176 코드 품질: report 실행부를 load_spec·candidates_problem·save_page로 나눔(안내 문구 그대로)
+_cp176 = _rp150.candidates_problem
+check("R176 candidates_problem 필수칸·목록·빈 목록", "빠졌어요: candidates" in _cp176({"title": "t", "date": "d"})
+      and "후보 목록" in _cp176({"title": "t", "date": "d", "candidates": {}}) and "비어 있어요" in _cp176({"title": "t", "date": "d", "candidates": []}))
+check("R176 candidates_problem 오류·일부만·정상", "2번째 후보의 analysis가 오류 결과예요(x)" in _cp176({"title": "t", "date": "d", "candidates": [_sp150["candidates"][0], {"analysis": {"error": "x"}}]})
+      and "1번째 후보의 analysis가 비었거나" in _cp176({"title": "t", "date": "d", "candidates": [{"analysis": {"apt": "a"}}]})
+      and _cp176(_sp150) is None)
+with _tf.TemporaryDirectory() as _d176:
+    _p176 = pathlib.Path(_d176)
+    _o176, _rn176 = _rp150.save_page("<p>x</p>", _p176 / "s.json", _p176 / "out" / "r.txt")
+    check("R176 save_page .html 붙이고 폴더 만들기", _rn176 and _o176.name == "r.txt.html" and _o176.read_text() == "<p>x</p>")
+_it176 = [{"apt": "B", "area": "강남구", "size": 84}, {"apt": "A", "area": "마포구", "size": 84}, {"apt": "A", "area": "송파구", "size": 84}]
+try: _wt.remove_items(_it176, "A"); _m176 = ""
+except SystemExit as e: _m176 = str(e)
+check("R176 watch 여러 곳 remove → 첫 번호 안내", "remove 2처럼" in _m176 and "2번" in _m176 and "3번" in _m176)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
