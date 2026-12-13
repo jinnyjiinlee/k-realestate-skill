@@ -3178,5 +3178,12 @@ check("R292 README 지역 수 = 조회 단위(부모 시 제외)", f"전국 시�
 check("R292 README 「신고가 끝난」 없음", "신고가 끝난" not in _r292)
 check("R292 README 업데이트는 pull && rm && cp 한 줄", "cd ~ && git -C k-realestate-skill pull && rm -rf ~/.claude/skills/k-realestate && cp -r" in _r292)
 
+# R293 용어·원칙: 분양권에 나오던 전매제한·원칙 14의 리모델링 풀이, 원칙의 어려운 말(마지노선·레버리지·전이·전조·수급) 풀기
+_g293 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_p293 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R293 용어집 전매제한 항목(2023-04-07 수도권 3년·비수도권 1년)", "**전매제한**" in _g293 and "2023-04-07" in _g293.split("**전매제한**")[1].split("\n\n")[0] and "최대 3년" in _g293)
+check("R293 용어집 리모델링(15년·15%)", "리모델링: " in _g293 and "15년" in _g293.split("리모델링: ")[1].split("\n")[0])
+check("R293 원칙 어려운 말 풀기", not any(w in _p293 for w in ("마지노선", "전이가", "전조", "무리한 레버리지")) and "(수급)" in _p293)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
