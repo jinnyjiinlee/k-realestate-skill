@@ -540,7 +540,7 @@ _rs = budget.report(ns(cash=30000, income=10000, region="11110", first=True, pri
 check("R26 서울은 인구감소지역 300만 안내 없음", "acq_relief_note" in _rs and "300만" not in _rs["acq_relief_note"])
 check("R26 제주도 300만 안내 없음", "300만" not in budget.report(ns(cash=15000, income=6000, region="50110", first=True, price=48600)).get("acq_relief_note", "x300만"))
 check("R26 강화군은 300만 안내 유지", "300만" in budget.report(ns(cash=30000, income=6000, region="28710", first=True, price=30000)).get("acq_relief_note", ""))
-check("R26 SKILL 초급 덧붙임 2줄·손계산 비율 금지", "합쳐 2줄까지" in skill and "손으로 계산해 붙이지" in skill)
+check("R26 SKILL 초급 덧붙임 2줄·손계산 비율 금지", "합쳐 2줄까지" in skill and "손계산도 붙이지 않는다" in skill and "연 상환액÷소득" in skill)
 check("R26 SKILL 상황 모르면 첫 집 기준", "첫 집 기준이에요" in skill)
 
 # R28 README·설치 경험: --help 한국어, rates 사용법, doctor 금리 연월, README 명령·출력 예시가 코드와 같음
@@ -718,7 +718,7 @@ check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules"
 # R38: 대화 품질 - 덧붙임 우선순위(bank_note 먼저), max_price 남는 현금 손계산 금지, 동네 모르면 find 안 돌림
 _fu38 = skill.split("초급 첫 예산 답장")[1][:400]
 check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank_note") < _fu38.index("토허"))
-check("R38 max_price 남는 현금 손계산 금지", "현금에서 빼서 말하지 않는다" in skill)
+check("R38 max_price 남는 현금 손계산 금지", "○만 원 남아요" in skill and "남는 현금 없음" in skill)
 check("R38 동네 모르면 첫 답장 find 안 돌림", "기억으로 「싼 구」" in skill)
 
 # R39 결정 리포트 디자인: 같은 눈금 세로 값·최고/최저 달·합산 꼬리 작게·인쇄 쪽 나눔
@@ -1633,6 +1633,15 @@ check("R105 전세 띠: 같은 가로축·점선 안내", 'class="jstrip"' in _s
 check("R105 전세 1점 이하·없으면 띠 없음", 'jstrip' not in spark(_mm105, jeonse=_jj105[:6]) and 'jstrip' not in spark(_mm105))
 check("R105 전세 띠는 매매 눈금을 바꾸지 않음", spark(_mm105, jeonse=_jj105).split('class="jstrip"')[0] == spark(_mm105).split("</svg></div>")[0] + "</svg></div><div ")
 check("R105 예시 리포트에 전세 띠 2개", _html.count('class="jstrip"') == 2 and ".spark .jstrip" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
+
+# R106: SKILL.md 다듬기 - 후보 보기 끝은 「다른 곳」, 동끼리 같은 평형, 트리거, situations 제목 일치
+_s106 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_d106 = re.search(r"^description: (.*)$", _s106, re.M).group(1)
+check("R106 단지·지역 후보 보기 끝은 다른 곳", "끝을 「다른 곳」으로" in _s106)
+check("R106 동끼리 견줄 땐 같은 평형", "59㎡와 84㎡를 한 표에 섞지" in _s106)
+check("R106 트리거 가격 적정·등기부", "이 가격 비싼 거야?" in _d106 and "등기부등본" in _d106 and len(_d106) <= 1024)
+check("R106 필요 현금 제목이 가격 있는 경우와 맞음", "가격·지역이 아직 없을 때" not in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+check("R106 손계산 금지는 한 곳에", _s106.count("손계산") == 1 and _s106.count("다시 계산하지") == 0)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
