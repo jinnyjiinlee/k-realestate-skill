@@ -367,5 +367,11 @@ _ol = _an.locate_complex; _an.locate_complex = lambda *a: ("47940", "경상북�
 try: check("R18 analyze 지역 거래 0건 안내", "한 건도 없어요" in _an.analyze("울릉군", "아파트", months=3)["error"])
 finally: _an.collect, _an.locate_complex = _oc, _ol
 
+# R19: 페르소나(갈아타기 대출·갭투자) - 지역별 조건 구분, 갭투자 첫 질문은 보유 주택 수, 답장에 HTML 태그 금지
+check("R19 SKILL 갭투자 규칙", "갭투자(전세 끼고 매수)" in skill and "지금 집이 있는지" in skill)
+check("R19 SKILL 갈아타기 조건은 수도권·규제지역만", "지방 비규제는 해당 없다" in skill)
+check("R19 SKILL 답장 HTML 태그 금지", "HTML 태그를 쓰지 않는다" in skill)
+check("R19 용어 갭투자·중과", all(w in _gt for w in ("소유권 이전 조건부 전세대출", "매매가 - 전세가", "2주택이 되면 8%")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
