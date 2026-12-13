@@ -305,3 +305,9 @@ def josa(word, after_batchim, otherwise):
     """한글 조사 고르기: 끝 글자에 받침이 있으면 앞 것('울릉군'+'은'), 없으면 뒤 것('현대'+'가'). 한글이 아니면 뒤 것."""
     c = str(word).strip()[-1:]
     return after_batchim if "가" <= c <= "힣" and (ord(c) - 0xAC00) % 28 else otherwise
+
+
+def ro(word):
+    """'으로'/'로' 고르기: 받침이 있으면 '으로'('래미안'+'으로'), 없거나 ㄹ 받침이면 '로'('센트레빌'+'로')."""
+    c = str(word).strip()[-1:]
+    return "로" if not ("가" <= c <= "힣") or (ord(c) - 0xAC00) % 28 in (0, 8) else "으로"

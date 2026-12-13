@@ -2765,6 +2765,28 @@ _h243 = render(_s243)
 check("R243 평형 다르면 면적 줄", "<td>전용 면적</td>" in _h243 and "59㎡" in _h243 and "(24평형)" in _h243)
 check("R243 거래 줄 이름 「거래」만 안 떨어짐", '최근 <span class="nw">6개월 거래</span>' in _h243)
 
+# R244 파이썬 3.9 호환(README 배지·맥 기본 /usr/bin/python3 3.9.6·crontab 줄): f-string 안에 같은 따옴표 X(3.12부터만 됨)
+import tokenize as _tk
+def _same_quote_fstrings(path):
+    if not hasattr(_tk, "FSTRING_START"): return []   # 3.11 이하는 import 자체가 SyntaxError로 잡힘
+    bad, stack = [], []
+    with open(path, encoding="utf-8") as f:
+        for t in _tk.generate_tokens(f.readline):
+            if t.type in (_tk.FSTRING_START, _tk.STRING):
+                q = t.string.lstrip("rRbBfFuU")[:3]
+                q = q if q in ('"""', "\'\'\'") else q[:1]
+                if any(q[:len(o)] == o for o in stack): bad.append(f"{path.name}:{t.start[0]}")
+                if t.type == _tk.FSTRING_START: stack.append(q)
+            elif t.type == _tk.FSTRING_END and stack: stack.pop()
+    return bad
+_bad244 = [b for f in sorted((_root / "scripts").glob("*.py")) + sorted(pathlib.Path(__file__).resolve().parent.glob("*.py")) for b in _same_quote_fstrings(f)]
+check("R244 f-string 안 같은 따옴표 없음(3.9 호환) " + ",".join(_bad244[:3]), not _bad244)
+from common import ro as _ro
+check("R244 으로/로 조사", [w + _ro(w) for w in ("래미안", "센트레빌", "자이", "분당")] == ["래미안으로", "센트레빌로", "자이로", "분당으로"])
+import watch as _w244
+_it244 = {"apt": "래미안"}
+check("R244 watch 합산 안내 조사", _w244.resolve_name(_it244, {"마포래미안푸르지오1단지", "마포래미안푸르지오2단지"}, []).startswith("'래미안'으로 마포래미안푸르지오1단지, 마포래미안푸르지오2단지를"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

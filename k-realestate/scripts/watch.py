@@ -11,7 +11,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, sys, pathlib
-from common import usage, split_lumped, josa
+from common import usage, split_lumped, josa, ro
 from rt import (load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
@@ -123,7 +123,7 @@ def remove_items(items, name, size=None, area=None, dong=None):
         part = [x for x in pool if name in x["apt"]]
         apts = sorted({x["apt"] for x in part})
         if len(apts) > 1:
-            raise SystemExit(f"'{name}'{josa(name, "이", "가")} 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
+            raise SystemExit(f"'{name}'{josa(name, '이', '가')} 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
         same = part
     if not same:
         raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(label(x) for x in pool) or "비어 있음"))
@@ -138,7 +138,7 @@ def remove_items(items, name, size=None, area=None, dong=None):
         diff_area = not all(same_region(places[0][0], a) for a, _ in places[1:])
         hint = (f'remove {places[0][0]} {name}처럼 지역을 앞에 붙여' if diff_area
                 else f'remove {name} --dong {places[0][1] or ""}처럼 동을 붙여').replace("--dong  ", "--dong ")
-        raise SystemExit(f"'{name}'{josa(name, "이", "가")} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
+        raise SystemExit(f"'{name}'{josa(name, '이', '가')} 여러 곳에서 감시 중이에요: {', '.join(f'{items.index(x) + 1}번 {label(x)}' for x in gone)}. "
                          f"어느 곳을 뺄지 {hint} 다시 넣어 주세요(번호로 remove {items.index(gone[0]) + 1}처럼 빼도 돼요)")
     return [x for x in items if x not in gone], gone
 
@@ -188,11 +188,12 @@ def resolve_name(it, names, cands):
     일부 이름 그대로 두면 목록·요약에 어느 단지인지 안 보이고, 나중에 같은 지역에 비슷한 이름이 늘면 다른 단지로 바뀐다."""
     if it["apt"] in names: return ""
     if len(names) > 1:   # 1~4단지처럼 합쳐 보는 이름: 넣은 공통 이름을 그대로 둬야 다음 확인도 analyze처럼 전부 합쳐 본다
-        return f"'{it['apt']}'로 {', '.join(sorted(names))}를 합쳐서 봐요\n"
+        names = sorted(names)
+        return f"'{it['apt']}'{ro(it['apt'])} {', '.join(names)}{josa(names[-1], '을', '를')} 합쳐서 봐요\n"
     asked, it["apt"] = it["apt"], names[0]
     others = [n for n, c in cands if c and n not in names][:3]
-    if not others: return f"실거래 자료에 적힌 이름 {it['apt']}로 등록했어요('{asked}'로 찾음)\n"
-    return (f"'{asked}'로 찾은 단지 중 거래가 가장 많은 {it['apt']}로 등록했어요"
+    if not others: return f"실거래 자료에 적힌 이름 {it['apt']}{ro(it['apt'])} 등록했어요('{asked}'{ro(asked)} 찾음)\n"
+    return (f"'{asked}'{ro(asked)} 찾은 단지 중 거래가 가장 많은 {it['apt']}{ro(it['apt'])} 등록했어요"
             f"(다른 후보: {', '.join(others)}. 다른 단지면 remove 하고 정확한 이름으로 다시 add 해 주세요)\n")
 
 def size_type(rows, size):

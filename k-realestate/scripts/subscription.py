@@ -2,7 +2,7 @@
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 성남시분당구처럼 붙여 써도 시군구로 맞춘다. 최근 공고부터 10곳까지 경쟁률을 붙인다.
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
-from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped
+from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped, ro
 from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, guess_text, load_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
@@ -187,7 +187,7 @@ def empty_note(word, months):
     if not hits:   # 에코델타처럼 동네 표에 없는 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
         toks = word.split()
         if len(toks) > 1 and find_sgg(toks[0]):
-            return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'로 넓혀 보세요"
+            return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'{ro(toks[0])} 넓혀 보세요"
         return (f"'{word}' 이름으로는 시·군·구를 못 찾았고, 이 이름이 들어간 공고 주소도 최근 {months}개월에 없어요. "
                 "신도시·동 이름은 공고 주소에 안 들어갈 수 있으니 시·구 이름(예: 성남, 하남, 송파구)으로 다시 넣어 주세요")
     # 넓힐 곳: 찾은 시군구들이 같이 속한 더 큰 지역(유성구 → 대전광역시, 수원 영통 → 경기도 수원시).
@@ -202,7 +202,7 @@ def empty_note(word, months):
         wider = "광주광역시" if all(n[-1] in OLD_GWANGJU_GU for n in names) else "전라남도"
     more = f"--months {min(36, months * 2)}처럼 기간을 늘려" if months < 36 else ""
     head = f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. "
-    if wider: return head + f"'{wider}'로 넓히" + ("거나 " + more if more else "") + " 보세요"
+    if wider: return head + f"'{wider}'{ro(wider)} 넓히" + ("거나 " + more if more else "") + " 보세요"
     return head + (more + " 보세요" if more else "가장 긴 기간으로 봐도 없으니 이웃 시·군 이름으로 넣어 보세요")
 
 def main(argv):
