@@ -2414,5 +2414,15 @@ check("R172 ZIP 받기는 실패 감지(-f)·남은 -main 폴더 지우고 풀�
 check("R172 PowerShell 실패 뒤 멈춤", "한 줄씩 쳐서 오류가 나면 거기서 멈추고" in _rd172 and "`pull` 줄에서 오류가 나면" in _rd172 and "`pull`에서 오류가 나면 멈춘다" in _su172)
 check("R172 파이썬 설치도 직접", "파이썬이 없으면 그 설치도 직접" in _rd172)
 
+# R173 용어·원칙: 특이 거래는 싸거나 비싼 쪽 모두(rt.is_unusual), 등기부 신탁·방문 수수료
+_g173 = (_root / "rules/glossary.md").read_text(encoding="utf-8")
+_c173 = (_root / "rules/contract_timeline.md").read_text(encoding="utf-8")
+_s173 = (_root / "SKILL.md").read_text(encoding="utf-8")
+import rt as _rt173
+check("R173 특이 = 양쪽(코드·용어·SKILL)", _rt173.is_unusual(130, 100) and _rt173.is_unusual(70, 100)
+      and "20% 넘게 싸거나 비싼 거래는 「특이」" in _g173 and "가족 간·특수 평면" in _s173)
+check("R173 등기부 신탁", "- 신탁: 갑구에 「신탁」" in _g173 and "가처분·신탁 있는지" in _c173)
+check("R173 등기소 방문 수수료", "등기소 방문 1,600원" in _g173)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
