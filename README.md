@@ -137,6 +137,7 @@ Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
 
 ```bash
 cd ~/.claude/skills/k-realestate/scripts
+python3 doctor.py                                  # 한 번에 점검: 키 파일·API별 활용신청 상태·금리
 python3 rates.py                                   # 한국은행 금리 (키 불필요)
 python3 budget.py --cash 30000 --income 9000 --region 11380 --first
 python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 확인
@@ -144,9 +145,12 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
+이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요.
 
 ```
+통과  아파트 매매 실거래가 상세 자료
+...
+다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요
 {"mortgage": {"value": 4.98, "month": "202610"}, "base": {"value": 3.25, "month": "202611"}}
 { "max_price": 69400, "region": {"name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
 { "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 85, ... }
@@ -158,6 +162,7 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 | 이런 말이 나오면 | 이렇게 하세요 |
 |---|---|
+| 무엇이 문제인지 모르겠어요 | `python3 doctor.py`를 돌려 「안 됨」 줄의 안내를 따라 하세요. 키 파일의 따옴표·빈칸·여러 줄도 잡아 줘요 |
 | `인증키가 없어요` | 2단계 4번의 키 파일이 없어요. 경로(`~/.config/k-realestate/data_go_kr.key`)와 파일 이름을 확인하세요 |
 | `인증키를 받아주지 않았어요` | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
 | `접속하지 못했어요` | 인터넷 연결을 확인하세요. 회사망에서 data.go.kr이 막혀 있을 수도 있어요 |

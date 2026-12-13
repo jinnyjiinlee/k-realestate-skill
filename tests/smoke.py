@@ -397,5 +397,26 @@ check("R20 연한 단계", [_an.age_stage(_y - n) for n in (31, 30, 25, 24, 0)] 
 check("R20 34평 ↔ 전용 84㎡", 84 <= parse_area("34평") <= 85 and round(84.5 / _an.PYEONG_M2 * _an.SUPPLY_PER_EXCLUSIVE) == 34)
 check("R20 find 예산 거르기는 한 번 스캔", "any_price" not in (pathlib.Path(_fd.__file__).read_text()))
 
+# R21 새 기능: doctor.py 설치 점검 (네트워크 없이)
+import doctor as _dr
+check("R21 키 실수 잡기", _dr.key_problems("") and _dr.key_problems('"' + "a" * 60 + '"') and _dr.key_problems("a" * 30 + " " + "b" * 30)
+      and _dr.key_problems("a" * 60 + "\n" + "b" * 60) and _dr.key_problems("abc") and _dr.key_problems("a" * 64) == [])
+with _tf.TemporaryDirectory() as _h:
+    _r = _run_nokey("doctor.py", "--offline", home=_h)
+    check("R21 doctor 키 없음 → 안 됨·종료코드 1", _r.returncode == 1 and "인증키 파일이 없어요" in _r.stdout and "Traceback" not in _r.stderr)
+    (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("'" + "a" * 60 + "'\n")
+    _r = _run_nokey("doctor.py", "--offline", home=_h)
+    check("R21 doctor 키 따옴표 안내", _r.returncode == 1 and "따옴표" in _r.stdout)
+    (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("a" * 64 + "\n")
+    _r = _run_nokey("doctor.py", "--offline", home=_h)
+    check("R21 doctor 오프라인 통과", _r.returncode == 0 and "다 됐어요" in _r.stdout)
+check("R21 doctor 모르는 옵션 → 사용법", "사용법" in _run("doctor.py", "--x").stderr)
+_cm.urllib.request.urlopen = _deny
+try: check("R21 doctor 403 → 활용신청 안내 짧게", _dr.try_api(_dr.api_checks()[2][2], {}) == _dr.DENIED)
+finally: _cm.urllib.request.urlopen = _orig
+check("R21 doctor API 이름 전부 있음", all(n in _cm.API_NAMES for _, n, _, _ in _dr.api_checks()))
+check("R21 README·SKILL에 doctor 안내", "python3 doctor.py" in _readme and "doctor.py" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
