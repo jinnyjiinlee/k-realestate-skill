@@ -122,7 +122,7 @@ _h3 = render(_m3); check("R15 dsr_note 표시·거래 없으면 표 생략", "�
 
 # R27 결정 리포트 디자인: 한눈에 비교 표·같은 눈금·조회 기간 전체 가로축·금리 연월·꼬리말 출처
 from report import spark, ym_dot, short_name
-check("R27 후보 2개면 한눈에 비교 표", _html.count('class="cmp"') == 1 and "<th>마포래미안푸르지오</th>" in _html and "<th>파크뷰</th>" in _html)
+check("R27 후보 2개면 한눈에 비교 표", _html.count('class="cmp"') == 1 and '<th>마포래미안푸르<span class="nw">지오</span></th>' in _html and "<th>파크뷰</th>" in _html)
 _one = _j.loads(_j.dumps(_spec)); _one["candidates"] = _one["candidates"][:1]; _h1 = render(_one)
 check("R27 후보 1개면 비교 표·같은 눈금 문구 없음", 'class="cmp"' not in _h1 and "같은 눈금" not in _h1)
 check("R27 후보끼리 같은 눈금", _html.count("후보끼리 같은 눈금") == 2)
@@ -3403,6 +3403,12 @@ check("R313 먼저 팔면 메울 돈 말 X·12억 이하면 안내 X", any("12�
       and not any("12억 넘는 몫" in n for n in _c313.get("notes", [])) and any("12억 이하라고 가정" in x for x in _c313["assumptions"]))
 
 check("R314 집 하나 더 첫 문장 = multi_home_note(결론 요약 줄 X)", "답장 첫 문장이 곧 `multi_home_note` 첫 문장" in _sit)
+# R315 결정 리포트 디자인: 결론·할 일이 비면 제목만 남지 않게, 3열 표 머리 끝 한 글자 혼자 줄 X
+_s315 = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_s315["recommendation"], _s315["checklist"] = {}, []
+_rp159.written_problem(_s315); _h315 = _rp159.render(_s315)
+check("R315 결론·할 일 비면 「결론」·「계약 전에 할 일」 제목 X", 'eyebrow">결론' not in _h315 and "계약 전에 할 일" not in _h315 and "한눈에 비교" in _h315)
+check("R315 표 머리 끝 두 글자 묶기", keep_paren("마포래미안푸르지오") == '마포래미안푸르<span class="nw">지오</span>' and keep_paren("파크뷰") == "파크뷰")
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

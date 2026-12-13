@@ -139,9 +139,12 @@ def short_name(apt):
     return re.sub(r"\s*\([^)]*합산\)$", "", apt)
 
 def keep_paren(name):
-    """'상계주공7(고층)' → 괄호 부분이 혼자 다음 줄로 떨어지지 않게 묶어요(좁은 표 머리용)"""
+    """좁은 표 머리용. '상계주공7(고층)' → 괄호 부분이 혼자 다음 줄로 떨어지지 않게,
+    괄호가 없으면 끝 두 글자를 묶어 '마포래미안푸르지/오'처럼 한 글자만 남지 않게 해요."""
     m = re.match(r"(.*?)(\([^()]*\))$", name)
-    return f'{E(m[1])}<span class="nw">{E(m[2])}</span>' if m and m[1] else E(name)
+    if m and m[1]: return f'{E(m[1])}<span class="nw">{E(m[2])}</span>'
+    if len(name) > 4 and " " not in name[-2:]: return f'{E(name[:-2])}<span class="nw">{E(name[-2:])}</span>'
+    return E(name)
 
 def vol_cell(a):
     """비교표 거래 수. 중개가 더 적으면 「1건(중개 0)」처럼 시세에 쓴 수를 같이 보여요."""
@@ -347,10 +350,10 @@ def render(spec):
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
-<section class="rec"><p class="eyebrow">결론</p>{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}<ol>{reasons}</ol>{compare(spec["candidates"])}</section>
+<section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
-<section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
+{f'<section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>' if todo else ""}
 <footer>{source_line(spec, bool(subs))}<br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
