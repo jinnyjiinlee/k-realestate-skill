@@ -959,7 +959,7 @@ _re50 = _sit50.split("## 재건축 노리고 사기")[1].split("\n## ")[0] if "#
 check("R50 재건축 상황 총비용 4가지·확인처·첫 질문", all(w in _re50 for w in ("추가분담금", "초과이익환수금", "이주 기간 주거비", "cleanup.seoul.go.kr", "첫 질문은 보고 있는 단지")))
 check("R50 재건축 상황 원칙 15번이 실제 총비용 원칙", "총비용" in (_root / "rules" / "principles.md").read_text(encoding="utf-8").split("**15.")[1][:120])
 check("R50 영어 질문 첫 질문 국적·환율 링크 금지", "첫 질문은 국적" in _sit50 and "링크는 붙이지 않는다" in _sit50 and "첫 질문은 **국적**" in skill)
-check("R50 SKILL 작업 과정 첫 문장 금지·재건축 포인터", "작업 과정을 알리는 첫 문장" in skill and "재건축 노리고 사기" in skill)
+check("R50 SKILL 작업 과정 첫 문장 금지·재건축 포인터", "작업 알림·예고 금지" in skill and "재건축 노리고 사기" in skill)
 
 # R51 결정 리포트 디자인: 한도 개수 맞춤·budget 안내 전부·괄호 묶기·실거래 주석 분리·85㎡ 조건
 from report import budget_block, keep_paren, deals as _deals51
@@ -1379,7 +1379,7 @@ check("R84 용어집 취득세 중과 일시적 2주택 기한", "모두 조정�
 _sit86 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R86 예측 질문 지역만 있으면 동네 흐름·넓은 이름은 구 명시", "지역만 있으면 「동네 흐름」대로" in _sit86 and "「강남구 기준이에요」" in _sit86)
 check("R86 동네 흐름 유명 단지 기억으로 고르지 않기", "유명 단지를 기억으로 골라 넣지 않는다" in _sit86)
-check("R86 find 단지 이름 apt 그대로", "단지 이름은 `apt` 그대로, 줄이지 않는다" in skill)
+check("R86 find 단지 이름 apt 그대로", "단지 이름은 결과(`apt`) 그대로" in skill)
 
 # R87: 결정 리포트 디자인 - 모바일 그래프 축 안내 줄 분리, 근처 청약 줄 형태(글머리표 없음), 모바일 비교표 첫 칸 넓힘
 _css87 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
@@ -1926,5 +1926,13 @@ _r = _sp.run([sys.executable, "find.py", "--max", "9억 --areas 노원구", "--t
 check("R129 find 값에 붙은 옵션도 나눔", "띄어 읽었어요" in _r.stderr and "금액을 못 읽었어요" not in _r.stderr)
 import analyze as _an129, watch as _wt129
 check("R129 analyze·watch도 나눔", "split_lumped" in _an129.main.__code__.co_names and "split_lumped" in _wt129.main.__code__.co_names)
+# R130 SKILL.md 다듬기: 본문이 가리키는 *_note 키가 스크립트 출력이나 loan_rules.json에 실제로 있다, 평형은 pyeong_hint
+import glob as _gl130
+_s130 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text(encoding="utf-8")
+_src130 = "".join(pathlib.Path(f).read_text(encoding="utf-8") for f in _gl130.glob(str(_scripts / "*.py"))) + (_scripts.parent / "rules" / "loan_rules.json").read_text(encoding="utf-8")
+_miss130 = sorted({k for k in re.findall(r"`(?:[\w.]+\.)?(\w+_note)`", _s130) if k not in _src130})
+check("R130 SKILL *_note 키가 실제로 있음" + (f" (없음: {_miss130})" if _miss130 else ""), not _miss130)
+check("R130 SKILL 평형 pyeong_hint·loan_rules 키 위치", "pyeong_hint" in _s130 and "pyeong_hint" in _src130 and "`rules/loan_rules.json`의 `dsr_income_note`" in _s130)
+check("R130 description 트리거 상환·고정변동", "한 달에 얼마씩 갚아" in _s130.split("\n---")[0] and "고정금리 변동금리" in _s130.split("\n---")[0])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
