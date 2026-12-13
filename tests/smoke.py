@@ -829,7 +829,7 @@ check("R42 find --size 34평", 84 <= _fd42.size_arg("34평") <= 85 and _fd42.siz
 _r = _run("find.py", "--max", "9억", "--areas", "마포구", "--size", "넓은거")
 check("R42 find --size 못 읽음 한 줄", _r.returncode == 2 and "34평처럼" in _r.stderr and "Traceback" not in _r.stderr)
 _n42 = budget.sale_plan(50000, 70000, 30000)["note"]
-check("R42 갈아타기 빚 초과 문구", "모자라요" in _n42 and "20,220만원" in _n42 and "갚을 돈이 남아요" not in _n42)
+check("R42 갈아타기 빚 초과 문구", "모자라요" in _n42 and "2억 220만원" in _n42 and "갚을 돈이 남아요" not in _n42)
 _wt.STATE = pathlib.Path(_tf.mkdtemp()) / "st.json"; _wt.STATE.write_text("[1, 2]")
 check("R42 watch_state가 목록이어도 빈 기준", _wt.load_state() == {})
 
@@ -1975,7 +1975,7 @@ check("R130 SKILL 평형 pyeong_hint·loan_rules 키 위치", "pyeong_hint" in _
 check("R130 description 트리거 상환·고정변동", "한 달에 얼마씩 갚아" in _s130.split("\n---")[0] and "고정금리 변동금리" in _s130.split("\n---")[0])
 # R131 스크립트 정확성: 갈아타기 빚이 다른 현금보다도 많으면 「새 집 현금 0」을 말함, '고성'처럼 끝 이름이 같은 두 곳, --min-ratio 1.5 문구
 _s131 = budget.sale_plan(30000, 50000, 5000)
-check("R131 빚>매도가+현금 → 더 모자란 금액", "15,132만원이 더 모자라서" in _s131["note"] and "뺐어요" not in _s131["note"])
+check("R131 빚>매도가+현금 → 더 모자란 금액", "1억 5,132만원이 더 모자라서" in _s131["note"] and "뺐어요" not in _s131["note"])
 check("R131 빚>매도가지만 현금으로 메움 → 뺐어요", "뺐어요" in budget.sale_plan(30000, 31000, 5000)["note"])
 _r131 = budget.report(ns(cash=5000, sell_price=30000, sell_loan=50000), "")
 check("R131 갈아타기 빚 탓 max 0 → 일반 현금 안내 대신", _r131["max_price"] == 0 and "집을 팔아도" in _r131["note"])
@@ -3029,6 +3029,18 @@ check("R275 find·watch가 안내를 씀", "pyeong_small_hint(size_raw)" in (_ro
 _rw276 = budget.risk_weight_note(20000, 15140, ns(cash=5000, income=4000, region="", price=20000, debt_yearly=0, rate=4.98, years=30))
 check("R276 위험가중치 내부등급법 은행만", "내부등급법" in budget.R["bank_capital_note"] and "내부등급법" in _g132
       and _rw276 and "자체 위험 모형" in _rw276 and "두 곳 이상" in _rw276 and any("segye.com/newsView/20261210509156" in u for u in budget.R["sources"]))
+
+# R277 스크립트 정확성: 갈아타기 모자란 돈 억 표기·find 예산이 지역 최고가의 몇 배면 금액 확인·띄어쓰기 오류 예시는 실제 옵션으로
+_s277 = budget.sale_plan(50000, 60000, 3000)
+check("R277 매도 모자란 돈 억 표기", "1억 220만원이 모자라요" in _s277["note"] and "10,220" not in _s277["note"]
+      and "1억 2,220만원이 더 모자라서" in budget.sale_plan(50000, 65000, 3000)["note"])
+_f277 = _fd.pick([[{"median": 533000, "n6m": 4}]], 5000000, 0.75, 84, 12)
+check("R277 find 예산이 너무 크면 금액 확인", "53억 3,000만원으로 예산(500억원)의 11%예요" in _f277["note"] and "만원 단위로 다시" in _f277["note"]
+      and "만원 단위로 다시" not in _fd.pick([[{"median": 94000, "n6m": 4}]], 200000, 0.75, 84, 12)["note"])
+_r = _run("find.py", "--max", "20억", "--areas", "청주", "흥덕")
+check("R277 find 띄어쓰기 예시 --areas", '--areas "청주 흥덕"' in _r.stderr and "--region" not in _r.stderr.splitlines()[0])
+_r = _run("budget.py", "--cash", "3억", "5천", "--income", "9000")
+check("R277 budget 띄어쓰기 예시 --cash", '--cash "3억 5천"' in _r.stderr and "Traceback" not in _r.stderr)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

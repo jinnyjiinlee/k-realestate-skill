@@ -3,7 +3,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, collections, datetime, itertools, json, statistics, sys
-from common import KoParser, count, man, num, josa
+from common import KoParser, count, eok, man, num, josa
 from analyze import parse_area, pyeong_big_hint, pyeong_small_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, province_name, province_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
@@ -73,6 +73,7 @@ def interleave(lists):
     return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
 
 FAR_OVER_PCT = 30   # 예산 넘는 가장 가까운 단지가 이보다 더 비싸면 「거리가 멀다」고 한 줄 더
+FAR_UNDER = 0.3     # 예산 안 가장 비싼 단지가 예산의 이 비율도 안 되면 금액 오타일 수 있다고 한 줄 더
 
 def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     """지역별 단지 목록 → 예산의 min_ratio~100% 단지를 지역마다 거래 많은 순으로 번갈아 top곳.
@@ -96,6 +97,9 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
         note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
                  + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 and x < 2 else
                     "평형을 줄여도 메우기 어려운 차이라 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
+    if below and not above and below[0]["median"] < budget * FAR_UNDER:   # 강남 84㎡에 500억(50억 오타): 가장 비싼 곳도 예산의 30%가 안 된다
+        note += (f". 이 지역·평형에서 가장 비싼 단지도 {eok(below[0]['median'])}원으로 예산({eok(budget)}원)의 {below[0]['median'] / budget * 100:.0f}%예요. "
+                 "금액을 잘못 넣었다면 만원 단위로 다시 넣어 주세요(10억 = 100000 또는 10억)")
     big = pyeong_big_hint(size_raw) or pyeong_small_hint(size_raw)
     if big: note += ". " + big
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"

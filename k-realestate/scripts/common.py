@@ -280,6 +280,13 @@ class KoParser(argparse.ArgumentParser):
         if not fit and not numeric:   # budget.py 마포구: 빠진 건 숫자 옵션뿐이면 값을 받는 글자 옵션(--region)
             fit = [o for a in self._actions if a.nargs != 0 and a.type in (None, str) for o in a.option_strings if o.startswith("--")]
         return (fit or names)[0]
+    def _quoted_example(self, words):
+        """남은 단어 바로 앞 옵션으로 따옴표 예시(--areas 청주 흥덕 → --areas "청주 흥덕"). 못 찾으면 일반 예시."""
+        argv = sys.argv[1:]
+        i = next((k for k in range(len(argv) - len(words) + 1) if argv[k:k + len(words)] == words), -1)
+        if i >= 2 and argv[i - 2].startswith("--") and not argv[i - 1].startswith("-"):
+            return f'{argv[i - 2]} "{" ".join(argv[i - 1:i + len(words)])}"'
+        return '--region "성남 분당", --cash "3억 5천"'
     def error(self, message):
         m = re.search(r"required: (.+)", message)
         known = self._opts()
@@ -299,7 +306,7 @@ class KoParser(argparse.ArgumentParser):
             if bad: msg = self._unknown_msg(bad)
             else:   # --region 성남 분당, --cash 3억 5천처럼 값에 띄어쓰기가 있어 뒤 단어가 남은 경우
                 msg = (f"'{m.group(1)}' 부분이 어느 옵션 값인지 모르겠어요. 값에 띄어쓰기가 있으면 "
-                       f"따옴표로 묶어 주세요(예: --region \"성남 분당\", --cash \"3억 5천\")")
+                       f"따옴표로 묶어 주세요(예: {self._quoted_example(words)})")
         else: msg = message
         self.exit(2, msg + (f"\n예: {self.example}" if self.example else "") + "\n")
 

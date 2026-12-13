@@ -3,7 +3,7 @@
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
 import copy, datetime, itertools, json, sys
-from common import SKILL_DIR, KoParser, count, josa, man, num
+from common import SKILL_DIR, KoParser, count, eok, josa, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
@@ -59,8 +59,8 @@ def dsr_cap(a):
 def acq_tax_rate(price):
     """1주택 취득세율: 6억 이하 1%, 9억 초과 3%, 그 사이는 (억×2/3 - 3)×1/100 직선 구간.
     그 사이 세율은 소수점 다섯째 자리에서 반올림해 넷째 자리까지(지방세법 11조 1항 8호 나목) - 7억이면 0.0167(1.67%)"""
-    eok = price / 10000
-    return 0.01 if eok <= 6 else 0.03 if eok > 9 else round((eok * 2 / 3 - 3) / 100, 4)
+    uk = price / 10000
+    return 0.01 if uk <= 6 else 0.03 if uk > 9 else round((uk * 2 / 3 - 3) / 100, 4)
 
 MISC_RATE = 0.007       # 부대비(중개보수+법무사·채권 할인·인지세) 어림: 집값의 0.7%
 REGISTRY_RATE = 0.0015  # 그중 등기 몫(법무사 보수·국민주택채권 할인·인지세) 어림. 비싼 집은 중개보수 상한에 이만큼 더한다
@@ -110,9 +110,9 @@ def sale_plan(sell_price, sell_loan, other_cash):
                            "보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
     if net < 0:
         left = net + round(other_cash)
-        out["note"] = (f"남은 대출·보증금과 중개보수가 매도가보다 많아서 집을 팔아도 {-net:,}만원이 모자라요. "
+        out["note"] = (f"남은 대출·보증금과 중개보수가 매도가보다 많아서 집을 팔아도 {eok(-net)}원이 모자라요. "
                        + ("모자란 돈은 다른 현금(--cash)에서 뺐어요. " if left >= 0 else
-                          f"다른 현금 {round(other_cash):,}만원으로 갚아도 {-left:,}만원이 더 모자라서, 새 집에 쓸 현금이 0이에요. ")
+                          f"다른 현금 {eok(other_cash)}원으로 갚아도 {eok(-left)}원이 더 모자라서, 새 집에 쓸 현금이 0이에요. ")
                        + "매도가나 남은 대출이 맞는지 다시 확인해 주세요")
     return out
 
