@@ -1159,5 +1159,11 @@ check("R71 미달 소형 주택형은 공급 적음 안내에서 뺌", "158D 1�
 _u71 = _sb.undersubscribed_note({"49A": 0.5, "59A": 1.6}, {"49A": 10, "59A": 30})
 check("R71 일부 미달은 단지 전체 인기 낮음이라고 안 함", "49A 주택형은" in _u71 and "인기가 낮았던 단지" not in _u71)
 check("R71 대부분 미달은 단지 인기 낮음", "인기가 낮았던 단지" in _sb.undersubscribed_note({"49A": 0.5, "59A": 1.6}, {"49A": 30, "59A": 10}))
+# R72 대출·세금 최신성: 2027 종부세 14억·조정지역 일시적 2주택 2년이 문서·갈아타기 안내와 맞는지
+_gl72 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R72 종부세 1주택 14억(2027년분) 반영", "14억 이하면 안 내고" in _gl72 and "공시가격 12억을 넘는 부분에만" not in _gl72)
+check("R72 일시적 2주택 조정지역 2년 반영", "2년 안에 팔아야" in _gl72)
+check("R72 loan_rules 세금 일정 노트", "14억" in budget.R.get("tax_note_2027", "") and "2년" in budget.R["tax_note_2027"])
+check("R72 갈아타기 가정에 일시적 2주택 기한", any("2년" in x and "3년" in x for x in budget.sale_plan(90000, 20000, 0)["assumptions"]))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

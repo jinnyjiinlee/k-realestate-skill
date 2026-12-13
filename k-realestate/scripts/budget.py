@@ -87,7 +87,7 @@ def sale_plan(sell_price, sell_loan, other_cash):
     net = round(sell_price - sell_loan - fee)
     out = {"sell_price": round(sell_price), "sell_loan": round(sell_loan), "sell_brokerage": fee,
            "net_from_sale": net, "other_cash": round(other_cash), "cash_total": max(0, net + round(other_cash)),
-           "assumptions": ["양도세는 1세대 1주택 비과세 요건(2년 보유, 살 때 조정대상지역이면 2년 거주)을 채운다고 가정했어요",
+           "assumptions": ["양도세는 1세대 1주택 비과세 요건(2년 보유, 살 때 조정대상지역이면 2년 거주)을 채운다고 가정했어요. 새 집을 먼저 사면 기존 집을 3년 안에(둘 다 조정대상지역이면 2년) 팔아야 비과세예요",
                            "중개보수는 법정 상한(부가세 포함)으로 잡았어요. 대출 중도상환수수료·이사비는 빠져 있어요",
                            "1주택자 대출은 기존 집을 정해진 기간 안에 파는 조건이 붙을 수 있어요. 은행 사전심사에서 확인하세요"]}
     if sell_price > R["one_home_tax_free_cap"]:
