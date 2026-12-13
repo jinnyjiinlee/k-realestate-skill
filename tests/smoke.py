@@ -1810,5 +1810,12 @@ check("R121 find 더 싼 단지만 있을 때 안내", "75~100% 가격대 단지
 _b121 = budget.report(types.SimpleNamespace(cash=100, income=3000, debt_yearly=0, region="", first=False, price=None, rate=4.5, years=30))
 check("R121 budget 아주 작은 최대 가격 안내", 0 < _b121["max_price"] < 3000 and "현금을 더 모아야" in _b121.get("note", ""))
 
+# R122 대화 품질: 토허 대상 집·4개월 입주, 감시는 먼저 연락 안 함, 평형 보기 끝 「모르겠어요」, 토허 질문 뒤엔 지역부터
+_g122 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_s122 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R122 토허 대상 집(아파트 동 있는 연립·다세대)·4개월", "아파트 동이 하나라도 있는 연립·다세대" in _g122 and "4개월 안에 들어가 2년" in _g122)
+check("R122 감시 알림은 물어볼 때 확인", "먼저 연락이 가는 게 아니라" in _s122 and "「다른 평형」은 고를 게 없다" in _s122)
+check("R122 토허·규제 질문 뒤엔 6번 지역부터", "6번 지역부터" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
