@@ -2084,6 +2084,9 @@ check("R145 평형 0건이면 다른 평형 거래 안내", _f145.other_sizes_te
 check("R145 아파트 거래 자체가 없으면 그렇다고", "다른 평형 아파트 중개거래도 없어요" in _f145.other_sizes_text([]))
 check("R145 watch summary는 「최근 6개월 3건」 대신 「최근 거래 3건」", "최근 6개월 {n}" not in open("k-realestate/scripts/watch.py", encoding="utf-8").read())
 check("R145 score 날짜 안내 문장", "년-월까지만 넣었다면" in open("k-realestate/scripts/score.py", encoding="utf-8").read())
+_sit146 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
+check("R146 가계약 깨짐 상황(단정·전술 금지·132)", "**가계약이 깨짐**" in _sit146 and "132" in _sit146 and "전술은 지어내지 않는다" in _sit146)
+check("R146 SKILL이 가계약 깨짐으로 보냄", "「가계약이 깨짐」" in open("k-realestate/SKILL.md", encoding="utf-8").read())
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
