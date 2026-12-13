@@ -282,8 +282,13 @@ if __name__ == "__main__":
                          "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
     if dst.is_dir():
         raise SystemExit(f"출력 자리에 폴더를 넣었어요: {dst}. 파일 이름까지 넣어 주세요(예: {dst / '리포트.html'})")
+    renamed = dst.suffix.lower() not in (".html", ".htm")
+    if renamed: dst = dst.with_name(dst.name + ".html")   # 리포트.txt·확장자 없음 → 브라우저가 바로 여는 .html로
+    if dst.exists() and dst.resolve() == src.resolve():
+        raise SystemExit(f"출력 파일이 spec 파일과 같아요: {dst}. spec을 덮어쓰지 않게 다른 이름(예: {dst.with_name('리포트.html')})으로 넣어 주세요")
     try:
         dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(page, encoding="utf-8")
     except OSError as e:
         raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
-    print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)")
+    print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)"
+          + ("\n브라우저로 바로 열리게 이름 끝에 .html을 붙였어요" if renamed else ""))

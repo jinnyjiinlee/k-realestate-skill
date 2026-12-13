@@ -1165,7 +1165,7 @@ try:
     _rt68.get_rates = lambda: (_ for _ in ()).throw(_rt68.RatesError("x"))
     _p2 = budget.pick_rate()
 finally: _rt68.get_rates = _og68
-check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2 == (_obr, "기본값(한국은행 조회 실패)"))
+check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2[0] == _obr and _p2[1].startswith(f"기본값 {_obr:g}%(한국은행 조회 실패)") and "--rate" in _p2[1])
 _r = _run("watch.py", "--help"); check("R68 watch main 함수로 나눠도 --help 정상", _r.returncode == 0 and "watch.py add" in _r.stdout)
 
 # R70: SKILL.md 다듬기 - 한 질문에 여러 항목 금지, HTML 태그 규칙 따로, 트리거 호가·월세·신혼
@@ -1702,5 +1702,29 @@ check("R113 타임라인 명의 정하기", "「부부 공동명의」" in (_roo
 check("R113 자가 거주기간 2024 조사 11.5년", "11.5년" in _p113 and "10~11년" not in _p113)
 check("R113 취득세 넷째 자리 설명이 1.67%와 맞음", "(0.0167)" in _g113)
 check("R113 갭투자 막히는 곳 하위 줄", "- 막히는 곳:\n  - 토지거래허가구역" in _g113)
+# R114 에러·예외: 9억5·원 단위 금액, find 애매한 비율·작은 예산, 84평 안내, 못 찾은 단지에 거래 많은 단지, 이름 느낌표, report 확장자·spec 덮어쓰기
+check("R114 9억5 = 9억5천", _cm.man("9억5") == 95000 and _cm.man("9억5만") == 90005 and _cm.man("3억5000") == 35000)
+check("R114 원 단위 명시 금액", _cm.man("300000000원") == 30000 and _cm.man("₩300000000") == 30000 and _cm.man("9천만원") == 9000)
+try: _cm.man("5000원"); _ok114 = False
+except Exception as e: _ok114 = "1만원도 안 돼요" in str(e)
+check("R114 5000원은 거절", _ok114)
+_fs = str(_root / "scripts" / "find.py")
+_rc, _o = _run90(_fs, "--max", "9억", "--areas", "마포구", "--min-ratio", "1.5")
+check("R114 find --min-ratio 1.5 애매 거절", _rc == 2 and "0.75 또는 75%" in _o)
+_rc, _o = _run90(_fs, "--max", "100", "--areas", "마포구")
+check("R114 find --max 100 단위 안내(API 전)", _rc == 1 and "집값으로 너무 작아요" in _o)
+check("R114 find ratio 75·75%·0.75 같음", _fd.ratio_arg("75") == _fd.ratio_arg("75%") == 0.75 == _fd.ratio_arg("0.75"))
+check("R114 84평 실수 안내(find·watch용)", "'평'을 빼고 84만" in _an.pyeong_big_hint("84평") and _an.pyeong_big_hint("34평") == ""
+      and _an.pyeong_big_hint("84") == "" and _an.pyeong_big_hint("150평") == "")
+_nf = _an.not_found("울릉군", "아파트", 36, [], [{"aptNm": "가"}, {"aptNm": "나"}, {"aptNm": "나"}])
+check("R114 못 찾은 단지 hint에 거래 많은 단지", "거래가 많은 단지: 나, 가." in _nf["hint"] and _nf["did_you_mean"] == [])
+check("R114 이름 느낌표·따옴표 빼고 비교", _rt.name_key("래미안!!!") == _rt.name_key('"래미안"') == "래미안")
+with _tf.TemporaryDirectory() as _d114:
+    _sp114 = pathlib.Path(_d114) / "spec.html"; _sp114.write_text((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"), encoding="utf-8")
+    _rc, _o = _run90(str(_root / "scripts" / "report.py"), str(_sp114), str(_sp114))
+    check("R114 report spec 덮어쓰기 막음", _rc == 1 and "spec 파일과 같아요" in _o and _sp114.read_text(encoding="utf-8").lstrip().startswith("{"))
+    _rc, _o = _run90(str(_root / "scripts" / "report.py"), str(_root / "templates" / "spec_example.json"), str(pathlib.Path(_d114) / "r.txt"))
+    check("R114 report .txt → .html", _rc == 0 and (pathlib.Path(_d114) / "r.txt.html").exists() and ".html을 붙였어요" in _o)
+check("R114 --rate 30 받음", "0 <= a.rate <= 30" in (_root / "scripts" / "budget.py").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

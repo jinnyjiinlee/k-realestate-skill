@@ -260,7 +260,7 @@ BRAND_KO = (("IPARK", "아이파크"), ("I-PARK", "아이파크"), ("E-편한세
 
 def name_key(s):
     """단지 이름 비교용: 띄어쓰기를 빼고 영문은 대문자로, 브랜드 영문 표기는 한글로('해운대 I PARK' → '해운대아이파크')."""
-    k = str(s).replace(" ", "").upper()
+    k = re.sub(r"[\s!?~\"'“”‘’]", "", str(s)).upper()   # 띄어쓰기·느낌표·따옴표는 이름 비교에서 뺀다('래미안!!!' → '래미안')
     for en, ko in BRAND_KO: k = k.replace(en, ko)
     return k
 

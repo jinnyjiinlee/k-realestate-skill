@@ -190,11 +190,14 @@ def match_dong(dongs, want):
     if want in dongs: return want
     return next((d for d in dongs if d in (f"{want}동", f"{want}읍", f"{want}면")), None)
 
-def not_found(where, apt_q, months, cands):
-    """단지 이름이 부분일치로도 안 잡혔을 때의 결과: error + did_you_mean(비슷한 이름), 그것도 없으면 hint."""
+def not_found(where, apt_q, months, cands, trades=()):
+    """단지 이름이 부분일치로도 안 잡혔을 때의 결과: error + did_you_mean(비슷한 이름), 그것도 없으면 hint
+    (이 지역 거래 많은 단지 5곳을 같이 적어 고를 거리를 준다)."""
+    busy = [n for n, _ in collections.Counter(map(apt_name, trades)).most_common(5)]
+    tip = f" 이 지역에서 거래가 많은 단지: {', '.join(busy)}." if busy else ""
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
             "did_you_mean": [n for n, _ in cands],
-            **({} if cands else {"hint": "비슷한 이름도 없어요. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
+            **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
@@ -206,7 +209,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                 "did_you_mean": []}
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
-        return not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands)
+        return not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
     mine, names, use_dong, dongs_all = narrow(trades, apt_q, cands, dong)
     if use_dong is None:
         return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",
@@ -316,6 +319,14 @@ def parse_area(s):
     if m.group(2) in ("평", "평형"): v = pyeong_to_m2(v)
     if not 10 <= v <= 300: raise SystemExit(f"전용면적 값('{s}')이 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
     return v
+
+def pyeong_big_hint(raw):
+    """'84평'처럼 흔한 전용㎡ 숫자(49~135)에 평을 붙여 아주 큰 집(전용 135㎡ 넘음)이 된 경우 한 줄. 거래 목록 없이도 쓴다(find·watch)."""
+    m = re.match(r"\s*(\d+(?:\.\d+)?)\s*평", str(raw))
+    if not m: return ""
+    n = float(m.group(1))
+    if not 49 <= n <= 135 or pyeong_to_m2(n) <= 135: return ""
+    return f"{n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡인 아주 큰 집이에요. 전용 {n:g}㎡(약 {round(n / 3.3058 * 1.33)}평)를 말한 거면 '평'을 빼고 {n:g}만 넣어 주세요"
 
 USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]'
 

@@ -221,7 +221,8 @@ def pick_rate():
         g = get_rates(); m = g["mortgage"]
         return m["value"], f"한국은행 주담대 평균금리 {m['month']}" + ("(접속 실패로 지난번 조회값)" if g.get("stale") else "")
     except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
-        return R["default_rate_pct"], "기본값(한국은행 조회 실패)"
+        return R["default_rate_pct"], (f"기본값 {R['default_rate_pct']:g}%(한국은행 조회 실패). "
+                                       "은행에서 들은 금리가 있으면 --rate로 넣어 다시 계산하세요")
 
 def check_args(a):
     """말이 안 되는 입력(음수 금액·0원 집값·매도가 없는 남은 대출·갈아타기+생애최초·기간·금리 범위)은 한 줄로 끝낸다."""
@@ -235,7 +236,7 @@ def check_args(a):
     if a.sell_price is not None and a.first:
         raise SystemExit("지금 집을 파는 갈아타기는 생애최초가 아니에요. --first를 빼고 다시 돌려 주세요")
     if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
-    if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
+    if a.rate is not None and not 0 <= a.rate <= 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
 
 def main():
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",

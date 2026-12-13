@@ -140,11 +140,21 @@ AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?
 def man(s):
     """금액 → 만원(float). '90000', '9억', '3.5억', '3억5000', '3억 5천만', '5천만원', '9,000' 모두 받는다.
     argparse type으로 쓰면 못 읽을 때 한국어 한 줄이 나온다."""
-    t = re.sub(r"[\s,]", "", str(s)).replace("만원", "만")
+    t = re.sub(r"[\s,₩]", "", str(s)).replace("만원", "만")
+    if "₩" in str(s) and not t.endswith("원"): t += "원"   # ₩300000000 = 원 단위
     m = AMOUNT.match(t)
     if not t or not m or not (m.group(2) or m.group(3)):
         raise argparse.ArgumentTypeError(f"금액을 못 읽었어요('{s}'). 만원 단위 숫자(90000) 또는 9억, 3억5000처럼 넣어 주세요")
-    v = float(m.group(2) or 0) * 10000 + float(m.group(3) or 0) * (1000 if m.group(4) else 1)
+    small = float(m.group(3) or 0)
+    if m.group(2) and re.fullmatch(r"\d", m.group(3) or "") and not (m.group(4) or m.group(5)):
+        small *= 1000   # '9억5'는 말로 9억5천(9.5억)이다. 9억5만원이 아니다
+    elif m.group(4):
+        small *= 1000
+    if m.group(6) and not (m.group(2) or m.group(4) or m.group(5)):   # '300000000원'처럼 원 단위라고 밝힌 숫자
+        if small < 10000:
+            raise argparse.ArgumentTypeError(f"금액 '{s}'는 1만원도 안 돼요. 만원 단위(예: 90000) 또는 9억처럼 넣어 주세요")
+        small /= 10000
+    v = float(m.group(2) or 0) * 10000 + small
     v = -v if m.group(1) else v
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
     if abs(v) >= WON_SUSPECT and m.group(2):   # '99999억'처럼 억을 붙였으면 원 단위 실수가 아니다

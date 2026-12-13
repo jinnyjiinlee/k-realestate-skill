@@ -4,7 +4,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, itertools, json, statistics, sys
 from common import KoParser, count, man, num
-from analyze import parse_area, age_stage, med_won, AGE_LABEL
+from analyze import parse_area, pyeong_big_hint, age_stage, med_won, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
@@ -32,11 +32,18 @@ def size_arg(s):
     try: return parse_area(s)
     except SystemExit as e: raise argparse.ArgumentTypeError(str(e))
 
+def ratio_arg(s):
+    """argparse용 --min-ratio: 0.75, 75, 75% 모두 75%. 1.5처럼 1~10 사이 맨숫자는 1.5%인지 150%인지 애매해 거절한다."""
+    v = num(s)
+    if "%" in str(s) or v >= 10: v /= 100
+    elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'를 못 읽었어요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
+    return v
+
 def interleave(lists):
     """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
     return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
 
-def pick(per_area, budget, min_ratio, size, top):
+def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     """지역별 단지 목록 → 예산의 min_ratio~100% 단지를 지역마다 거래 많은 순으로 번갈아 top곳.
     0곳이면 빈 답 대신 {"results": [], "note", "closest_above"(예산 넘는 가장 가까운 5곳), "cheaper_options"(아래 3곳)}."""
     res = interleave(sorted((x for x in rows if budget * min_ratio <= x["median"] <= budget),
@@ -48,6 +55,7 @@ def pick(per_area, budget, min_ratio, size, top):
     for x in above: x["over_budget_pct"] = round((x["median"] / budget - 1) * 100, 1)
     note = (f"최근 6개월 전용 {size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
             f"최근 6개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+    if pyeong_big_hint(size_raw): note += ". " + pyeong_big_hint(size_raw)
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
 
@@ -69,19 +77,21 @@ def main():
     ap.add_argument("--max", type=man, required=True, metavar="만원", help="예산(살 수 있는 최대 가격). 9억처럼 써도 돼요")
     ap.add_argument("--areas", required=True, metavar="지역들", help='찾을 시군구, 쉼표로 구분. 예: "은평구,서대문구"')
     ap.add_argument("--size", type=size_arg, default=84, metavar="㎡", help="전용면적(기본 84, 34평처럼 써도 돼요. ±5㎡까지 같은 평형)")
-    ap.add_argument("--min-ratio", type=num, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%, 75%%처럼 써도 돼요)")
+    ap.add_argument("--min-ratio", type=ratio_arg, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%, 75%%처럼 써도 돼요)")
     ap.add_argument("--top", type=count, default=12, metavar="개", help="최대 몇 곳 보여줄지(기본 12)")
     a = ap.parse_args()
+    size_raw = next((v for k, v in zip(sys.argv, sys.argv[1:]) if k == "--size"), "")   # 84평 실수 안내용 원래 글자
     if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
+    if a.max < 1000:   # 1000만원 아래 아파트는 없다: 단위 실수(원·억 빠짐)로 보고 API를 부르지 않는다
+        raise SystemExit(f"--max {a.max:g}(={a.max:g}만원)은 집값으로 너무 작아요. 금액은 만원 단위라 9억이면 --max 90000 또는 --max 9억으로 넣어 주세요")
     if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")
-    if 1 < a.min_ratio <= 100: a.min_ratio /= 100   # 75나 75%로 넣으면 75%로 본다
     if not 0 <= a.min_ratio <= 1: raise SystemExit("--min-ratio는 0~1 사이(또는 75%처럼)로 넣어 주세요. 예: 0.75 = 예산의 75%~100% 단지")
     if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
     per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in area_hits(areas)]
-    print(json.dumps(pick(per_area, a.max, a.min_ratio, a.size, a.top), ensure_ascii=False, indent=1))
+    print(json.dumps(pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw), ensure_ascii=False, indent=1))
     return 0
 
 if __name__ == "__main__":
