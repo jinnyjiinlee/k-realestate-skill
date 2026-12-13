@@ -353,7 +353,10 @@ def load_spec(src):
     """spec 파일 → dict. 없음·폴더·인코딩·JSON 문법·묶음이 아닌 꼴은 고칠 곳 한 줄로 멈춘다."""
     if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}{SPEC_HELP}")
     if src.is_dir(): raise SystemExit(f"spec 자리에 폴더를 넣었어요: {src}. spec JSON 파일 경로를 넣어 주세요")
-    try: spec = json.loads(src.read_text(encoding="utf-8-sig"))
+    try: text = src.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
+    if not text.strip(): raise SystemExit(f"spec 파일이 비어 있어요: {src}. analyze.py 결과를 넣어 다시 저장해 주세요{SPEC_HELP}")
+    try: spec = json.loads(text)
     except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
     except json.JSONDecodeError as e:
         raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄 {e.colno}번째 글자 근처). "

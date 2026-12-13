@@ -372,4 +372,7 @@ if __name__ == "__main__":
     rows = collect("trade", code, n)
     print(f"{name}({code}) 최근 {n}개월 매매 {len(rows)}건")
     found = match_complex(rows, apt)[:5]
-    print("단지 후보: " + (", ".join(f"{x} {c}건" if c else x for x, c in found) if found else f"'{apt}'와 비슷한 이름이 없어요"))
+    if found: print("단지 후보: " + ", ".join(f"{x} {c}건" if c else x for x, c in found))
+    else:
+        busy = [f"{x} {c}건" for x, c in collections.Counter(filter(None, map(apt_name, rows))).most_common(5)]
+        print(f"단지 후보: '{apt}'와 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))

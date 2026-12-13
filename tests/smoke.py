@@ -2495,7 +2495,7 @@ with _tf.TemporaryDirectory() as _h:
     finally: _rs177.urllib.request.urlopen = _ou; _rs177.CACHE_DIR = _oc
 for _args, _want in ((("rates.py", "--fx", "gbp"), "모르는 통화"), (("rates.py", "--amount", "3"), "--fx와 같이"),
                      (("rates.py", "--fx", "usd", "--amount", "abc"), "못 읽었어요"), (("rates.py", "--fx"), "뒤에 값을"),
-                     (("rates.py", "--fx", "usd", "--amount", "-5"), "못 읽었어요")):
+                     (("rates.py", "--fx", "usd", "--amount", "-5"), "0보다 큰 금액")):
     _r = _run(*_args); check(f"R177 rates 오류 안내: {' '.join(_args[1:])}", _r.returncode != 0 and _want in _r.stderr)
 check("R177 rates --help에 --fx", "--fx usd" in _run("rates.py", "--help").stdout)
 _sit177 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
@@ -2560,6 +2560,28 @@ check("R185 KB시세 용어", "**KB시세 (은행이 보는 집값)**" in _gl185
 check("R185 KB시세 예시 숫자(9억 5,000만 × 40%)", round(95000 * 0.40) == 38000 and "3억 8,000만 원" in _gl185 and "2,000만 원은" in _gl185)
 check("R185 타임라인 사전심사에 KB시세", "「KB시세」" in _tl185)
 check("R185 갱신거절 판례 2개월 전까지 등기", "만기 2개월 전" in _gl185 and "6개월~2개월 전 사이라면" not in _gl185 and "만기 2개월 전까지 등기" in _tl185)
+
+# R186 에러·예외: 음수 금액 안내, 소득 0이면 DSR 금리유형 안내 X, 빈 spec 파일, 단지 못 찾으면 거래 많은 단지
+try: _rs177.parse_amount("-5"); _m186 = ""
+except SystemExit as e: _m186 = str(e)
+check("R186 --amount 음수 → 0보다 큰 금액", "0보다 큰 금액" in _m186 and "못 읽었어요" not in _m186)
+_b186 = budget.report(types.SimpleNamespace(cash=30000, income=0, debt_yearly=0, region="", first=False, price=None, rate=4.5, years=30))
+check("R186 소득 0 → stress_type_note 없음", "stress_type_note" not in _b186 and "소득이 0" in _b186.get("dsr_note", ""))
+with _tf.TemporaryDirectory() as _d186:
+    _e186 = pathlib.Path(_d186) / "s.json"; _e186.write_text("  \n", encoding="utf-8")
+    try: _rp150.load_spec(_e186); _m186b = ""
+    except SystemExit as e: _m186b = str(e)
+check("R186 빈 spec → 비어 있어요", "spec 파일이 비어 있어요" in _m186b)
+_ocp186 = (_wt.locate_complex, _wt.collect, _wt.sibling_gu_hit)
+try:
+    _wt.locate_complex = lambda a, b: ("48123", "")
+    _wt.collect = lambda kind, code, n: [_r97("상남동"), _r97("상남동"), {**_r97("상남동"), "aptNm": "한빛"}]
+    _wt.sibling_gu_hit = lambda *a: None
+    try: _wt.complex_pick({"area": "성산구", "apt": "쿄쿄쿄", "size": 84}); _m186c = ""
+    except ValueError as e: _m186c = str(e)
+finally: _wt.locate_complex, _wt.collect, _wt.sibling_gu_hit = _ocp186
+check("R186 watch add 못 찾으면 거래 많은 단지", "거래가 많은 단지: 대동, 한빛" in _m186c)
+check("R186 rt 못 찾으면 거래 많은 단지", "이 지역에서 거래가 많은 단지" in (_root / "scripts" / "rt.py").read_text(encoding="utf-8"))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

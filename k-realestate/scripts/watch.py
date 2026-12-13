@@ -177,7 +177,10 @@ def complex_pick(item):
         if alt:
             city, gu = alt["region"].split()[-2:]
             more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
-        else: more = f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""
+        elif cands: more = f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})'
+        else:   # analyze와 같이 거래 많은 단지로 이름 고르는 길을 준다
+            busy = [n for n, _ in collections.Counter(filter(None, map(apt_name, rows))).most_common(5)]
+            more = f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 보세요" if busy else ""
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' + more)
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
     if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")

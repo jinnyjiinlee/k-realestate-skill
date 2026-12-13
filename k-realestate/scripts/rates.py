@@ -110,7 +110,8 @@ def parse_amount(text):
                 a += _small(head) * mul
         a += _small(t)
     except ValueError: a = float("nan")
-    if not (a == a) or a <= 0 or a == float("inf"): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자로 넣어 주세요(예: --amount 300000 또는 30만)")
+    if a == a and a != float("inf") and a <= 0: raise SystemExit(f"--amount는 0보다 큰 금액으로 넣어 주세요({text}). 예: --amount 300000 또는 30만")
+    if not (a == a) or a == float("inf"): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자로 넣어 주세요(예: --amount 300000 또는 30만)")
     return a
 
 def fx_main(argv):

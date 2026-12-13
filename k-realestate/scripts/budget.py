@@ -221,7 +221,7 @@ def stress_type_note(a, out):
     """DSR이 한도를 정했으면: 스트레스 가산은 변동금리 기준(가장 보수적)이라는 안내 한 줄. 숫자는 그대로 둔다.
     혼합형·주기형은 가산을 덜 받는다(금융위 스트레스 DSR 3단계, 2025-07-01) - 금리 유형별 비율은 확인 전이라 계산에 안 넣는다"""
     binding = out.get("binding") or (loan_limit(out["max_price"], a)[1] if out.get("max_price") else "")
-    if not binding.startswith("DSR"): return None
+    if not binding.startswith("DSR") or dsr_cap(a) <= 0: return None   # 대출이 아예 안 나오면 금리 유형 얘기는 소용없다
     return ("DSR 한도는 변동금리 기준으로 가산금리를 더해 가장 보수적으로 계산했어요. "
             "5년 혼합형·주기형 금리는 가산을 덜 받아서 한도가 조금 더 나올 수 있으니 은행 사전심사에서 금리 유형별로 확인하세요")
 
