@@ -245,6 +245,11 @@ check("용어 갱신 5% 상한", "직전 금액의 5%까지만" in _gt)
 check("용어 확정일자 우선변제", "우선변제권" in _gt and "날짜 순서대로 보증금을 돌려받는다." not in _gt)
 check("타임라인 주택 수 안내", "「주택 수」" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
+# R101 용어: 인지세(인지세법 제3조 금액)가 용어·타임라인에 같은 숫자로, 장기보유특별공제 개정 안내
+_ct101 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R101 인지세 용어·타임라인 같은 금액", "**인지세 (계약서에 붙는 세금)**" in _gt
+      and all("1억 초과~10억 이하 15만 원" in x and "10억 초과 35만 원" in x for x in (_gt, _ct101)) and "「인지세」" in _ct101)
+check("R101 장기보유특별공제 개정 안내", "장기보유특별공제" in _gt and "2026-12-02" in _gt)
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
 # R29 용어·원칙: 스크립트가 꺼내는 말(위험가중치·중도상환수수료)이 용어 사전에 있고 숫자가 loan_rules·budget와 같음
 check("R29 위험가중치 용어 = budget 기준", "**은행 위험가중치 상향 (2027년 1분기)**" in _gt and f"대출 {budget.R['risk_weight_loan_over']//10000}억 초과이면서 DSR 35% 초과" in _gt
