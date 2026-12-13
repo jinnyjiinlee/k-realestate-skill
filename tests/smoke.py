@@ -1438,5 +1438,21 @@ check("R94 단지 고르는 보기에 기본 선택 금지", "기본 선택(「1
 check("R94 트리거 고점 대비·복비·외국인", all(w in _d94 for w in ("고점 대비", "복비", "외국인")))
 check("R94 지역 이름 안내가 regions.md 항목과 맞음", "여러 도시에 있는 구 이름" in _s94 and "구가 있는 시" in _s94)
 
+# R95: 스크립트 정확성 - 전세가율은 새 계약 우선(갱신 5% 상한이 시세를 끌어내림), 월 상환은 실제 빌리는 돈(borrow) 기준
+_ms95 = _rt.months_back(6)
+def _j95(dep, kind): return {"aptNm": "가", "umdNm": "동", "excluUseAr": "84.9", "deposit": f"{dep:,}", "monthlyRent": "0",
+                             "contractType": kind, "ym": _ms95[1], "dealYear": _ms95[1][:4], "dealMonth": str(int(_ms95[1][4:])), "dealDay": "1"}
+_jb95 = _an.jeonse_block([_j95(50000, "신규"), _j95(52000, "신규"), _j95(40000, "갱신"), _j95(41000, "갱신")], {"가"}, 84, 100000, _ms95)
+check("R95 전세 새 계약 2건 이상이면 갱신 빼고 중위", _jb95["jeonse_median"] == 51000 and _jb95["n"] == 2 and _jb95["renewals_excluded"] == 2)
+_jb95b = _an.jeonse_block([_j95(50000, "신규"), _j95(40000, "갱신")], {"가"}, 84, 100000, _ms95)
+check("R95 새 계약 1건뿐이면 섞고 basis_note", _jb95b["n"] == 2 and "갱신 계약 1건" in _jb95b.get("basis_note", ""))
+_a95 = types.SimpleNamespace(cash=20000, income=6000, debt_yearly=0, region="50110", first=False, price=10000,
+                             rate=4.98, years=30, sell_price=None, sell_loan=None)
+_b95 = budget.report(_a95)
+check("R95 현금으로 충분하면 borrow 0·월 상환 0(한도는 따로)", _b95["borrow"] == 0 and _b95["monthly_payment"] == 0 and _b95["loan_limit"] == 7000)
+check("R95 리포트 월 상환 칸에 빌리는 돈", "대출 없이" in _rp93.borrow_text(_b95) and "3억 빌릴 때" in _rp93.borrow_text({"borrow": 30000})
+      and _rp93.borrow_text({}) == "")
+check("R95 SKILL에 jeonse.basis_note", "jeonse.basis_note" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

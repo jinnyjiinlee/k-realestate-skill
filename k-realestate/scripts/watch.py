@@ -228,7 +228,7 @@ def cmd_summary(items):
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
         except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
         except SystemExit as e: print(stopped_line(items, i, e)); return 1
-    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위 ÷ 최근 시세")
+    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세")
     return 0
 
 def cmd_remove(items, args):

@@ -175,9 +175,14 @@ def budget_block(b, over85=True):
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
-    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{rate}</em></div>
+    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{borrow_text(b)}{rate}</em></div>
     <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
+
+def borrow_text(b):
+    """월 상환 칸 설명 앞부분: 한도가 아니라 실제로 빌리는 돈(현금으로 모자란 만큼) 기준이라는 것."""
+    if b.get("borrow") is None: return ""
+    return "현금으로 충분해 대출 없이 사요 · " if b["borrow"] == 0 else f"{eok(b['borrow'])} 빌릴 때 · "
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text(encoding="utf-8")

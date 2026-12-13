@@ -158,7 +158,7 @@ def report(a, region_name=""):
                     "acq_cost": acq["합계"], "acq_breakdown": acq,
                     "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
                     "shortfall": max(0, round(need - loan - a.cash)),
-                    "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
+                    "borrow": round(borrow), "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})
         if a.first and a.price <= RELIEF_PRICE_MAX:
             out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "

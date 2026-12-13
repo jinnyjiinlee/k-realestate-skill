@@ -76,12 +76,12 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - find 결과로 진단할 땐 `area_m2`와 `dong`을 그대로 넘긴다
    - `same_name_other_dongs`가 있으면 같은 이름의 다른 단지가 있다는 뜻(송파 「현대」는 송파동·잠실동·문정동 3곳). 어느 동인지 확인하고 `--dong`으로 다시 돌린다
    - `area_note`가 있으면 물어본 평형 거래가 없어 가까운 평형으로 본 것이다. 그 사실을 먼저 말하고 `areas`에서 평형을 다시 고르게 한다
-   - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다(임의로 고르지 않는다). `did_you_mean`이 비고 `hint`가 있으면 그 안내대로 단지 이름을 짧게 물어본다. `--dong`이 틀리면 `error`+`dongs`(그 단지가 있는 동)가 나온다. 「정자」처럼 동을 빼도 된다
+   - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다. `did_you_mean`이 비고 `hint`가 있으면 그 안내대로 단지 이름을 짧게 물어본다. `--dong`이 틀리면 `error`+`dongs`(그 단지가 있는 동)가 나온다. 「정자」처럼 동을 빼도 된다
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」고만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지들의 1년 변화 중간값, `complexes`곳 비교)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말한다
    - 거래량 증감은 `volume.settled`(신고 기한 30일이 끝난 6개월끼리 비교)로 말하고 `volume.note`를 붙인다
-   - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함)
+   - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함). `jeonse.basis_note`도 붙인다
    - `jeonse.error`가 있으면 전월세 자료를 못 받은 것. 전세가율은 말하지 말고 이유와 `doctor.py` 점검을 안내한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). `competition_note`(비었을 때 이유)·`small_supply_note`(공급 5세대 이하라 수요 신호 아님)·`undersubscribed_note`(미달)가 있으면 그 한 줄을 같이 말한다

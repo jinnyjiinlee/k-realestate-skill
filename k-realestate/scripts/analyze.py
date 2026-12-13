@@ -125,14 +125,25 @@ def region_block(all_rows, ms):
     if len(ratios) >= REGION_MIN_COMPLEXES: out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
     return out
 
+JEONSE_MIN_FRESH = 2   # 신규 전세가 이만큼은 있어야 신규만으로 중위를 낸다
+
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
-    """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금. 전월세 자료는 단지 이름이 매매와 다를 수 있어
+    """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금(신규 계약 우선). 전월세 자료는 단지 이름이 매매와 다를 수 있어
     (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
     same = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
             and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
     rs = [r for r in same if area_type(r) == area]
-    dep = med_won([to_num(r["deposit"]) for r in rs])
-    out = {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+    # 갱신 계약은 5% 상한(계약갱신요구권)이라 지금 전세 시세보다 낮다(마포 84㎡ 신규 11억 vs 섞으면 10.5억).
+    # 신규가 2건 이상이면 신규만, 아니면 전부 쓰고 갱신이 섞였다고 적는다
+    fresh = [r for r in rs if r.get("contractType") != "갱신"]
+    use = fresh if len(fresh) >= JEONSE_MIN_FRESH else rs
+    dep = med_won([to_num(r["deposit"]) for r in use])
+    out = {"jeonse_median": dep, "n": len(use), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+    if len(use) < len(rs):
+        out["renewals_excluded"] = len(rs) - len(use)
+    elif use and len(fresh) < len(rs):
+        out["basis_note"] = (f"새 계약이 {len(fresh)}건뿐이라 5% 상한이 걸린 갱신 계약 {len(rs) - len(fresh)}건도 섞었어요. "
+                             "지금 전세 시세는 이보다 조금 높을 수 있어요")
     if not rs and rent_rows:   # 전세가율이 왜 비었는지 + 같은 단지 다른 평형 전세는 있는지
         other = collections.Counter(map(area_type, same))
         out["note"] = (f"최근 6개월 이 단지 전용 {area}㎡ 순수 전세(월세 0) 신고가 없어 전세가율을 비워 뒀어요"
