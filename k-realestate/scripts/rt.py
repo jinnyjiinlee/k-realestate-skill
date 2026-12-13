@@ -58,7 +58,9 @@ class AmbiguousRegion(Exception):
         if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
         elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
                            + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8
-                              else f". 시·도까지 붙여 넣어 주세요(예: '{cands[0][1]}')"))
+                              # 제주시·서귀포시처럼 같은 시·도 안이면 시·도를 붙여도 못 가른다
+                              else f". 시·도까지 붙여 넣어 주세요(예: '{cands[0][1]}')" if len({n.split()[0] for _, n in cands}) > 1
+                              else f". 이 중 하나의 이름으로 넣어 주세요(예: '{cands[0][1]}')"))
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
         if guess: msg = guess_text(query, guess)
         super().__init__(msg + (f" ({note})" if note else ""))
@@ -79,6 +81,8 @@ def _tokens(query):
     toks = [ALIASES.get(t, t) for t in query.split()]
     toks = [t[:-1] if t.endswith(("구청", "시청", "군청")) else t for t in toks]
     if len(toks) > 1 and toks[0] == "광주": toks[0] = "전남광주통합특별시"   # '광주 남구' = 옛 광주광역시
+    if len(toks) == 2 and toks[1] in ("인천", "인천광역시") and ("인천", toks[0]) in RENAMED:   # 거꾸로 쓴 '중구 인천'
+        return ["인천", toks[0]]
     if len(toks) == 1:   # 붙여 쓴 '인천서구'·'인천광역시중구'도 개편 안내를 받게 '인천 서구'로 나눈다
         for head in ("인천광역시", "인천"):
             if toks[0].startswith(head) and ("인천", toks[0][len(head):]) in RENAMED: return ["인천", toks[0][len(head):]]

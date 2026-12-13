@@ -2937,6 +2937,13 @@ check("R264 --first 설명: 대출 세대·취득세 본인·배우자", "대출
       and "부부 모두 집을" not in (_root / "scripts" / "budget.py").read_text(encoding="utf-8"))
 check("R264 생애최초 불가피 사유 예외 + 출처", "여신심사위원회" in budget.R["ltv_note"] and "여신심사위원회" in _gt
       and "https://www.fnnews.com/news/202608130755450095" in budget.R["sources"])
+# R265 지역: 같은 시·도 안 후보(제주시·서귀포시)엔 「시·도까지 붙여」 대신 하나 고르라고, 거꾸로 쓴 '중구 인천'도 개편 안내
+_jj265 = str(AmbiguousRegion("제주", [("50110", "제주특별자치도 제주시"), ("50130", "제주특별자치도 서귀포시")]))
+check("R265 같은 시·도 모호 지역 안내", "시·도까지" not in _jj265 and "이 중 하나의 이름으로" in _jj265)
+try: resolve_sgg("중구 인천"); _rv265 = ""
+except AmbiguousRegion as e: _rv265 = str(e)
+check("R265 거꾸로 쓴 인천 옛 구", "제물포구" in _rv265 and "영종구" in _rv265 and "개편" in _rv265
+      and [n for _, n in resolve_sgg("동구 인천")] == ["인천광역시 제물포구"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
