@@ -3364,6 +3364,10 @@ check("R309 메울 돈은 매도 잔금일 같이", _r.returncode != 0 and "--se
 check("R309 SKILL·situations·README에 switch.py", "switch.py" in skill and "switch.py" in _readme
       and "switch.py" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "언제 팔아야 해" in skill)
 
+# R310 SKILL.md 다듬기: 잔금일 트리거, 금액 단위는 switch도 「3억」, description 여유
+check("R310 트리거 잔금일·세금 합침·설명 1010자 이하", "잔금일 어떻게 맞춰" in _desc and "취득세·양도세·종부세 얼마" in _desc and len(_desc) <= 1010)
+check("R310 금액 「3억」 안내가 스크립트 전부(switch 포함)", "금액은 만원(`3억`도 됨)" in skill and "type=man" in (_root / "scripts" / "switch.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
