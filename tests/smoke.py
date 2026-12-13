@@ -675,6 +675,12 @@ check("R37 입주 연월 2030-05", _sb.ym_dash("203005") == "2030-05" and _sb.ym
 check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 동네 흐름")[1][:600]
       and "complexes" in skill)
 
+# R38: 대화 품질 - 덧붙임 우선순위(bank_note 먼저), max_price 남는 현금 손계산 금지, 동네 모르면 find 안 돌림
+_fu38 = skill.split("초급 첫 예산 답장")[1][:400]
+check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank_note") < _fu38.index("토허"))
+check("R38 max_price 남는 현금 손계산 금지", "현금에서 빼서 말하지 않는다" in skill)
+check("R38 동네 모르면 첫 답장 find 안 돌림", "기억으로 「싼 구」" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
