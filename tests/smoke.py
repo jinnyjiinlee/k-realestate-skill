@@ -576,7 +576,7 @@ _sit115 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "ru
 check("R115 SKILL 넓은 지역은 situations로", "「넓은 지역 예산」" in skill and "## 넓은 지역 예산" in _sit115)
 check("R115 서울은 --region 서울 그대로·생애최초 아니면 한 줄", "사용자가 말한 그대로" in _sit115 and "아니면 ○억까지예요" in _sit115)
 check("R115 재건축 첫 답장 「사도 되지만」 금지", "「사도 되지만」으로 시작하지 않는다" in _sit115)
-check("R115 숫자 없는 답장엔 면책 안 붙임", "숫자 없는 답장엔 안 붙이고" in skill and "「약」도 붙이지 않는다" in skill)
+check("R115 숫자 없는 답장엔 면책 안 붙임", "숫자 없는 답장엔 안 붙이고" in skill and "「약」「안팎」도 X" in skill)
 import budget as _b115
 check("R115 budget 「서울」 넓은 지역 그대로 계산", "25곳, 대출 규칙 같음" in _b115.resolve_region("서울")[1])
 
@@ -2851,6 +2851,8 @@ _r253 = _sb.rank1_rates([_cr253("084.9442A", 114, 989, "14.54"), _cr253("084.944
 check("R253 해당지역 경쟁률 = 청약홈 발표값", _r253 == {"84A": 14.54, "84B": 0.13, "59C": 0.0})
 check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.rank1_counts([_cr253("084.9442A", 114, 989, "14.54")])[1] == {"84A": 68.0}
       and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
+# R254 대화 품질(페르소나): find 후보는 위에서부터(골라 빼지 않기), 「안팎」 같은 어림말 금지, 초급 원칙 줄은 숫자 하나
+check("R254 find 후보 건너뛰지 않음·어림말·초급 원칙 숫자 하나", "위에서부터 3~5곳(건너뛰지 않고)" in skill and "「안팎」" in skill and "3개(줄마다 숫자 하나)" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
