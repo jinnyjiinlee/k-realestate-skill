@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import usage, int_opt, unknown_opts, positionals, split_lumped
-from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (load_sgg, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
@@ -67,6 +67,9 @@ def price_block(rows, ms):
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
     ago = (med_price(window(brk, ms[10:15])) or med_price(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak, lone, wait = peak_deal(brk)
+    # 뺀 거래 중 남은 최고가보다 싼 것은 안내하지 않는다: 빼지 않았어도 최고가가 아니었다
+    # (수성 캐슬골드파크1단지 84㎡: 최고가 6.2억인데 「가장 비싼 6.17억은 최고가에서 뺐어요」로 보였음)
+    if peak: lone, wait = ([r for r in rs if deal_price(r) > deal_price(peak)] for rs in (lone, wait))
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
     ref = med_price(brk6) if len(brk6) >= 3 else recent
@@ -231,6 +234,19 @@ def not_found(where, apt_q, months, cands, trades=()):
             "did_you_mean": [n for n, _ in cands],
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
+def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
+    """'전주시 완산구'처럼 시 안의 구를 넣었는데 단지가 없으면 같은 시 다른 구에서 이름을 찾는다
+    (에코시티는 덕진구). 찾으면 {"region", "region_code", "apt", "n"}, 없으면 None. 시 밑 구가 아닌 곳은 안 찾는다."""
+    parts = sgg_name.split()
+    if len(parts) != 3 or not parts[1].endswith("시"): return None
+    city = " ".join(parts[:2]) + " "
+    best = None
+    for c, n in load_sgg().items():
+        if c == code or not n.startswith(city): continue
+        hit = next(((x, k) for x, k in match_complex(collect("trade", c, probe_months), apt_q) if k), None)
+        if hit and (best is None or hit[1] > best["n"]): best = {"region": n, "region_code": c, "apt": hit[0], "n": hit[1]}
+    return best
+
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
     try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
@@ -241,7 +257,13 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                 "did_you_mean": []}
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
-        return not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
+        out = not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
+        if (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months))) and not is_generic_name(apt_q):
+            out["elsewhere"] = alt
+            city, gu = alt["region"].split()[-2:]
+            out["hint"] = (f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 12개월 {alt['n']}건). "
+                           f"지역을 '{city} {gu}'로 넣어 다시 진단해 주세요")
+        return out
     mine, names, use_dong, dongs_all = narrow(trades, apt_q, cands, dong)
     if use_dong is None:
         return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",

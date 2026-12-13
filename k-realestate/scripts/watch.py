@@ -11,9 +11,9 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, sys, pathlib
 from common import usage, split_lumped
-from rt import (months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (load_sgg, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import (recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -172,8 +172,11 @@ def complex_pick(item):
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
     if not any(c for _, c in cands):
+        alt = sibling_gu_hit(code, load_sgg().get(code, ""), item["apt"])   # 에코시티를 완산구로 넣음 → 덕진구에 있다고
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' +
-                         (f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
+                         (f". 같은 {alt['region'].split()[-2]}의 {alt['region'].split()[-1]}에 '{alt['apt']}' 거래가 있어요. "
+                          f"지역을 '{' '.join(alt['region'].split()[-2:])}'로 넣어 다시 add 해 주세요" if alt else
+                          f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
     if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
     if item.get("dong"): item["dong"] = dong   # '사파'로 넣었으면 실제 이름 '사파동'으로

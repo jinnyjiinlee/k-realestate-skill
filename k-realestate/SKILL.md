@@ -61,7 +61,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
 - 시작 전 `rules/loan_rules.json`의 `as_of`가 30일 넘었으면 최신 대출 대책을 공식 자료로 검색해 고친다(못 하면 `rules_note`를 전한다)
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - `--price` 없이는 `max_price`만 나온다. 대출·월 상환·`binding`(막는 규제)은 `--price <max_price>`로 한 번 더 돌려 쉬운 말로
-   - `--region`은 「은평구」「수원 영통」 같은 이름도 된다. 결과 `region`(이름·규제)를 확인시키고, `error`+`candidates`면 번호 보기로 묻는다(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」를 그대로 묻는다. 여러 도시에 있는 구 이름·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
+   - `--region`은 「은평구」「수원 영통」 이름도 된다. `region`(이름·규제)을 확인시키고, `error`+`candidates`면 번호 보기로 묻는다(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」로 묻는다. 여러 도시에 있는 구 이름·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
    - 금리는 한국은행 최신 주담대 평균(`rate_source`에 연월). 은행에서 받은 금리는 `--rate 4.1`(`rate_note`면 재확인), 만기는 `--years`(30년 넘으면 `years_note`). 금리만 물으면 `python3 rates.py`
    - 생애최초는 `--first`만 붙이면 지역에 맞춰 LTV·한도가 계산된다. 비율을 말로 설명할 땐 `rules/loan_rules.json`의 `ltv_note`, 스트레스 가산은 `stress_note`·`stress_type_note`
    - 취득세는 `--price`로 `acq_breakdown`(항목별)을 그대로 표로. 「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고 위 「현금 얼마 있어야 해」대로 `cash_needed`까지. 복비만 따로 말할 땐 `brokerage_cap`(법정 상한). 85㎡ 초과면 `acq_over_85_extra`를 더한다
@@ -82,7 +82,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `same_name_other_dongs`면 같은 이름 단지가 다른 동에도 있다. 어느 동인지 확인해 `--dong`으로 다시. 동끼리 시세를 견줄 땐 같은 평형(`--size`)으로 돌린다(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 다시 고르게
    - `area_auto_note`가 있으면 표 앞에 그대로 한 줄
-   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `--dong`이 틀리면 `error`+`dongs`(그 단지가 있는 동)가 나온다. 「정자」처럼 동을 빼도 된다
+   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구에 있음)면 그 구로. `--dong`이 틀리면 `error`+`dongs`(그 단지 있는 동). 「정자」(동 빼고)도 된다
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지 1년 변화 중간값, `complexes`곳)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이, 거래량 증감은 `volume.settled`에 `volume.note`를 붙여

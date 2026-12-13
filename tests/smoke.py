@@ -2214,5 +2214,19 @@ _d154 = re.search(r"^description: (.*)$", skill, re.M).group(1)
 check("R154 청약 vs 매매는 생년월 먼저·당첨 뒤 경로", "청약 vs 매매" in skill and "첫 질문은 **생년월**" in skill and "「청약 당첨 뒤」" in skill
       and "## 청약 가점(「가점 몇 점이야」「청약 기다릴까 그냥 살까」)" in _sit and "## 청약 당첨 뒤" in _sit)
 check("R154 트리거 당첨 뒤 잔금·집 있는데 하나 더", "청약 당첨됐는데 잔금" in _d154 and "집 있는데 하나 더" in _d154 and len(_d154) <= 1024)
+# R155 스크립트 정확성: 남은 최고가보다 싼 뺀 거래는 peak_note에 안 적음 · 옆 구에 있는 단지 안내(전주 완산 → 덕진)
+_e155 = [_mk59(f"2025{m:02d}", d, 50000 + d * 10) for m in range(1, 7) for d in (5, 20)] + [_mk59(f"2025{m:02d}", d, 62000) for m in range(7, 13) for d in (5, 20)]
+_pb155 = _an.price_block(_e155 + [_mk59("202503", 25, 60000)], [f"2025{m:02d}" for m in range(12, 0, -1)])
+check("R155 최고가보다 싼 뺀 거래는 peak_note X", _pb155["peak"] == 62000 and "peak_note" not in _pb155)
+_osg155, _oc155 = _an.load_sgg, _an.collect
+_an.load_sgg = lambda: {"52110": "전북특별자치도 전주시", "52111": "전북특별자치도 전주시 완산구", "52113": "전북특별자치도 전주시 덕진구", "11680": "서울특별시 강남구"}
+_an.collect = lambda kind, code, n: [{"aptNm": "에코시티데시앙14블럭"}] * 3 if code == "52113" else [{"aptNm": "현대에코르"}]
+try:
+    _h155 = _an.sibling_gu_hit("52111", "전북특별자치도 전주시 완산구", "에코시티")
+    check("R155 같은 시 옆 구에서 단지 찾음", _h155 == {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티데시앙14블럭", "n": 3})
+    check("R155 시 밑 구가 아니면 안 찾음", _an.sibling_gu_hit("11680", "서울특별시 강남구", "에코시티") is None
+          and _an.sibling_gu_hit("52113", "전북특별자치도 전주시 덕진구", "없는이름") is None)
+finally: _an.load_sgg, _an.collect = _osg155, _oc155
+check("R155 문서에 elsewhere", "`elsewhere`" in skill and "`elsewhere`" in _readme)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
