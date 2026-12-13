@@ -189,6 +189,7 @@ def rebuild_block(build_year, code):
     return {"age": building_age(build_year), "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
 
 SUFFIX = re.compile(r"^\(?\d*\)?(단지|차)?$")
+SUFFIX_TAIL = re.compile(r"\(?\d*\)?(단지|차)?$")   # 이름 끝의 '4단지'·'2차'·'(1)'
 
 def pick_names(trades, q, cands):
     """같은 단지로 볼 이름만 고른다: 정확히 같은 이름이 있으면 그것 + 같은 동의 '1단지·2차' 변형만.
@@ -205,6 +206,10 @@ def pick_names(trades, q, cands):
     dong = dongs_of(base)
     bk = name_key(base)   # 줄기 = base에서 물은 말이 끝나는 데까지('래미안푸르지오' → '마포래미안푸르지오', 1~4단지를 같이 본다)
     stem = bk[:bk.index(qn) + len(qn)] if qn in bk else bk
+    # 덜 친 이름('래미안푸르지'·'마포래미안')이면 줄기가 단어 중간에서 끊겨 1~4단지를 못 합치니, base가 '…4단지'처럼 번호 단지일 때만
+    # 번호를 뗀 이름까지 늘린다. base에 번호가 없으면('프리빌리지') 이름을 다 친 것과 같게 그 단지만 본다
+    root = SUFFIX_TAIL.sub("", bk)
+    if root != bk and len(root) > len(stem) and root.startswith(stem): stem = root
     same = [c for c in hit if name_key(c).startswith(stem) and SUFFIX.match(name_key(c)[len(stem):])
             and dongs_of(c) & dong]
     return [base] + [c for c in same if c != base]

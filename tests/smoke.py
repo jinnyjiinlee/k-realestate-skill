@@ -2743,5 +2743,11 @@ _dsr240 = budget.risk_weight_note(100000, 45000, ns(cash=60000, income=8000, reg
 check("R240 LTV 60% 초과 안내는 2027년부터 커진다고 단정 안 함", "60%" in _rw240 and "부터 은행 부담이 커져" not in _rw240)
 check("R240 4억+DSR 35% 초과는 2027년 1분기부터", "4억" in (_dsr240 or "") and "2027년 1분기부터" in _dsr240)
 check("R240 위험가중치 출처·용어에 「같은 2배」 보도", any("fnnews.com/news/202612101620479230" in u for u in budget.R["sources"]) and "같은 2배" in _g132)
+# R241 덜 친 이름('래미안푸르지'·'마포래미안')도 번호 단지(1~4단지)는 합산, 번호 없는 단지('프리빌')는 그 단지만
+_r241 = [{"aptNm": f"마포래미안푸르지오{i}단지", "umdNm": "아현동"} for i in (4, 1, 2, 3)]
+_c241 = [(r["aptNm"], 1) for r in _r241]
+check("R241 덜 친 이름 래미안푸르지도 4개 단지 합산", len(pick_names(_r241, "래미안푸르지", _c241)) == 4 and len(pick_names(_r241, "마포래미안", _c241)) == 4)
+_r241b = [{"aptNm": "프리빌리지", "umdNm": "성주동"}, {"aptNm": "프리빌리지2차", "umdNm": "성주동"}]
+check("R241 번호 없는 단지를 덜 치면 그 단지만", pick_names(_r241b, "프리빌", [("프리빌리지", 3), ("프리빌리지2차", 1)]) == ["프리빌리지"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
