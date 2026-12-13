@@ -136,7 +136,12 @@ def volume_block(rows, ms, today=None):
 
 REGION_MIN_COMPLEXES = 5   # 비교할 단지가 이보다 적으면 지역 흐름을 내지 않는다
 
-def region_block(all_rows, ms):
+def region_unit(sgg_name):
+    """지역 흐름 문장에 쓸 단위 말: 마포구 → 구, 삼척시·세종특별자치시 → 시, 울릉군 → 군(세종을 「구 안」이라 적지 않게)."""
+    last = (sgg_name or "").split()[-1:] or [""]
+    return last[0][-1] if last[0][-1:] in ("구", "시", "군") else "구"
+
+def region_block(all_rows, ms, sgg_name=""):
     """구 전체 1년 변화: 같은 단지·같은 동·같은 평형끼리 최근 3개월 중위가 ÷ 10~14개월 전 중위가를 구하고
     그 변화율들의 중간값. 구 전체 ㎡당 중간값은 어떤 단지가 많이 팔렸는지에 따라 부호까지 뒤집혀서 쓰지 않는다
     (은평구 2026-12: ㎡당 -5.7% vs 같은 단지끼리 +11.2%)."""
@@ -154,7 +159,7 @@ def region_block(all_rows, ms):
     if len(ratios) >= REGION_MIN_COMPLEXES:
         out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
         # 평형을 나눠 낸 숫자가 아니라서 「84㎡는 +1.1%」「254곳」처럼 읽지 않게 기준을 문장으로 같이 준다
-        out["basis"] = f"구 안 모든 평형, 1년 전과 최근 3개월에 모두 거래된 단지·평형 {len(ratios)}묶음의 가운데값이에요"
+        out["basis"] = f"{region_unit(sgg_name)} 안 모든 평형, 1년 전과 최근 3개월에 모두 거래된 단지·평형 {len(ratios)}묶음의 가운데값이에요"
     return out
 
 def complex_seqs(rows):
@@ -256,10 +261,10 @@ def not_found(where, apt_q, months, cands, trades=()):
     parts = several_names(apt_q)
     if parts:   # '래미안푸르지오, 마포자이'를 한 칸에: 실제 이름에도 쉼표가 있어 못 찾았을 때만 알린다
         return {"error": f"{where}에서 '{apt_q}' 이름의 단지를 못 찾았어요",
-                "did_you_mean": suggest_names([n for n, _ in cands]),
+                "did_you_mean": suggest_names([n for n, _ in cands], apt_q),
                 "hint": several_names_msg(parts, f'python3 analyze.py "{where}" "{parts[0]}" 84') + ". 두 단지를 견주려면 각각 진단한 뒤 리포트에 같이 넣으면 돼요"}
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
-            "did_you_mean": suggest_names([n for n, _ in cands]),
+            "did_you_mean": suggest_names([n for n, _ in cands], apt_q),
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
 def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
@@ -385,7 +390,7 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
             "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
             "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for i, (a, r) in enumerate(areas) if i < 6 or a == area],
             "build_year": build_year, "rebuild": rebuild_block(build_year, code), "dong": mine[0].get("umdNm"),
-            "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
+            "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms, sgg_name),
             "jeonse": jeonse,
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),

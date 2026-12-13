@@ -3270,5 +3270,11 @@ check("R300 acq_over_85_extra에 감면분 농특세 포함(8억 160+40)", _r300
 check("R300 리포트 85㎡ 안내에 감면분 20% 포함·loan_rules 메모", "농어촌특별세 200만 원이 더 붙어요(감면받은 취득세의 20% 포함" in budget_block(_r300, over85=True)
       and "20%를 농어촌특별세" in budget.R["acq_relief_note"] and "감면받은 취득세의 20%" not in budget_block(budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=80000)), over85=True))
 
+# R301 오타에 번호가 있으면 그 번호 단지 먼저(watch는 3개만 보여줘 1단지가 잘렸다) / 지역 흐름 basis는 구·시·군 단위
+check("R301 비슷한 이름: 물은 번호 단지 먼저", _sg263(["캐슬골드파크4단지", "캐슬골드파크1단지", "캐슬골드파크2단지"], "캐슬골드팍1단지")[:2] == ["캐슬골드파크1단지", "캐슬골드파크"]
+      and _sg263(["래미안", "자이"], "래미안") == ["래미안", "자이"] and _sg263(["현대", "현대2차"], "현대") == ["현대", "현대2차"])
+check("R301 지역 흐름 단위: 세종·삼척은 시, 울릉은 군, 마포는 구", [_an.region_unit(n) for n in ("세종특별자치시", "강원특별자치도 삼척시", "경상북도 울릉군", "서울특별시 마포구", "")] == ["시", "시", "군", "구", "구"]
+      and _an.region_block(_rows37, _ms37, "세종특별자치시")["basis"].startswith("시 안 모든 평형"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

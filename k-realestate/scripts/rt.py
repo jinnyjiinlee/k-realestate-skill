@@ -426,9 +426,10 @@ _SUF = r"(\(?\d*\)?(단지|차)?|\(\d*(단지|차)\))"
 SUFFIX = re.compile(rf"^{_SUF}$")
 SUFFIX_TAIL = re.compile(rf"{_SUF}$")
 
-def suggest_names(names):
+def suggest_names(names, query=""):
     """'비슷한 이름' 안내용: 번호만 다른 형제 단지(…4단지·…1단지)가 둘 이상이면 공통 이름을 맨 앞에 두고 번호 순으로.
-    difflib은 닮은 정도가 같으면 아무 순서로 줘서 「4단지, 3단지, 2단지」처럼 거꾸로 보였다. 공통 이름으로 물으면 1~4단지를 합쳐 본다."""
+    difflib은 닮은 정도가 같으면 아무 순서로 줘서 「4단지, 3단지, 2단지」처럼 거꾸로 보였다. 공통 이름으로 물으면 1~4단지를 합쳐 본다.
+    물은 이름 끝에 번호가 있으면('캐슬골드팍1단지') 그 번호 단지를 맨 앞에(watch는 앞 3개만 보여줘서 1단지가 잘렸다)."""
     root = lambda n: SUFFIX_TAIL.sub("", n).rstrip("( ")
     num = lambda n: int(d[0]) if (d := re.findall(r"\d+", n[len(root(n)):])) else 0
     groups = {}
@@ -437,6 +438,8 @@ def suggest_names(names):
     for r, members in groups.items():
         if len(members) >= 2 and len(name_key(r)) >= 2 and r not in names: out.append(r)
         out += sorted(members, key=num)
+    want = num(query) if query else 0
+    if want: out = [n for n in out if n in names and num(n) == want] + [n for n in out if not (n in names and num(n) == want)]
     return out
 
 def match_complex(rows, name):
@@ -478,7 +481,7 @@ if __name__ == "__main__":
     rows = collect("trade", code, n)
     print(f"{name}({code}) 최근 {n}개월 매매 {len(rows)}건")
     found = match_complex(rows, apt)[:5]
-    if found: print("단지 후보: " + (", ".join(f"{x} {c}건" for x, c in found) if found[0][1] else ", ".join(suggest_names([x for x, _ in found]))))
+    if found: print("단지 후보: " + (", ".join(f"{x} {c}건" for x, c in found) if found[0][1] else ", ".join(suggest_names([x for x, _ in found], apt))))
     else:
         busy = [f"{x} {c}건" for x, c in busy_complexes(rows)]
         print(f"단지 후보: '{apt}'{josa(apt, '과', '와')} 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))

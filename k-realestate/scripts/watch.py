@@ -190,7 +190,7 @@ def complex_pick(item, fix_name=False):
             more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
         elif parts := several_names(item["apt"]):   # '래미안푸르지오, 마포자이'를 한 칸에
             more = ". " + several_names_msg(parts, f'python3 watch.py add "{item["area"]}" "{parts[0]}" {item["size"]:g}')
-        elif cands: more = f'(비슷한 이름: {", ".join(suggest_names([n for n, _ in cands])[:3])})'
+        elif cands: more = f'(비슷한 이름: {", ".join(suggest_names([n for n, _ in cands], item["apt"])[:3])})'
         else:   # analyze와 같이 거래 많은 단지로 이름 고르는 길을 준다
             busy = [n for n, _ in busy_complexes(rows)]
             more = f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 보세요" if busy else ""
