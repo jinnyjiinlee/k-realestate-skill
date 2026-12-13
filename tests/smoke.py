@@ -2918,6 +2918,13 @@ _r261b = [{"aptNm": "텐즈힐(1단지)", "umdNm": "하왕십리동"}, {"aptNm":
 check("R261 다른 동 괄호 단지는 따로", pick_names(_r261b, "텐즈힐", [("텐즈힐(1단지)", 2), ("텐즈힐(2단지)", 1)]) == ["텐즈힐(1단지)"])
 _r261c = [{"aptNm": "매그놀리아(1차)", "umdNm": "오금동"}, {"aptNm": "매그놀리아(2차)", "umdNm": "오금동"}, {"aptNm": "매그놀리아힐", "umdNm": "오금동"}]
 check("R261 (1차)(2차) 합산, 다른 이름은 안 합침", sorted(pick_names(_r261c, "매그놀리아", [(r["aptNm"], 1) for r in _r261c])) == ["매그놀리아(1차)", "매그놀리아(2차)"])
+# R262: SKILL.md 다듬기 - 트리거 분양권·양도세, 이름 반복 뺌, 리포트 저장 위치, 분양권 범위 밖 줄
+_s262 = skill
+_d262 = re.search(r"^description: (.*)$", _s262, re.M).group(1)
+check("R262 트리거 분양권·양도세, 이름 반복 없음", "분양권" in _d262 and "양도세" in _d262 and not _d262.startswith("K-부동산"))
+check("R262 리포트 저장은 대화하던 폴더", "대화하던 폴더의 `k-realestate-reports/" in _s262)
+_sit262 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R262 분양권 줄: 한도 숫자·예측 X, 주변 단지 비교", "분양권이면 빌라 줄 대신" in _sit262 and "잔금대출 한도·비율 숫자는 말하지 않고" in _sit262)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
