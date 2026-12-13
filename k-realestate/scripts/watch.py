@@ -7,16 +7,16 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
-import json, sys, pathlib
+import collections, json, sys, pathlib
 from rt import (collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual)
+                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, SAME_SIZE_M2)
 from analyze import pick_names, pick_dong, parse_area, pick_area, med_won
-from rt import SAME_SIZE_M2
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
 CHEAP = 0.95        # 최근 시세의 95% 미만이면 급매
 SIZE_TOL_M2 = 3     # 등록한 전용㎡에서 ±3㎡까지 같은 평형(감시는 analyze의 ±5보다 좁게)
+EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요"
 
 def state_key(it):
     """watch_state.json에서 관심 단지 하나를 가리키는 키."""
@@ -38,6 +38,14 @@ def load_items():
     if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
         raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
     return items
+
+def already_watching(items, it):
+    """같은 지역·단지·면적이 이미 목록에 있나."""
+    return any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items)
+
+def stopped_line(items, i, err):
+    """인터넷 끊김·한도 초과로 i번째부터 못 본 단지들을 한 줄로."""
+    return f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {err}'
 
 def save_items(items):
     CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -72,8 +80,7 @@ def complex_rows(item):
 def size_type(rows, size):
     """등록 면적에 맞는 실제 평형(analyze의 area_type, 84.97 → 84) 하나. ±3㎡ 안에서 가장 가까운 것, 같으면 거래 많은 것.
     ±3㎡ 안을 통째로 묶으면 한 단지의 83㎡·85.9㎡처럼 다른 평형이 섞여 시세·최고가가 틀어진다."""
-    counts = {}
-    for r in rows: counts[area_type(r)] = counts.get(area_type(r), 0) + 1
+    counts = collections.Counter(map(area_type, rows))
     near = [t for t in counts if abs(t - size) <= SIZE_TOL_M2]
     return min(near, key=lambda t: (abs(t - size), -counts[t])) if near else None
 
@@ -125,7 +132,7 @@ def check(item, seen, mine=None):
         when = deal_date(r)   # analyze last_deals와 같은 꼴(2026.09.21)
         tag = tag_of(r, peak, ref)
         if not is_direct(r): peak = max(peak, deal_price(r))   # 새 거래끼리도 순서대로 신고가를 따진다
-        msgs.append(f'[{tag}] {r["aptNm"]} {area_type(r)}㎡ {r["floor"]}층 '
+        msgs.append(f'[{tag}] {apt_name(r)} {area_type(r)}㎡ {r["floor"]}층 '
                     f'{eok(deal_price(r))} ({when})' +
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
@@ -142,12 +149,11 @@ if __name__ == "__main__":
     if cmd == "list":
         print("\n".join(f'- {x["area"]} {x["apt"]} {x["size"]:g}㎡' for x in items) or "감시 중인 단지가 없어요"); sys.exit()
     if cmd == "summary":   # 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게
-        if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
+        if not items: raise SystemExit(EMPTY_MSG)
         for i, it in enumerate(items):
             try: print(summary_line(it, complex_deals(it)))
             except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
-            except SystemExit as e:
-                print(f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {e}'); sys.exit(1)
+            except SystemExit as e: print(stopped_line(items, i, e)); sys.exit(1)
         print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요"); sys.exit()
     if cmd == "remove":
         if len(sys.argv) < 3: raise SystemExit("사용법: python3 watch.py remove <단지명>  (목록은 python3 watch.py list)")
@@ -162,8 +168,7 @@ if __name__ == "__main__":
         if not sys.argv[2].strip() or not sys.argv[3].strip():
             raise SystemExit("지역과 단지 이름을 비우지 말고 넣어 주세요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84")
         it = {"area": sys.argv[2].strip(), "apt": sys.argv[3].strip(), "size": parse_area(sys.argv[4])}
-        if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):
-            print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
+        if already_watching(items, it): print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
         try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
         except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
         note = ""
@@ -179,12 +184,12 @@ if __name__ == "__main__":
                     f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
         except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
         except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
-        if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):
-            print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
+        if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
+            print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
         items.append(it)
         save_items(items)
         print("관심 단지 추가:", it["apt"]); print(note); sys.exit()
-    if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
+    if not items: raise SystemExit(EMPTY_MSG)
     state = load_state()
     out, baselined, stopped = [], [], None
     for i, it in enumerate(items):
@@ -193,7 +198,7 @@ if __name__ == "__main__":
         except (AmbiguousRegion, ValueError) as e:
             out.append(f'[확인 필요] {it["apt"]}: {e}'); continue
         except SystemExit as e:   # 인터넷 끊김·한도 초과: 앞에서 본 단지 결과는 살리고 멈춘다
-            stopped = f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {e}'; break
+            stopped = stopped_line(items, i, e); break
         if k in state: out += msgs
         else: baselined.append(it["apt"])   # 처음 보는 단지: 지난 24개월 거래를 '새 거래'로 쏟아내지 않는다
         state[k] = keys

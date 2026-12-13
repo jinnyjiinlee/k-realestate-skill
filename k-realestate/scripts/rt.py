@@ -1,6 +1,6 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
-import json, sys, datetime, difflib, functools, unicodedata
+import collections, json, sys, datetime, difflib, functools, unicodedata
 from common import call_json, DATA_DIR
 
 BASE = "https://apis.data.go.kr/1613000"
@@ -204,14 +204,11 @@ def name_key(s):
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터"""
     q = name_key(name)
-    names = {}
-    for r in rows:
-        n = apt_name(r)
-        if q in name_key(n): names[n] = names.get(n, 0) + 1
+    names = collections.Counter(n for n in map(apt_name, rows) if q in name_key(n))
     if not names:
         allnames = {apt_name(r) for r in rows}
         return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]
-    return sorted(names.items(), key=lambda x: -x[1])
+    return names.most_common()   # 같은 수면 처음 나온 순서(sorted와 같음)
 
 if __name__ == "__main__":
     USAGE = ('사용법: python3 rt.py <지역>                 → 시군구 코드 찾기  예: python3 rt.py 마포\n'

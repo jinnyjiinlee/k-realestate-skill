@@ -2,7 +2,7 @@
 usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34평] [--dong 정자동] [--months 36]
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
-import json, sys, statistics, datetime, re
+import collections, json, sys, statistics, datetime, re
 from common import int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
@@ -106,10 +106,9 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     dep = med_won([_num(r["deposit"]) for r in rs])
     out = {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
     if not rs and rent_rows:   # 전세가율이 왜 비었는지 + 같은 단지 다른 평형 전세는 있는지
-        other = {}
-        for r in same: other[area_type(r)] = other.get(area_type(r), 0) + 1
+        other = collections.Counter(map(area_type, same))
         out["note"] = (f"최근 6개월 이 단지 전용 {area}㎡ 순수 전세(월세 0) 신고가 없어 전세가율을 비워 뒀어요"
-                       + (". 같은 단지 다른 평형 전세: " + ", ".join(f"{a}㎡ {n}건" for a, n in sorted(other.items(), key=lambda x: -x[1])[:3])
+                       + (". 같은 단지 다른 평형 전세: " + ", ".join(f"{a}㎡ {n}건" for a, n in other.most_common(3))
                           if other else ""))
     return out
 
@@ -143,9 +142,13 @@ def pick_names(trades, q, cands):
 
 def pick_dong(rows, want=None):
     """같은 이름 단지가 여러 동에 있을 때 쓸 동 → (동, {동: 거래수}). want가 없으면 거래 많은 동."""
-    counts = {}
-    for r in rows: counts[dong_name(r)] = counts.get(dong_name(r), 0) + 1
+    counts = collections.Counter(map(dong_name, rows))
     return (want or max(counts, key=counts.get)), counts
+
+def match_dong(dongs, want):
+    """--dong 값을 실제 동 이름으로: '정자동' 그대로, '정자'처럼 동·읍·면을 빼고 넣어도 받는다. 없으면 None."""
+    if want in dongs: return want
+    return next((d for d in dongs if d in (f"{want}동", f"{want}읍", f"{want}면")), None)
 
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
@@ -164,9 +167,8 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     names = pick_names(trades, apt_q, cands)
     mine = [r for r in trades if apt_name(r) in names]
     use_dong, dongs_all = pick_dong(mine, dong)
-    if use_dong not in dongs_all:   # '정자'처럼 '동'을 빼고 넣어도 받는다
-        use_dong = next((d for d in dongs_all if d in (f"{dong}동", f"{dong}읍", f"{dong}면")), use_dong)
-    if use_dong not in dongs_all:
+    use_dong = match_dong(dongs_all, use_dong)
+    if use_dong is None:
         return {"error": f"{sgg_name} {dong}에서 '{apt_q}' 거래를 못 찾았어요. 이 이름의 단지는 {', '.join(dongs_all)}에 있어요",
                 "dongs": list(dongs_all), "hint": "--dong을 빼거나 dongs에 있는 동 이름으로 다시 넣어 주세요"}
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리

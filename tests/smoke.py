@@ -942,5 +942,14 @@ def _d55(i, amt):
     return {"dealYear": int(_ms55[i][:4]), "dealMonth": int(_ms55[i][4:]), "dealDay": 10, "dealAmount": f"{amt:,}", "ym": _ms55[i], "floor": 5, "dealingGbn": "중개거래", "excluUseAr": "84.9"}
 _pb55 = _an.price_block([_d55(7, 250000), _d55(8, 248000), _d55(9, 260000)] + [_d55(i, 180000) for i in range(20, 30)], _ms55)
 check("R55 최근 6개월 거래 없으면 특이 기준도 시세(옛 싼 값 아님)", not any(d.get("unusual") for d in _pb55["last_deals"][:3]) and _pb55["last_deals"][3].get("unusual"))
+# R56 코드 품질: 동 맞추기 도우미·감시 중복/중단 도우미·단지 이름 순위(같은 수면 먼저 나온 순)
+check("R56 --dong 동 빼도 맞춤", _an.match_dong({"정자동": 3}, "정자") == "정자동" and _an.match_dong({"정자동": 3}, "정자동") == "정자동"
+      and _an.match_dong({"정자동": 3}, "수내") is None and _an.match_dong({"오포읍": 1}, "오포") == "오포읍")
+_it56 = {"area": "마포구", "apt": "A", "size": 84}
+check("R56 감시 중복 판단", _wt.already_watching([dict(_it56)], _it56) and not _wt.already_watching([{**_it56, "size": 59}], _it56))
+check("R56 중단 한 줄", _wt.stopped_line([{"apt": "A"}, {"apt": "B"}, {"apt": "C"}], 1, "한도") == "[중단] 확인하지 못한 단지: B, C. 이유: 한도")
+_mc56 = [{"aptNm": n} for n in ("래미안B", "래미안A", "래미안A", "래미안C", "래미안B", "푸르지오")]
+check("R56 단지 이름 거래 많은 순·같으면 먼저 나온 순", _rt.match_complex(_mc56, "래미안") == [("래미안B", 2), ("래미안A", 2), ("래미안C", 1)])
+check("R56 watch 빈 목록 문구 한 곳", (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("먼저 python3 watch.py add") == 1)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
