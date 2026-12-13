@@ -1,6 +1,6 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
-import json, sys, datetime, statistics, difflib
+import json, sys, datetime, difflib, functools
 from common import call_json, DATA_DIR
 
 BASE = "https://apis.data.go.kr/1613000"
@@ -24,6 +24,18 @@ class AmbiguousRegion(Exception):
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
         super().__init__(msg + (f" ({note})" if note else ""))
 
+@functools.lru_cache(maxsize=1)
+def load_sgg():
+    """data/sgg.json(시군구 코드 → 이름). 한 실행에서 여러 번 불러도 파일은 한 번만 읽는다."""
+    return json.loads((DATA_DIR / "sgg.json").read_text())
+
+def exit_candidates(msg, cands):
+    """지역을 하나로 못 정했을 때 CLI 공통 형식(JSON error + candidates, 종료코드 2)으로 끝낸다."""
+    print(json.dumps({"error": msg, "candidates": [n for _, n in cands]}, ensure_ascii=False, indent=1))
+    raise SystemExit(2)
+
+def exit_ambiguous(e): exit_candidates(str(e), e.cands)
+
 def _tokens(query):
     toks = [ALIASES.get(t, t) for t in query.split()]
     toks = [t[:-1] if t.endswith(("구청", "시청", "군청")) else t for t in toks]
@@ -33,7 +45,7 @@ def _tokens(query):
 def find_sgg(query):
     """'분당', '서울 마포', '중구', '수원' → [(코드, 이름)]. 단어 단위로 맞추고(남구≠강남구),
     구가 있는 시(수원·화성·고양 등)는 구 코드로 펼친다(시 코드로는 실거래가 0건)."""
-    sgg = json.loads((DATA_DIR / "sgg.json").read_text())
+    sgg = load_sgg()
     toks, scored = _tokens(query), []
     if len(toks) == 2 and toks[0].startswith("인천") and (("인천", toks[1]) in RENAMED):
         new = RENAMED[("인천", toks[1])]
@@ -85,13 +97,25 @@ def months_back(n, today=None):
 def _num(s):
     return float(str(s).replace(",", "").strip() or 0)
 
+def cache_days_for(ym):
+    """실거래 신고는 계약 후 30일 안에 들어와서 최근 달일수록 자주 바뀐다.
+    이번 달 12시간 · 최근 3개월 하루 · 그 전은 60일 캐시."""
+    recent = months_back(3)
+    if ym == recent[0]: return 0.5
+    return 1 if ym >= recent[-1] else 60
+
+def apt_name(r): return str(r.get("aptNm", "")).strip()
+def dong_name(r): return str(r.get("umdNm", "")).strip()
+def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
+def sale_rows(rows):
+    """해제(취소)된 거래(cdealType=O)를 뺀 매매."""
+    return [r for r in rows if str(r.get("cdealType", "")).strip() != "O"]
+
 def fetch(kind, sgg_code, ym):
-    this_month = months_back(1)[0]
-    cache = 1 if ym >= months_back(3)[-1] else 60   # 최근 3개월은 신고가 계속 들어와서 하루 캐시
     items, page = [], 1
     while True:
         j = call_json(EP[kind], {"LAWD_CD": sgg_code, "DEAL_YMD": ym, "numOfRows": 1000,
-                                 "pageNo": page, "_type": "json"}, cache_days=cache if ym != this_month else 0.5)
+                                 "pageNo": page, "_type": "json"}, cache_days=cache_days_for(ym))
         res = j.get("response") if isinstance(j, dict) else None
         if not isinstance(res, dict) or "body" not in res:
             h = (res or {}).get("header") or {}
@@ -115,18 +139,17 @@ def locate_complex(query_region, apt, probe_months=12):
     """지역(여러 구일 수 있음)에서 단지가 거래된 구 하나를 고른다 → (코드, 이름)"""
     hits = resolve_sgg(query_region)
     if len(hits) == 1: return hits[0]
-    best = max(hits, key=lambda h: sum(c for _, c in match_complex(collect("trade", h[0], probe_months), apt) if c))
-    return best
+    return max(hits, key=lambda h: sum(c for _, c in match_complex(collect("trade", h[0], probe_months), apt)))
 
 def match_complex(rows, name):
     """단지명 부분일치 → 가장 거래 많은 이름부터"""
     q = name.replace(" ", "")
     names = {}
     for r in rows:
-        n = str(r.get("aptNm", "")).strip()
+        n = apt_name(r)
         if q in n.replace(" ", ""): names[n] = names.get(n, 0) + 1
     if not names:
-        allnames = {str(r.get("aptNm", "")).strip() for r in rows}
+        allnames = {apt_name(r) for r in rows}
         return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]
     return sorted(names.items(), key=lambda x: -x[1])
 
@@ -136,8 +159,7 @@ if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"): raise SystemExit(USAGE)
     if len(sys.argv) == 2:
         try: print(json.dumps([{"code": c, "name": n} for c, n in resolve_sgg(sys.argv[1])], ensure_ascii=False, indent=1))
-        except AmbiguousRegion as e:
-            print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False, indent=1)); raise SystemExit(2)
+        except AmbiguousRegion as e: exit_ambiguous(e)
         except ValueError as e: raise SystemExit(str(e))
         sys.exit()
     area, apt = sys.argv[1], sys.argv[2]

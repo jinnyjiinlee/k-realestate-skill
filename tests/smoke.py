@@ -193,5 +193,33 @@ check("용어 취득세 예시 = 계산", round(100000 * 0.03 * 1.1) == 3300 and
 check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
 
+# R8 코드 품질: 공통 도우미가 한 곳에서 같은 규칙을 쓰는지
+import ast as _ast, rt as _rt, analyze as _an, find as _fd
+_rm = _rt.months_back(4)
+check("R8 캐시 기간(이번 달 0.5·3개월 1·그 전 60)",
+      [_rt.cache_days_for(m) for m in _rm] == [0.5, 1, 1, 60])
+check("R8 해제 거래 제외", len(_rt.sale_rows([{"cdealType": "O"}, {"cdealType": " "}, {}])) == 2)
+_dr = [{"umdNm": "정자동"}, {"umdNm": "수내동"}, {"umdNm": "수내동"}]
+check("R8 동 고르기", _an.pick_dong(_dr) == ("수내동", {"정자동": 1, "수내동": 2}) and _an.pick_dong(_dr, "정자동")[0] == "정자동")
+_y = __import__("datetime").date.today().year
+check("R8 재건축 연한 analyze=find", _fd.age_flag(_y - 30) == "재건축 연한 도래" and _an.rebuild_block(_y - 30, "11440")["flag"].startswith("재건축 연한 도래")
+      and _fd.age_flag(_y - 25) == "연한 임박" and _fd.age_flag(_y - 10) == "" and _fd.age_flag(None) == "")
+_rt.load_sgg.cache_clear(); [_rt.find_sgg(q) for q in ("마포", "분당", "수원")]
+check("R8 sgg.json 한 번만 읽기", _rt.load_sgg.cache_info().misses == 1)
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    try: _rt.exit_ambiguous(AmbiguousRegion("중구", [("11140", "서울특별시 중구")])); _code = None
+    except SystemExit as e: _code = e.code
+check("R8 모호 지역 JSON 형식", _code == 2 and _j.loads(_buf.getvalue())["candidates"] == ["서울특별시 중구"])
+check("R8 취득세 합계 = 항목 합(전 구간)", all(budget.acq_cost(p, o, f) == sum(v for k, v in budget.acq_detail(p, o, f).items()
+      if k not in ("취득세율_pct", "세금_합계", "합계")) for p in range(1000, 300001, 2345) for o in (0, 1) for f in (0, 1)))
+_unused = []
+for _f in sorted((pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "scripts").glob("*.py")):
+    _t = _ast.parse(_f.read_text())
+    _imp = {a.asname or a.name.split(".")[0] for n in _ast.walk(_t) if isinstance(n, (_ast.Import, _ast.ImportFrom)) for a in n.names}
+    _use = {n.id for n in _ast.walk(_t) if isinstance(n, _ast.Name)}
+    _unused += [f"{_f.name}:{x}" for x in _imp - _use]
+check("R8 안 쓰는 import 없음 " + ",".join(_unused), not _unused)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

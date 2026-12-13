@@ -1,25 +1,21 @@
 """예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
-import argparse, json, datetime, statistics
-from rt import resolve_sgg, collect, months_back, _num, AmbiguousRegion
-from analyze import is_direct, window
-
-REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한
-NEAR_AGE = 25
+import argparse, json, statistics
+from rt import resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, is_direct, sale_rows
+from analyze import building_age, REBUILD_AGE, NEAR_AGE
 
 def age_flag(build_year):
-    if not build_year: return ""
-    age = datetime.date.today().year - int(build_year)
+    age = building_age(build_year)
+    if age is None: return ""
     return "재건축 연한 도래" if age >= REBUILD_AGE else "연한 임박" if age >= NEAR_AGE else ""
 
 def scan(code, name, a):
-    ms = months_back(6)
-    rows = [r for r in collect("trade", code, 6) if not is_direct(r) and str(r.get("cdealType", "")).strip() != "O"]
+    rows = [r for r in sale_rows(collect("trade", code, 6)) if not is_direct(r)]
     groups = {}
     for r in rows:
         if abs(_num(r["excluUseAr"]) - a.size) > 5: continue
-        groups.setdefault((str(r["aptNm"]).strip(), str(r.get("umdNm")).strip()), []).append(r)   # 같은 이름 다른 동 분리
+        groups.setdefault((apt_name(r), dong_name(r)), []).append(r)   # 같은 이름 다른 동 분리
     out = []
     for (apt, _dong), rs in groups.items():
         m = statistics.median(_num(r["dealAmount"]) for r in rs)
@@ -46,8 +42,7 @@ if __name__ == "__main__":
     res, hits_all = [], []
     for q in areas:
         try: hits = resolve_sgg(q)
-        except AmbiguousRegion as e:
-            print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False)); raise SystemExit(2)
+        except AmbiguousRegion as e: exit_ambiguous(e)
         hits_all += hits
         for code, name in hits: res += scan(code, name, a)
     res.sort(key=lambda x: (-x["n6m"], -x["median"]))

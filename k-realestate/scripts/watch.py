@@ -6,8 +6,8 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 새로 추가한 단지는 처음 한 번 기준만 저장하고 알림을 보내지 않는다."""
 import json, sys, pathlib
-from rt import collect, match_complex, _num, locate_complex, AmbiguousRegion
-from analyze import is_direct, pick_names, parse_area
+from rt import collect, match_complex, _num, locate_complex, AmbiguousRegion, apt_name, dong_name, is_direct, sale_rows
+from analyze import pick_names, pick_dong, parse_area
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -25,17 +25,15 @@ def tag_of(r, peak, ref):
 def check(item, seen):
     """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError."""
     code, _ = locate_complex(item["area"], item["apt"])
-    rows = [r for r in collect("trade", code, 24) if str(r.get("cdealType", "")).strip() != "O"]
+    rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
     if not any(c for _, c in cands):
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' +
                          (f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
     names = pick_names(rows, item["apt"], cands)
-    mine = [r for r in rows if str(r["aptNm"]).strip() in names]
-    dongs = {}
-    for r in mine: dongs[str(r.get("umdNm")).strip()] = dongs.get(str(r.get("umdNm")).strip(), 0) + 1
-    dong = item.get("dong") or max(dongs, key=dongs.get)
-    mine = [r for r in mine if str(r.get("umdNm")).strip() == dong and abs(_num(r["excluUseAr"]) - item["size"]) <= 3]
+    mine = [r for r in rows if apt_name(r) in names]
+    dong, _ = pick_dong(mine, item.get("dong"))
+    mine = [r for r in mine if dong_name(r) == dong and abs(_num(r["excluUseAr"]) - item["size"]) <= 3]
     old = [r for r in mine if key(r) in seen]
     new = [r for r in mine if key(r) not in seen]
     brk_old = [_num(r["dealAmount"]) for r in old if not is_direct(r)]
