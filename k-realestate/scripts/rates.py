@@ -35,6 +35,9 @@ def get_rates():
     return out
 
 if __name__ == "__main__":
+    import sys
+    if len(sys.argv) > 1:   # 옵션이 없는 스크립트라 --help 등은 사용법만
+        raise SystemExit("사용법: python3 rates.py   → 한국은행 최신 주담대 평균금리·기준금리(키 없이 돼요, 하루 캐시)")
     try: print(json.dumps(get_rates(), ensure_ascii=False))
     except RatesError as e:
         raise SystemExit(f"{e}. 예산 계산은 금리를 못 받아도 기본값으로 돌아가요")

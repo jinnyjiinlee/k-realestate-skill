@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, json, math, os, pathlib, re, time, urllib.error, urllib.parse, urllib.request, hashlib
+import argparse, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request, hashlib
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -110,7 +110,14 @@ def num(s):
 class KoParser(argparse.ArgumentParser):
     """argparse 영어 오류(usage: … error: …) 대신 한국어 한 줄 + 예시로 끝낸다."""
     def __init__(self, *a, example="", **k):
+        k.setdefault("add_help", False)
+        k.setdefault("prog", "python3 " + os.path.basename(sys.argv[0]))
+        if example: k.setdefault("epilog", f"예: {example}")
         super().__init__(*a, **k); self.example = example
+        self._optionals.title = "옵션"   # 3.9 'optional arguments', 3.10+ 'options' 둘 다 한국어로
+        self.add_argument("-h", "--help", action="help", help="이 사용법을 보여줘요")
+    def format_usage(self): return super().format_usage().replace("usage:", "사용법:", 1)
+    def format_help(self): return super().format_help().replace("usage:", "사용법:", 1)
     def error(self, message):
         m = re.search(r"required: (.+)", message)
         if m: msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"

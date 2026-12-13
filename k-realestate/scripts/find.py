@@ -28,9 +28,11 @@ def scan(code, name, a):
 if __name__ == "__main__":
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
                   example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
-    ap.add_argument("--max", type=man, required=True); ap.add_argument("--areas", required=True)
-    ap.add_argument("--size", type=num, default=84); ap.add_argument("--min-ratio", type=num, default=0.75)
-    ap.add_argument("--top", type=int, default=12)
+    ap.add_argument("--max", type=man, required=True, metavar="만원", help="예산(살 수 있는 최대 가격). 9억처럼 써도 돼요")
+    ap.add_argument("--areas", required=True, metavar="지역들", help='찾을 시군구, 쉼표로 구분. 예: "은평구,서대문구"')
+    ap.add_argument("--size", type=num, default=84, metavar="㎡", help="전용면적(기본 84, ±5㎡까지 같은 평형)")
+    ap.add_argument("--min-ratio", type=num, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%)")
+    ap.add_argument("--top", type=int, default=12, metavar="개", help="최대 몇 곳 보여줄지(기본 12)")
     a = ap.parse_args()
     if a.max <= 0: raise SystemExit("--max(예산)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --max 90000 (9억)")
     if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")

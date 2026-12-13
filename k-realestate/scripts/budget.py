@@ -163,11 +163,17 @@ def risk_weight_note(price, borrow, a):
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
                   example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
-    ap.add_argument("--cash", type=man, required=True); ap.add_argument("--income", type=man, required=True)
-    ap.add_argument("--debt-yearly", type=man, default=0); ap.add_argument("--region", default="")
-    ap.add_argument("--first", action="store_true"); ap.add_argument("--price", type=man)
-    ap.add_argument("--rate", type=num, default=None); ap.add_argument("--years", type=int, default=R["default_term_years"])
-    ap.add_argument("--sell-price", type=man); ap.add_argument("--sell-loan", type=man)
+    M = "만원"
+    ap.add_argument("--cash", type=man, required=True, metavar=M, help="쓸 수 있는 현금(예금·주식·돌려받을 전세보증금 포함)")
+    ap.add_argument("--income", type=man, required=True, metavar=M, help="부부 합산 세전 연소득")
+    ap.add_argument("--debt-yearly", type=man, default=0, metavar=M, help="지금 갚는 대출의 1년 원리금(기본 0)")
+    ap.add_argument("--region", default="", metavar="지역", help="시군구 이름이나 코드(마포구, 수원 영통, 11380). 빼면 지방 비규제로 계산")
+    ap.add_argument("--first", action="store_true", help="생애최초(부부 모두 집을 가져본 적 없음)")
+    ap.add_argument("--price", type=man, metavar=M, help="이 가격 집을 사면? 대출 한도·월 상환액·모자란 돈")
+    ap.add_argument("--rate", type=num, default=None, metavar="금리", help="연 금리 %%(기본: 한국은행 최신 주담대 평균)")
+    ap.add_argument("--years", type=int, default=R["default_term_years"], metavar="년", help=f"대출 기간(기본 {R['default_term_years']}년)")
+    ap.add_argument("--sell-price", type=man, metavar=M, help="갈아타기: 지금 집 매도가")
+    ap.add_argument("--sell-loan", type=man, metavar=M, help="갈아타기: 지금 집에 남은 대출(세입자 보증금 포함)")
     a = ap.parse_args()
     bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
                           ("--sell-price", a.sell_price or 0), ("--sell-loan", a.sell_loan or 0)) if v < 0]

@@ -454,8 +454,8 @@ check("R23 6개월 이상이면 거래 수 0건", _an.volume_block([], _mb(6))["
 _ar = [{"excluUseAr": "84.9"}] * 3 + [{"excluUseAr": "59.9"}]
 check("R23 없는 평형은 가까운 평형(안내용 거리 >5)", _an.pick_area(_ar, 120)[0] == 84)
 check("R23 SKILL에 area_note 안내", "area_note" in skill)
-_sp = _j.loads(_j.dumps(_spec)); _sp["candidates"][0]["analysis"]["volume"] = {"last6m": None, "prev6m": None, "change_pct": None}
-_h = render(_sp)
+_spec23 = _j.loads(_j.dumps(_spec)); _spec23["candidates"][0]["analysis"]["volume"] = {"last6m": None, "prev6m": None, "change_pct": None}
+_h = render(_spec23)
 check("R23 리포트 거래 수 모르면 None건 대신 -", "None" not in _h and "<b>-</b>" in _h)
 
 # R24 대출·세금 최신성: 생애최초 감면 안내·은행 위험가중치 안내(금융위 2026-12-10)
@@ -495,6 +495,20 @@ check("R26 제주도 300만 안내 없음", "300만" not in budget.report(ns(cas
 check("R26 강화군은 300만 안내 유지", "300만" in budget.report(ns(cash=30000, income=6000, region="28710", first=True, price=30000)).get("acq_relief_note", ""))
 check("R26 SKILL 초급 덧붙임 2줄·손계산 비율 금지", "합쳐 2줄까지" in skill and "손으로 계산해 붙이지" in skill)
 check("R26 SKILL 상황 모르면 첫 집 기준", "첫 집 기준이에요" in skill)
+
+# R28 README·설치 경험: --help 한국어, rates 사용법, doctor 금리 연월, README 명령·출력 예시가 코드와 같음
+for _sc in ("budget.py", "find.py"):
+    _r = _run(_sc, "--help")
+    check(f"R28 {_sc} --help 한국어", _r.returncode == 0 and "사용법: python3 " + _sc in _r.stdout and "옵션:" in _r.stdout
+          and "usage:" not in _r.stdout and "show this help" not in _r.stdout and "예: python3 " + _sc in _r.stdout)
+_r = _run("budget.py", "--cash", "x", "--income", "1")
+check("R28 help 바꾼 뒤에도 오류는 한 줄", _r.returncode == 2 and "금액을 못 읽었어요" in _r.stderr and "usage" not in _r.stderr)
+check("R28 rates --help → 사용법(호출 안 함)", "사용법: python3 rates.py" in _run("rates.py", "--help").stderr)
+check("R28 doctor 금리 연월 사람 말로", "년 {int(r['mortgage']['month'][4:])}월" in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
+_b28 = budget.report(ns(cash=30000, income=9000, region="11380", first=True))
+check("R28 README 확인 예시 출력 순서 = budget 실제 키 순서", list(_b28)[:2] == ["as_of_rules", "max_price"] and '{ "as_of_rules": "' in _readme)
+check("R28 README --help·--months·--offline·rt 원자료·ZIP 업데이트 안내", all(t in _readme for t in
+      ("--help", "--months 60", "doctor.py --offline", "python3 rt.py 은평구 역촌센트레빌", "ZIP으로 받았다면", "SyntaxError")))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
