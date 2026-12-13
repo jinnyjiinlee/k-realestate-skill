@@ -11,7 +11,7 @@ import collections, difflib, json, sys, pathlib
 from common import usage, split_lumped
 from rt import (months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import (recent_price, pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -111,23 +111,18 @@ def complex_pick(item):
     """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형)
     → (지역 코드, 거래들, 고른 이름들, 이름 후보[(이름, 거래수)], 같은 이름 단지가 있는 다른 동들). 이름을 못 찾으면 ValueError.
     item에 dong이 있으면(add 때 고정) 그 동만 본다."""
+    if is_generic_name(item["apt"]):   # 이름이 아닌 말이면 구 전체 거래를 받기 전에 멈춘다(API 호출 아끼기)
+        raise ValueError(f"'{item['apt']}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요(예: watch.py add 마포구 마포래미안푸르지오 84)")
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
-    if is_generic_name(item["apt"]):
-        raise ValueError(f"'{item['apt']}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요(예: watch.py add 마포구 마포래미안푸르지오 84)")
     if not any(c for _, c in cands):
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' +
                          (f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
-    names = pick_names(rows, item["apt"], cands)
-    mine = [r for r in rows if apt_name(r) in names]
-    counts = collections.Counter(map(dong_name, mine))
-    if item.get("dong"):
-        want = match_dong(counts, item["dong"])
-        if not want: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
-        item["dong"] = want
-    dong, counts = pick_dong(mine, item.get("dong"))
-    return code, [r for r in mine if dong_name(r) == dong], names, cands, sorted(d for d in counts if d != dong)
+    mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
+    if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
+    if item.get("dong"): item["dong"] = dong   # '사파'로 넣었으면 실제 이름 '사파동'으로
+    return code, mine, names, cands, sorted(d for d in counts if d != dong)
 
 def resolve_name(it, names, cands):
     """'아이파크'처럼 이름 일부나 다른 표기('범어SK뷰')로 넣었으면 실제로 고른 단지 이름으로 바꿔 저장 → 안내 한 줄(바꿀 게 없으면 "").

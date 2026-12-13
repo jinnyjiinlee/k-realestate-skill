@@ -83,6 +83,33 @@ def try_api(url, params):
     except ValueError: return "응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요"
     return None
 
+def api_status(need):
+    """API마다 1건씩 불러 「통과/안 됨」 줄을 찍고, 안 되는 필수 API는 need에 더한다.
+    → 나머지 API까지 못 본 이유(인터넷 끊김·한도) 또는 None."""
+    denied, checks = 0, api_checks()
+    for i, (required, name, url, params) in enumerate(checks):
+        err = try_api(url, params)
+        label = API_NAMES[name] + ("" if required else " (선택)")
+        print(("통과  " if not err else "안 됨 ") + label + ("" if not err else f" - {err}"))
+        if err and required: need.append(label)
+        denied += err == DENIED
+        if err and ("접속하지 못했어요" in err or "한도" in err):   # 같은 이유로 나머지도 실패한다
+            if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
+            return err
+    if denied == len(checks):
+        print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
+    return None
+
+def rates_line():
+    """한국은행 금리 한 줄. 안 돼도 예산 계산은 기본 금리로 돈다."""
+    from rates import get_rates, RatesError
+    try: r = get_rates()
+    except RatesError as e:
+        print(f"안 됨 한국은행 금리 - {e}. 예산 계산은 기본 금리로 돌아가요"); return
+    m = r["mortgage"]
+    print(f"통과  한국은행 금리 (주담대 평균 {m['value']}%, {m['month'][:4]}년 {int(m['month'][4:])}월 신규 대출 기준"
+          + (", 접속이 안 돼 지난번에 받아 둔 값" if r.get("stale") else "") + ")")
+
 def main(argv):
     offline = "--offline" in argv
     if any(a not in ("--offline",) for a in argv):
@@ -97,25 +124,8 @@ def main(argv):
         print("\n인증키부터 고친 뒤 다시 돌리면 API별 승인 상태를 볼 수 있어요")
     else:
         print("\nAPI 활용신청 상태 (각 1건씩 불러 봄)")
-        denied, checks = 0, api_checks()
-        for i, (required, name, url, params) in enumerate(checks):
-            err = try_api(url, params)
-            label = API_NAMES[name] + ("" if required else " (선택)")
-            print(("통과  " if not err else "안 됨 ") + label + ("" if not err else f" - {err}"))
-            if err and required: need.append(label)
-            denied += err == DENIED
-            if err and ("접속하지 못했어요" in err or "한도" in err):   # 같은 이유로 나머지도 실패한다
-                blocked = err
-                if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
-                break
-        if denied == len(checks):
-            print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
-        try:
-            from rates import get_rates, RatesError
-            r = get_rates(); print(f"통과  한국은행 금리 (주담대 평균 {r['mortgage']['value']}%, {r['mortgage']['month'][:4]}년 {int(r['mortgage']['month'][4:])}월 신규 대출 기준"
-                                   + (", 접속이 안 돼 지난번에 받아 둔 값" if r.get("stale") else "") + ")")
-        except RatesError as e:
-            print(f"안 됨 한국은행 금리 - {e}. 예산 계산은 기본 금리로 돌아가요")
+        blocked = api_status(need)
+        rates_line()
     print()
     if need: print(f"고칠 것 {len(need)}개: 위에서 「안 됨」 줄의 안내대로 해 주세요." + (" 활용신청 직후면 1~2시간 뒤 다시 돌려 보세요" if key_ok and not offline and not blocked else ""))
     elif offline: print("여기까지는 다 됐어요. 인터넷이 되는 곳에서 python3 doctor.py로 API 승인까지 확인해 주세요")

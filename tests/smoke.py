@@ -561,7 +561,14 @@ for _sc in ("budget.py", "find.py"):
 _r = _run("budget.py", "--cash", "x", "--income", "1")
 check("R28 help 바꾼 뒤에도 오류는 한 줄", _r.returncode == 2 and "금액을 못 읽었어요" in _r.stderr and "usage" not in _r.stderr)
 check("R28 rates --help → 사용법(호출 안 함)", "사용법: python3 rates.py" in _run("rates.py", "--help").stdout)
-check("R28 doctor 금리 연월 사람 말로", "년 {int(r['mortgage']['month'][4:])}월" in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
+import rates as _rts28, doctor as _dc28
+_gr28 = _rts28.get_rates
+_rts28.get_rates = lambda: {"mortgage": {"value": 4.2, "month": "202609"}}
+try:
+    _o28 = io.StringIO()
+    with contextlib.redirect_stdout(_o28): _dc28.rates_line()
+finally: _rts28.get_rates = _gr28
+check("R28 doctor 금리 연월 사람 말로", "2026년 9월 신규 대출 기준" in _o28.getvalue())
 _b28 = budget.report(ns(cash=30000, income=9000, region="11380", first=True))
 check("R28 README 확인 예시 출력 순서 = budget 실제 키 순서", list(_b28)[:2] == ["as_of_rules", "max_price"] and '{ "as_of_rules": "' in _readme)
 check("R28 README --help·--months·--offline·rt 원자료·ZIP 업데이트 안내", all(t in _readme for t in
@@ -1997,8 +2004,6 @@ check("R138 합산 이름은 실제 공통 이름", _ml([r["aptNm"] for r in row
 from subscription import empty_note as _en
 check("R138 청약 0건: 모르는 이름은 「공고 없음」 단정 X", "시·군·구를 못 찾았고" in _en("위례", 6) and "'강남구'로 넓혀" in _en("강남구 역삼동", 6))
 _r = _run("rt.py", "구", "래미안", "3"); check("R138 rt.py 단지 훑기도 지역 모호 → 후보(첫 곳 몰래 X)", _r.returncode == 2 and "구로구" in _r.stdout)
-print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
-sys.exit(1 if fails else 0)
 
 # R139: 대화 품질 - 금리 예측 첫 문장·초급 풀이, 가족 의견 판정 예고 X, 전세 만기 맞춰 사기
 _sit139 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
@@ -2008,3 +2013,21 @@ check("R139 금리 예측 첫 문장·기준금리 풀이", "아무도 정확히
 check("R139 가족 의견 판정 예고 금지", "나중에 판정할 듯한 말" in _sit139)
 check("R139 전세 만기 절·SKILL 포인터", "## 전세 만기에 맞춰 사기" in _sit139 and "만기 2개월 전까지" in _sit139 and "전세 만기 맞춰 사기" in _skill139)
 check("R139 전세 만기 통보 타임라인", "만기 2개월 전까지 집주인에게" in _tl139)
+
+# R140 코드 품질: watch 단지 좁히기 = analyze narrow 하나, 이름 아닌 말은 API 전에 멈춤, doctor main 쪼개기, 검사가 끝까지 돈다
+import doctor as _dc
+_lc140 = _wt.locate_complex
+_wt.locate_complex = lambda *a, **k: (_ for _ in ()).throw(AssertionError("API 호출됨"))
+try:
+    try: _wt.complex_pick({"area": "마포구", "apt": "아파트", "size": 84}); _g140 = "통과됨"
+    except ValueError as e: _g140 = str(e)
+    except AssertionError as e: _g140 = str(e)
+finally: _wt.locate_complex = _lc140
+check("R140 watch 이름 아닌 말은 거래 받기 전에 멈춤", "단지 이름을 넣어 주세요" in _g140)
+check("R140 watch가 analyze narrow를 같이 씀", _wt.narrow is _an.narrow and not hasattr(_wt, "pick_dong"))
+check("R140 doctor main 쪼개기", callable(getattr(_dc, "api_status", None)) and callable(getattr(_dc, "rates_line", None)))
+_src140 = pathlib.Path(__file__).read_text(encoding="utf-8")
+check("R140 smoke 끝 줄 뒤에 검사가 없음(sys.exit 뒤 검사는 안 돈다)", _src140.rstrip().endswith("sys.exit(1 if fails else 0)"))
+
+print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
+sys.exit(1 if fails else 0)
