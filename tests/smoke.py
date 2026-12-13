@@ -1895,5 +1895,10 @@ with _tf.TemporaryDirectory() as _h:
         except SystemExit as _x: _m126 = str(_x)
     finally: _wt.CFG = _ocfg126
 check("R126 watch.json 못 읽음 → 지우라 말고 권한 안내", "읽을 수 없어요" in _m126 and "지우고" not in _m126)
+# R127 대화 품질: 고정·변동은 초급 3열 표 X, 필요 현금 덧붙임 2줄·토허 단정
+_g127 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_s127 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R127 고정·변동 초급은 3열 표 대신 두 줄", "3열 표를 만들지 않는다" in _g127 and "빠듯한 경우라면" not in _g127)
+check("R127 필요 현금 덧붙임 2줄·생애최초 숫자 X·토허 단정", "합쳐 2줄까지" in _s127 and "따로 돌린 숫자는 붙이지 않는다" in _s127 and "「토지거래허가구역이라」" in _s127)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
