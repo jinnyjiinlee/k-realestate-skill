@@ -1135,5 +1135,12 @@ finally: _rt68.get_rates = _og68
 check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2 == (_obr, "기본값(한국은행 조회 실패)"))
 _r = _run("watch.py", "--help"); check("R68 watch main 함수로 나눠도 --help 정상", _r.returncode == 0 and "watch.py add" in _r.stdout)
 
+# R70: SKILL.md 다듬기 - 한 질문에 여러 항목 금지, HTML 태그 규칙 따로, 트리거 호가·월세·신혼
+_s70 = (_root / "SKILL.md").read_text(encoding="utf-8")
+check("R70 한 질문으로 받는 것도 하나", "한 질문으로 받는 것도 하나" in _s70)
+check("R70 HTML 태그 규칙이 면책 줄과 분리", "1회\n- 대화 답장에는" in _s70 and ")(터미널" not in _s70)
+check("R70 트리거 호가·월세·신혼부부", all(w in _s70.split("---")[1] for w in ("호가", "월세 사는데", "신혼부부")))
+check("R70 어색한 「3~5만 (하나씩)」 없음", "3~5만 (" not in _s70)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
