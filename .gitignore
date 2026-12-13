@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.key
+.env
+tests/results/
+k-realestate-reports/

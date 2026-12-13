@@ -1,0 +1,57 @@
+"""예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
+usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
+금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
+import argparse, json, datetime, statistics
+from rt import resolve_sgg, collect, months_back, _num, AmbiguousRegion
+from analyze import is_direct, window
+
+REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한
+NEAR_AGE = 25
+
+def age_flag(build_year):
+    if not build_year: return ""
+    age = datetime.date.today().year - int(build_year)
+    return "재건축 연한 도래" if age >= REBUILD_AGE else "연한 임박" if age >= NEAR_AGE else ""
+
+def scan(code, name, a):
+    ms = months_back(6)
+    rows = [r for r in collect("trade", code, 6) if not is_direct(r) and str(r.get("cdealType", "")).strip() != "O"]
+    groups = {}
+    for r in rows:
+        if abs(_num(r["excluUseAr"]) - a.size) > 5: continue
+        groups.setdefault((str(r["aptNm"]).strip(), str(r.get("umdNm")).strip()), []).append(r)   # 같은 이름 다른 동 분리
+    out = []
+    for (apt, _dong), rs in groups.items():
+        m = statistics.median(_num(r["dealAmount"]) for r in rs)
+        if (a.max * a.min_ratio <= m <= a.max) or a.any_price:
+            by = rs[0].get("buildYear")
+            area = statistics.mode(round(_num(r["excluUseAr"])) for r in rs)
+            out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt, "area_m2": area, "median": m, "n6m": len(rs),
+                        "build_year": by, "age_flag": age_flag(by),
+                        "latest": max(f'{r["dealYear"]}.{int(r["dealMonth"]):02d}' for r in rs)})
+    return out
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--max", type=float, required=True); ap.add_argument("--areas", required=True)
+    ap.add_argument("--size", type=float, default=84); ap.add_argument("--min-ratio", type=float, default=0.75)
+    ap.add_argument("--top", type=int, default=12)
+    a = ap.parse_args(); a.any_price = False
+    res, hits_all = [], []
+    for q in a.areas.split(","):
+        try: hits = resolve_sgg(q.strip())
+        except AmbiguousRegion as e:
+            print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False)); raise SystemExit(2)
+        hits_all += hits
+        for code, name in hits: res += scan(code, name, a)
+    res.sort(key=lambda x: (-x["n6m"], -x["median"]))
+    if not res:   # 예산 안이 0곳이면 빈 답 대신 가장 가까운 단지를 보여준다
+        a.any_price = True
+        allr = [x for code, name in hits_all for x in scan(code, name, a)]
+        above = sorted([x for x in allr if x["median"] > a.max], key=lambda x: x["median"])[:5]
+        below = sorted([x for x in allr if x["median"] < a.max * a.min_ratio], key=lambda x: -x["median"])[:3]
+        for x in above: x["over_budget_pct"] = round((x["median"] / a.max - 1) * 100, 1)
+        print(json.dumps({"results": [], "note": f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요",
+                          "closest_above": above, "cheaper_options": below}, ensure_ascii=False, indent=1))
+    else:
+        print(json.dumps(res[:a.top], ensure_ascii=False, indent=1))

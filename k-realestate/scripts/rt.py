@@ -1,0 +1,134 @@
+"""실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
+usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
+import json, sys, datetime, statistics, difflib
+from common import call_json, DATA_DIR
+
+BASE = "https://apis.data.go.kr/1613000"
+EP = {"trade": f"{BASE}/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
+      "rent": f"{BASE}/RTMSDataSvcAptRent/getRTMSDataSvcAptRent",
+      "offi": f"{BASE}/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade",
+      "silv": f"{BASE}/RTMSDataSvcSilvTrade/getRTMSDataSvcSilvTrade"}
+
+ALIASES = {"광주광역시": "전남광주통합특별시", "전라남도": "전남광주통합특별시", "전남": "전남광주통합특별시",
+           "서울시": "서울특별시", "부산시": "부산광역시", "대구시": "대구광역시", "인천시": "인천광역시",
+           "대전시": "대전광역시", "울산시": "울산광역시", "세종시": "세종특별자치시", "제주도": "제주특별자치도"}
+
+# 2026-07 인천 행정구역 개편: 옛 이름 → 새 구
+RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"): ["제물포구", "영종구"], ("인천", "동구"): ["제물포구"]}
+
+class AmbiguousRegion(Exception):
+    def __init__(self, query, cands, note=""):
+        self.cands = cands
+        msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])) if cands else f"'{query}' 지역을 못 찾았어요"
+        super().__init__(msg + (f" ({note})" if note else ""))
+
+def _tokens(query):
+    toks = [ALIASES.get(t, t) for t in query.split()]
+    toks = [t[:-1] if t.endswith(("구청", "시청", "군청")) else t for t in toks]
+    if len(toks) > 1 and toks[0] == "광주": toks[0] = "전남광주통합특별시"   # '광주 남구' = 옛 광주광역시
+    return toks
+
+def find_sgg(query):
+    """'분당', '서울 마포', '중구', '수원' → [(코드, 이름)]. 단어 단위로 맞추고(남구≠강남구),
+    구가 있는 시(수원·화성·고양 등)는 구 코드로 펼친다(시 코드로는 실거래가 0건)."""
+    sgg = json.loads((DATA_DIR / "sgg.json").read_text())
+    toks, scored = _tokens(query), []
+    if len(toks) == 2 and toks[0].startswith("인천") and (("인천", toks[1]) in RENAMED):
+        new = RENAMED[("인천", toks[1])]
+        return [(c, n) for c, n in sgg.items() if c[:2] == "28" and n.split()[-1] in new]
+    for c, n in sgg.items():
+        nt, sc = n.split(), 0
+        for t in toks:
+            if t in nt: sc += 2
+            elif any(x.startswith(t) for x in nt): sc += 1
+            else: sc = -1; break
+        if sc > 0: scored.append((sc, c, n))
+    if not scored:
+        q = "".join(toks)
+        scored = [(0, c, n) for c, n in sgg.items() if q in n.replace(" ", "")]
+    if not scored:
+        return [(c, sgg[c]) for c in difflib.get_close_matches("".join(toks), sgg, n=3)]
+    best = max(x[0] for x in scored)
+    out = []
+    for _, c, n in [x for x in scored if x[0] == best]:
+        kids = [(k, m) for k, m in sgg.items() if k != c and k[:4] == c[:4] and m.startswith(n + " ")]
+        for h in kids or [(c, n)]:
+            if h not in out: out.append(h)
+    return out
+
+def resolve_sgg(query):
+    """한 지역(또는 한 시의 여러 구)으로 정해지면 [(코드, 이름)], 서로 다른 곳이 섞이면 AmbiguousRegion."""
+    hits = find_sgg(query)
+    toks = _tokens(query)
+    if not hits: raise AmbiguousRegion(query, [])
+    if toks == ["광주"]:
+        hits = hits + [(c, n) for c, n in find_sgg("전남광주통합특별시") if c[:2] == "12" and n.endswith("구")]
+        raise AmbiguousRegion(query, hits, "옛 광주광역시는 2026년 전남광주통합특별시로 바뀌었어요")
+    if len(toks) == 2 and toks[0].startswith("인천") and ("인천", toks[1]) in RENAMED and len(hits) > 1:
+        raise AmbiguousRegion(query, hits, "2026년 7월 인천 행정구역 개편으로 이름이 바뀌었어요")
+    parents = {" ".join(n.split()[:2]) if len(n.split()) > 2 else n for _, n in hits}
+    if len(hits) > 1 and len(parents) > 1: raise AmbiguousRegion(query, hits)
+    return hits
+
+def months_back(n, today=None):
+    d = today or datetime.date.today()
+    y, m = d.year, d.month
+    out = []
+    for _ in range(n):
+        out.append(f"{y}{m:02d}")
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return out
+
+def _num(s):
+    return float(str(s).replace(",", "").strip() or 0)
+
+def fetch(kind, sgg_code, ym):
+    this_month = months_back(1)[0]
+    cache = 1 if ym >= months_back(3)[-1] else 60   # 최근 3개월은 신고가 계속 들어와서 하루 캐시
+    items, page = [], 1
+    while True:
+        j = call_json(EP[kind], {"LAWD_CD": sgg_code, "DEAL_YMD": ym, "numOfRows": 1000,
+                                 "pageNo": page, "_type": "json"}, cache_days=cache if ym != this_month else 0.5)
+        body = j["response"]["body"]
+        got = body.get("items") or {}
+        got = got.get("item", []) if isinstance(got, dict) else []
+        items += got if isinstance(got, list) else [got]
+        if len(items) >= int(body.get("totalCount", 0)): return items
+        page += 1
+
+def collect(kind, sgg_code, n_months):
+    rows = []
+    for ym in months_back(n_months):
+        for it in fetch(kind, sgg_code, ym):
+            it["ym"] = ym
+            rows.append(it)
+    return rows
+
+def locate_complex(query_region, apt, probe_months=12):
+    """지역(여러 구일 수 있음)에서 단지가 거래된 구 하나를 고른다 → (코드, 이름)"""
+    hits = resolve_sgg(query_region)
+    if len(hits) == 1: return hits[0]
+    best = max(hits, key=lambda h: sum(c for _, c in match_complex(collect("trade", h[0], probe_months), apt) if c))
+    return best
+
+def match_complex(rows, name):
+    """단지명 부분일치 → 가장 거래 많은 이름부터"""
+    q = name.replace(" ", "")
+    names = {}
+    for r in rows:
+        n = str(r.get("aptNm", "")).strip()
+        if q in n.replace(" ", ""): names[n] = names.get(n, 0) + 1
+    if not names:
+        allnames = {str(r.get("aptNm", "")).strip() for r in rows}
+        return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]
+    return sorted(names.items(), key=lambda x: -x[1])
+
+if __name__ == "__main__":
+    area, apt = sys.argv[1], sys.argv[2]
+    n = int(sys.argv[3]) if len(sys.argv) > 3 else 36
+    cands = find_sgg(area)
+    print("지역 후보:", cands[:8])
+    code = cands[0][0]
+    rows = collect("trade", code, n)
+    print(f"{cands[0][1]} 최근 {n}개월 매매 {len(rows)}건")
+    print("단지 후보:", match_complex(rows, apt)[:5])

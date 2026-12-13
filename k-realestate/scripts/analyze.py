@@ -1,0 +1,131 @@
+"""단지 하나(+평형)를 숫자로 진단 → JSON.
+usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84] [--dong 정자동] [--months 36]
+같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
+import json, sys, statistics, datetime, re
+from rt import collect, match_complex, months_back, _num, locate_complex, AmbiguousRegion
+
+def med(xs): return statistics.median(xs) if xs else None
+def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
+def eok(man): return f"{man/10000:.2f}억" if man else "-"
+
+def pick_area(rows, want):
+    by = {}
+    for r in rows: by.setdefault(round(_num(r["excluUseAr"])), []).append(r)
+    if want:
+        near = [a for a in by if abs(a - want) <= 5]   # find.py와 같은 기준: ±5㎡ 안에서 거래 많은 평형
+        best = max(near, key=lambda a: (len(by[a]), -abs(a - want))) if near else min(by, key=lambda a: abs(a - want))
+    else:
+        best = max(by, key=lambda a: len(by[a]))
+    return best, sorted(by.items(), key=lambda x: -len(x[1]))
+
+def window(rows, months):
+    keep = set(months)
+    return [r for r in rows if r["ym"] in keep]
+
+def sale_rows(rows):
+    return [r for r in rows if str(r.get("cdealType", "")).strip() != "O"]  # 해제(취소)된 거래 제외
+
+def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
+
+def newest(rows): return sorted(rows, key=lambda r: (r["ym"], int(r["dealDay"])), reverse=True)
+
+def price_block(rows, ms):
+    """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
+    brk = [r for r in rows if not is_direct(r)]
+    p = lambda rs: med([_num(r["dealAmount"]) for r in rs])
+    recent_rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
+    recent = p(recent_rows)
+    ago = p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))
+    peak = max(brk, key=lambda r: _num(r["dealAmount"])) if brk else None
+    return {"recent_median": recent, "recent_basis": [f'{r["dealYear"]}.{int(r["dealMonth"]):02d}' for r in recent_rows],
+            "thin": len(window(brk, ms[:6])) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
+            "peak": _num(peak["dealAmount"]) if peak else None,
+            "peak_when": f'{peak["dealYear"]}.{int(peak["dealMonth"]):02d}' if peak else None,
+            "from_peak_pct": pct(recent, _num(peak["dealAmount"]) if peak else None),
+            "last_deals": [{"when": f'{r["dealYear"]}.{int(r["dealMonth"]):02d}.{int(r["dealDay"]):02d}',
+                            "price": _num(r["dealAmount"]), "floor": r.get("floor"),
+                            "direct": is_direct(r)} for r in newest(rows)[:8]]}
+
+def monthly_series(rows, ms):
+    """월별 중개거래 중위가(오래된 달 → 최근). 거래 없는 달은 None."""
+    brk = [r for r in rows if not is_direct(r)]
+    return [{"ym": m, "median": med([_num(r["dealAmount"]) for r in window(brk, [m])]),
+             "n": len(window(brk, [m]))} for m in reversed(ms)]
+
+def volume_block(rows, ms):
+    a, b = len(window(rows, ms[:6])), len(window(rows, ms[6:12]))
+    return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
+
+def region_block(all_rows, ms):
+    ppm = lambda rs: med([_num(r["dealAmount"]) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
+    now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
+    return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6]))}
+
+def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None):
+    rs = [r for r in window(rent_rows, ms[:6]) if str(r.get("aptNm")).strip() in names
+          and (not dong or str(r.get("umdNm")).strip() == dong)
+          and round(_num(r["excluUseAr"])) == area and _num(r.get("monthlyRent", 0)) == 0]
+    dep = med([_num(r["deposit"]) for r in rs])
+    return {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+
+REDEV_LINKS = {"11": "서울 정비사업 정보몽땅 https://cleanup.seoul.go.kr",
+               "41": "경기도 부동산포털 정비사업 https://gris.gg.go.kr",
+               "28": "인천 도시정비 추진현황(공공데이터포털 15055212) https://www.data.go.kr/data/15055212/fileData.do",
+               "26": "부산 정비사업 정보(공공데이터포털 3069406) https://www.data.go.kr/data/3069406/openapi.do"}
+
+def rebuild_block(build_year, code):
+    age = datetime.date.today().year - int(build_year) if build_year else None
+    flag = "재건축 연한 도래(30년+)" if age and age >= 30 else "연한 임박(25년+)" if age and age >= 25 else None
+    return {"age": age, "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
+
+SUFFIX = re.compile(r"^\(?\d*\)?(단지|차)?$")
+
+def pick_names(trades, q, cands):
+    """같은 단지로 볼 이름만 고른다: 정확히 같은 이름이 있으면 그것 + 같은 동의 '1단지·2차' 변형만.
+    '현대'처럼 흔한 이름의 부분일치(현대백조·강변현대 …)는 합치지 않는다."""
+    hit = [c for c, n in cands if n]
+    if not hit: return [cands[0][0]]
+    qn = q.replace(" ", "")
+    exact = [c for c in hit if c.replace(" ", "") == qn]
+    if exact: return exact[:1]   # 정확히 같은 이름이 있으면 그 단지만('현대'와 '현대2'는 다른 단지)
+    base = hit[0]
+    dong = {str(r.get("umdNm")).strip() for r in trades if str(r.get("aptNm")).strip() == base}
+    stem = qn if exact or base.replace(" ", "").startswith(qn) else base.replace(" ", "")
+    same = [c for c in hit if c.replace(" ", "").startswith(stem) and SUFFIX.match(c.replace(" ", "")[len(stem):])
+            and {str(r.get("umdNm")).strip() for r in trades if str(r.get("aptNm")).strip() == c} & dong]
+    return [base] + [c for c in same if c != base]
+
+def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
+    try: code, sgg_name = locate_complex(area_q, apt_q)
+    except AmbiguousRegion as e: return {"error": str(e), "candidates": [n for _, n in e.cands]}
+    trades = sale_rows(collect("trade", code, months))
+    cands = match_complex(trades, apt_q)
+    if not cands: return {"error": f"{sgg_name}에서 '{apt_q}' 거래를 못 찾았어요"}
+    names = pick_names(trades, apt_q, cands)
+    apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
+    mine = [r for r in trades if str(r.get("aptNm")).strip() in names]
+    dongs_all = {}
+    for r in mine: dongs_all[str(r.get("umdNm")).strip()] = dongs_all.get(str(r.get("umdNm")).strip(), 0) + 1
+    if dong and dong not in dongs_all: return {"error": f"{dong}에서 '{apt_q}' 거래를 못 찾았어요", "dongs": list(dongs_all)}
+    pick_dong = dong or max(dongs_all, key=dongs_all.get)
+    mine = [r for r in mine if str(r.get("umdNm")).strip() == pick_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
+    names = [n for n in names if any(str(r.get("aptNm")).strip() == n for r in mine)]
+    apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
+    area, areas = pick_area(mine, want_area)
+    mine_a = [r for r in mine if round(_num(r["excluUseAr"])) == area]
+    ms = months_back(months)
+    price = price_block(mine_a, ms)
+    rents = collect("rent", code, 6)
+    return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": pick_dong, "same_name_other_dongs": [d for d in dongs_all if d != pick_dong], "other_names": [c[0] for c in cands if not c[1]][:4],
+            "area_m2": area, "pyeong_hint": round(area / 3.3058 * 1.33), "areas": [(a, len(r)) for a, r in areas[:6]],
+            "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
+            "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
+            "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), pick_dong),
+            "as_of": datetime.date.today().isoformat(), "months": months}
+
+if __name__ == "__main__":
+    argv = sys.argv[1:]
+    opt = lambda k: argv[argv.index(k) + 1] if k in argv else None
+    a = [x for i, x in enumerate(argv) if not x.startswith("--") and (i == 0 or not argv[i - 1].startswith("--"))]
+    r = analyze(a[0], a[1], float(a[2]) if len(a) > 2 else None, int(opt("--months") or 36), opt("--dong"))
+    print(json.dumps(r, ensure_ascii=False, indent=1))

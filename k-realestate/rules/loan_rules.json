@@ -1,0 +1,64 @@
+{
+  "as_of": "2026-12-13",
+  "recheck": "매월 1회 또는 대책 발표 시 갱신. 실제 한도는 은행 사전심사가 최종.",
+  "sources": [
+    "https://mobile.newsis.com/view/NISX20251015_0003363453",
+    "https://jeonseinfo.kr/2026-%EC%A3%BC%ED%83%9D%EB%8B%B4%EB%B3%B4%EB%8C%80%EC%B6%9C-ltv-dsr-%EA%B8%B0%EC%A4%80-%EC%B4%9D%EC%A0%95%EB%A6%AC/",
+    "https://pflow.keywordegg.com/finance/mortgage-ltv-limit-by-region-2026",
+    "https://www.viva100.com/article/20251017501027",
+    "https://v.daum.net/v/20251017204647239"
+  ],
+  "regulated_codes_prefix": [
+    "11"
+  ],
+  "regulated_codes": [
+    "41290",
+    "41210",
+    "41131",
+    "41133",
+    "41135",
+    "41111",
+    "41115",
+    "41117",
+    "41173",
+    "41465",
+    "41430",
+    "41450"
+  ],
+  "capital_area_prefix": [
+    "11",
+    "41",
+    "28"
+  ],
+  "ltv": {
+    "regulated": 0.4,
+    "non_regulated": 0.7,
+    "first_home": 0.7,
+    "first_home_noncapital": 0.8
+  },
+  "cap_by_price_capital_or_regulated": [
+    [
+      150000,
+      60000
+    ],
+    [
+      250000,
+      40000
+    ],
+    [
+      99999999,
+      20000
+    ]
+  ],
+  "cap_first_home_capital": 60000,
+  "dsr_limit_bank": 0.4,
+  "stress_add_pct": {
+    "capital_or_regulated": 3.0,
+    "other": 0.75
+  },
+  "land_permit_note": "토지거래허가구역(서울 전역·경기 12곳)은 2년 실거주 의무, 전세 끼고 매수 불가. 지정기간 2026-12-31까지(연장 여부 확인 필요).",
+  "default_rate_pct": 4.2,
+  "default_term_years": 30,
+  "acq_tax_first_home_relief_cap": 200,
+  "ltv_note": "생애최초: 수도권·규제지역 70%(6·27로 80→70, 10·15에도 유지), 지방 비규제 80%. 일반: 규제 40%, 비규제 70%."
+}
