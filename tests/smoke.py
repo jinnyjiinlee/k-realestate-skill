@@ -1011,5 +1011,18 @@ check("R62 동네 시세 질문도 동네 흐름으로", "시세 어때" in _fl6
 check("R62 손으로 만든 범위·중간값 금지·초급 분량", all(w in _fl62 for w in ("단지 절반", "만들지 않는다", "초급", "analyze 숫자 하나")))
 check("R62 답장 표에 <br> 금지", "`<br>`" in _skill60)
 check("R62 갈아타기 지역 모호하면 6번으로 확인", "새로 살 곳인지" in _sit62.split("## 갈아타기")[1].split("\n## ")[0])
+# R63 결정 리포트 디자인: 집값 없는 예산은 빈 카드 대신 한 줄, 대출 기간·만기·단위 안내, 다른 평형·짧은 기간 이유
+_m63 = _j.loads(_j.dumps(_spec)); _b63 = _m63["budget"]
+for _k in ("price", "loan_limit", "binding", "limits", "shortfall", "monthly_payment", "acq_cost", "land_permit"): _b63.pop(_k, None)
+_h63 = render(_m63)
+check("R63 집값 없는 예산은 최대 가격만", "대출 가능액" not in _h63 and "<span>모자란 돈</span>" not in _h63 and "비어 있어요" in _h63 and "막히는 곳: -" not in _h63)
+_m63 = _j.loads(_j.dumps(_spec)); _m63["budget"].update(years=30, years_note="넣은 대출 기간 40년 대신 30년으로 계산했어요", unit_note="--cash 3은 3만 원으로 계산했어요")
+_a63 = _m63["candidates"][1]["analysis"]; _a63["price"]["yoy_pct"] = None; _a63.update(months=12, months_note="1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요", area_note="전용 85㎡ 거래가 없어서 가장 가까운 84㎡로 봤어요")
+_h63 = render(_m63)
+check("R63 월 상환에 대출 기간", "4.98% · 30년 · " in _h63)
+check("R63 만기·단위 안내 표시", "<b>만기</b>" in _h63 and "<b>단위</b>" in _h63)
+check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가까운 84㎡" in _h63 and "12개월만 조회해서" in _h63 and "--months" not in _h63)
+check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
+      and "--years" not in (budget.cap_term(ns(years=40, region="11440")) or "--years"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

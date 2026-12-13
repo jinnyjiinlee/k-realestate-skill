@@ -112,6 +112,9 @@ def candidate(c, rng=None):
     thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") else ""
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
+    if a.get("area_note"): thin += f'<p class="note">{E(a["area_note"])}</p>'
+    if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
+        thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
   <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
@@ -120,7 +123,7 @@ def candidate(c, rng=None):
   <div class="nums">
     <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
-    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} ({p.get("peak_when") or "-"})</em></div>
+    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
@@ -134,7 +137,7 @@ COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
 def budget_notes(b, over85=True):
     """budget 결과의 안내 문장들을 이름표와 함께 목록으로. 문장은 스크립트 그대로 써요."""
     sale = b.get("sale") or {}
-    items = [("대출", b.get("dsr_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
+    items = [("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
              ("매도", sale.get("note")), ("양도세", sale.get("tax_note")), ("은행", b.get("bank_note")),
              ("취득세", b.get("acq_relief_note")),
              ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
@@ -152,7 +155,13 @@ def budget_block(b, over85=True):
     table = (f'<table><caption>대출 한도 계산 - {COUNT.get(len(lim), f"{len(lim)}개")} 중 가장 낮은 값이 적용돼요</caption>{rows}</table>'
              if len(lim) > 1 else f'<table><caption>대출 한도 계산</caption>{rows}</table>' if rows else "")
     pay = b.get("monthly_payment")
-    rate = f'금리 {b["rate_pct"]}% · {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
+    term = f' · {b["years"]}년' if b.get("years") else ""
+    rate = f'금리 {b["rate_pct"]}%{term} · {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
+    if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
+        return f'''<section class="budget"><h2>우리 예산</h2>
+  <div class="nums one">
+    <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산 · {rate}</em></div>
+  </div><p class="muted">집값을 정하지 않고 계산해서 대출 한도·월 상환·모자란 돈은 비어 있어요</p>{budget_notes(b, over85)}</section>'''
     return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>

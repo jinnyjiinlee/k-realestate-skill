@@ -132,6 +132,7 @@ def report(a, region_name=""):
         out["sale"] = sale_plan(a.sell_price, a.sell_loan or 0, a.cash)
         a.cash = out["sale"]["cash_total"]
     out["max_price"] = max_price(a)
+    out["years"] = a.years   # 계산에 쓴 대출 기간(수도권·규제지역 30년 상한 적용 뒤)
     code = a.region or ""
     out["region"] = {"code": code, "name": region_name, "regulated": bool(code) and is_regulated(code),
                      "capital_area": bool(code) and is_capital(code)}
@@ -188,7 +189,7 @@ def cap_term(a):
     if not code or a.years <= cap or not (is_regulated(code) or is_capital(code)): return None
     asked, a.years = a.years, cap
     return (f"수도권·규제지역은 주담대 만기가 최대 {cap}년이라(2025년 6·27 대책) "
-            f"--years {asked} 대신 {cap}년으로 계산했어요")
+            f"넣은 대출 기간 {asked}년 대신 {cap}년으로 계산했어요")
 
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
