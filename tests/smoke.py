@@ -211,6 +211,12 @@ check("용어 LTV 생애최초 = loan_rules", f"70%, 그 밖의 지방 {round(bu
 check("용어 취득세 예시 = 계산", round(100000 * 0.03 * 1.1) == 3300 and "3,300만 원" in _gt)
 check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
+# R29 용어·원칙: 스크립트가 꺼내는 말(위험가중치·중도상환수수료)이 용어 사전에 있고 숫자가 loan_rules·budget와 같음
+check("R29 위험가중치 용어 = budget 기준", "**은행 위험가중치 상향 (2027년 1분기)**" in _gt and f"대출 {budget.R['risk_weight_loan_over']//10000}억 초과이면서 DSR 35% 초과" in _gt
+      and "15억 이하 집 LTV 60% 초과" in _gt and "15억 초과 집 LTV 40% 초과" in _gt)
+check("R29 중도상환수수료 용어", "**중도상환수수료**" in _gt and "중도상환수수료" in (_root / "scripts" / "budget.py").read_text() and round(40000 * 0.006 * 2 / 3) == 160 and "160만 원" in _gt)
+check("R29 장충금 매도인 부담 오해 문장 없음", "장기수선충당금은 매도인 부담분" not in _ct and "**장기수선충당금 (장충금)**" in _gt)
+check("R29 정책대출은 계산 밖이라고 적힘", "이 스킬 계산에는 넣지 않는다" in _gt)
 # R17 용어·원칙: 급매 기준 = watch.py, 대출 전입·처분 조건이 세 문서에 같이 있음, 틀렸던 토허 문장 재발 방지
 import watch as _wt
 check("용어 급매 기준 = watch.CHEAP", f"{round((1 - _wt.CHEAP) * 100)}% 이상 싸게" in _gt)
