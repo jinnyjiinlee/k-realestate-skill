@@ -2,7 +2,7 @@
 금액 단위는 만원. usage:
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
-import json
+import itertools, json
 from common import SKILL_DIR, KoParser, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
@@ -28,8 +28,8 @@ def resolve_region(q):
     if len({(is_regulated(c), is_capital(c)) for c, _ in hits}) > 1:
         exit_candidates(f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요", hits)
     if len(hits) == 1: return hits[0]
-    first = {n.split()[0] for _, n in hits}
-    head = first.pop() if len(first) == 1 else q
+    same = itertools.takewhile(lambda w: len(set(w)) == 1, zip(*(n.split() for _, n in hits)))
+    head = " ".join(w[0] for w in same) or q   # 앞에서부터 같은 낱말: '경상남도 창원시'
     if len(hits) <= 3: return hits[0][0], head + " " + "·".join(n.split()[-1] for _, n in hits)
     return hits[0][0], f"{head} ({len(hits)}곳, 대출 규칙 같음)"
 

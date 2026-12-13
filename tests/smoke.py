@@ -438,7 +438,7 @@ from rt import months_back as _mb
 check("R23 3개월만 모으면 6개월 거래 수 모름", _an.volume_block([], _mb(3))["last6m"] is None and _an.region_block([], _mb(3))["trades_last6m"] is None)
 check("R23 6개월 이상이면 거래 수 0건", _an.volume_block([], _mb(6))["last6m"] == 0)
 _ar = [{"excluUseAr": "84.9"}] * 3 + [{"excluUseAr": "59.9"}]
-check("R23 없는 평형은 가까운 평형(안내용 거리 >5)", _an.pick_area(_ar, 120)[0] == 85)
+check("R23 없는 평형은 가까운 평형(안내용 거리 >5)", _an.pick_area(_ar, 120)[0] == 84)
 check("R23 SKILL에 area_note 안내", "area_note" in skill)
 _sp = _j.loads(_j.dumps(_spec)); _sp["candidates"][0]["analysis"]["volume"] = {"last6m": None, "prev6m": None, "change_pct": None}
 _h = render(_sp)
@@ -454,6 +454,25 @@ _rw = lambda price, borrow, **k: budget.risk_weight_note(price, borrow, ns(**k))
 check("R24 4억 넘고 DSR 35% 넘으면 안내", "4억" in (_rw(200000, 45000, income=7000) or "") and _rw(200000, 45000, income=99999) is None)
 check("R24 15억 초과는 LTV 40% 기준", "15억" in (_rw(160000, 70000, income=99999) or "") and _rw(160000, 60000, income=99999) is None)
 check("R24 loan_rules 메모·용어집 감면 300만 일치", "300만원" in budget.R["acq_relief_note"] and "300만 원까지" in _gt)
+
+# R25 스크립트 정확성: 평형은 소수점 버림(84.97→84), 청약 주소는 낱말 앞부분, 지역 오타 추천, 원 단위 금액 거절, 여러 구 이름
+from rt import area_type as _at, resolve_sgg as _rs25, AmbiguousRegion as _AR25
+check("R25 평형 버림 84.97·84.67→84, 74.71→74", [_at({"excluUseAr": x}) for x in ("84.97", "84.67", "74.71", "60.0")] == [84, 84, 74, 60])
+_ar25 = [{"excluUseAr": "84.97"}] * 2 + [{"excluUseAr": "84.67"}] * 2 + [{"excluUseAr": "59.9"}] * 3
+check("R25 84A·84B 한 평형으로 묶음", _an.pick_area(_ar25, 84)[0] == 84 and dict(_an.pick_area(_ar25, 84)[1])[84] == [{"excluUseAr": "84.97"}] * 2 + [{"excluUseAr": "84.67"}] * 2)
+check("R25 청약 '대구'가 해운대구에 안 걸림", not addr_match("대구", "부산광역시 해운대구 반여동 668-1번지 일원")
+      and addr_match("대구", "대구광역시 중구 동인동1가") and addr_match("해운대", "부산광역시 해운대구 반여동") and addr_match("서울시", "서울특별시 강남구"))
+try: _rs25("강낭구"); _e25 = ""
+except _AR25 as e: _e25 = str(e)
+check("R25 지역 오타 → 강남구 먼저 추천(자동으로 바꾸지 않음)", "혹시 서울특별시 강남구" in _e25)
+try: _rs25("없는구역xyz"); _e25 = ""
+except _AR25 as e: _e25 = str(e)
+check("R25 추천 없으면 기본 안내", "못 찾았어요" in _e25 and "혹시" not in _e25)
+for _won in ("300000000", "80000000"):
+    try: _cm.man(_won); check(f"R25 원 단위 {_won} 거절", False)
+    except Exception as e: check(f"R25 원 단위 {_won} 거절", "원 단위" in str(e) and "억" in str(e))
+check("R25 큰 만원 금액(999억)은 받음", _cm.man("999억") == 9990000)
+check("R25 여러 구 이름은 공통 앞부분", budget.resolve_region("창원")[1].startswith("경상남도 창원시 (") and budget.resolve_region("인천 서구")[1] == "인천광역시 서해구·검단구")
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

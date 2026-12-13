@@ -5,7 +5,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 import json, sys, statistics, datetime, re
 from common import int_opt
 from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
-                apt_name, dong_name, is_direct, sale_rows, deal_ym, deal_date, deal_order)
+                apt_name, dong_name, area_type, is_direct, sale_rows, deal_ym, deal_date, deal_order)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -23,7 +23,7 @@ def age_stage(build_year):
 
 def pick_area(rows, want):
     by = {}
-    for r in rows: by.setdefault(round(_num(r["excluUseAr"])), []).append(r)
+    for r in rows: by.setdefault(area_type(r), []).append(r)
     if want:
         near = [a for a in by if abs(a - want) <= 5]   # find.py와 같은 기준: ±5㎡ 안에서 거래 많은 평형
         best = max(near, key=lambda a: (len(by[a]), -abs(a - want))) if near else min(by, key=lambda a: abs(a - want))
@@ -76,7 +76,7 @@ def region_block(all_rows, ms):
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None):
     rs = [r for r in window(rent_rows, ms[:6]) if apt_name(r) in names
           and (not dong or dong_name(r) == dong)
-          and round(_num(r["excluUseAr"])) == area and _num(r.get("monthlyRent", 0)) == 0]
+          and area_type(r) == area and _num(r.get("monthlyRent", 0)) == 0]
     dep = med([_num(r["deposit"]) for r in rs])
     return {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
 
@@ -134,7 +134,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     names = [n for n in names if any(apt_name(r) == n for r in mine)]
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
-    mine_a = [r for r in mine if round(_num(r["excluUseAr"])) == area]
+    mine_a = [r for r in mine if area_type(r) == area]
     area_note = (f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
                  if want_area and abs(area - want_area) > 5 else None)
     ms = months_back(months)

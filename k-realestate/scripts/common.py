@@ -82,6 +82,7 @@ def int_opt(argv, name, default, lo, hi):
         raise SystemExit(f"{name} 뒤에는 {lo}~{hi} 사이 숫자를 넣어 주세요. 예: {name} {default}")
     return int(v)
 
+WON_SUSPECT = 10_000_000   # 만원 단위로 1000억: 이 이상이면 원 단위로 넣은 실수로 본다
 AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
 
 def man(s):
@@ -94,6 +95,9 @@ def man(s):
     v = float(m.group(2) or 0) * 10000 + float(m.group(3) or 0) * (1000 if m.group(4) else 1)
     v = -v if m.group(1) else v
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"금액 '{s}'가 너무 커요")
+    if abs(v) >= WON_SUSPECT:   # 3억을 원 단위(300000000)로 넣으면 만원 단위로는 3조가 된다
+        raise argparse.ArgumentTypeError(f"금액 '{s}'는 만원 단위로 1000억이 넘어요. 원 단위로 넣었다면 "
+                                         f"{v / 10000:g}만원이니 {v / 10000:g} 또는 {v / 1e8:g}억으로 넣어 주세요")
     return v
 
 def num(s):

@@ -19,9 +19,11 @@ def _all(url, cond, cache_days, per=500):
 
 def addr_match(word, addr):
     """모든 낱말이 주소에 있어야 한다. '서울시'·'제주도'처럼 줄임말 뒤 '시·도'는 떼고도 본다.
-    주소는 첫 쉼표 앞(대표 주소)만 본다: '인천광역시 계양구 귤현동, …, 서울특별시 강서구 오곡동 일원'이 서울로 잡히지 않게."""
-    addr = addr.split(",")[0]
-    return all(t in addr or (len(t) > 2 and t.endswith(("시", "도")) and t[:-1] in addr) for t in word.split())
+    주소는 첫 쉼표 앞(대표 주소)만 본다: '인천광역시 계양구 귤현동, …, 서울특별시 강서구 오곡동 일원'이 서울로 잡히지 않게.
+    낱말 앞부분으로 맞춘다: '대구'가 '부산광역시 해운대구'에 걸리지 않게."""
+    parts = addr.split(",")[0].split()
+    def hit(t): return any(p.startswith(t) for p in parts)
+    return all(hit(t) or (len(t) > 2 and t.endswith(("시", "도")) and hit(t[:-1])) for t in word.split())
 
 def house_type(t):
     """'084.9800A' → '84A' (전용 84㎡ A타입)"""

@@ -1,6 +1,6 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
-import json, sys, datetime, difflib, functools
+import json, sys, datetime, difflib, functools, unicodedata
 from common import call_json, DATA_DIR
 
 BASE = "https://apis.data.go.kr/1613000"
@@ -17,11 +17,12 @@ ALIASES = {"광주광역시": "전남광주통합특별시", "전라남도": "�
 RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"): ["제물포구", "영종구"], ("인천", "동구"): ["제물포구"]}
 
 class AmbiguousRegion(Exception):
-    def __init__(self, query, cands, note=""):
+    def __init__(self, query, cands, note="", guess=()):
         self.cands = cands
         if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
         elif cands: msg = f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
+        if guess: msg = f"'{query}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
         super().__init__(msg + (f" ({note})" if note else ""))
 
 @functools.lru_cache(maxsize=1)
@@ -70,12 +71,21 @@ def find_sgg(query):
             if h not in out: out.append(h)
     return out
 
+def suggest_sgg(word, n=3):
+    """오타('강낭구')에 가까운 시·군·구 이름. 자동으로 바꾸지 않고 안내에만 쓴다."""
+    jamo = lambda t: unicodedata.normalize("NFD", t)   # 자모로 풀어 비교: 강낭구 → 강남구가 강서구보다 가깝다
+    names = load_sgg().values()
+    last = {jamo(x.split()[-1]): x.split()[-1] for x in names}
+    close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n, cutoff=0.75)]
+    return [m for w in close for m in names if m.split()[-1] == w][:n]
+
 def resolve_sgg(query):
     """한 지역(또는 한 시의 여러 구)으로 정해지면 [(코드, 이름)], 서로 다른 곳이 섞이면 AmbiguousRegion."""
     toks = _tokens(query)
     if not toks: raise AmbiguousRegion(query, [])
     hits = find_sgg(query)
-    if not hits: raise AmbiguousRegion(query, [])
+    if not hits:
+        raise AmbiguousRegion(query, [], guess=suggest_sgg(toks[-1]))
     if toks == ["광주"]:
         hits = hits + [(c, n) for c, n in find_sgg("전남광주통합특별시") if c[:2] == "12" and n.endswith("구")]
         raise AmbiguousRegion(query, hits, "옛 광주광역시는 2026년 전남광주통합특별시로 바뀌었어요")
@@ -105,6 +115,9 @@ def cache_days_for(ym):
     return 1 if ym >= recent[-1] else 60
 
 def apt_name(r): return str(r.get("aptNm", "")).strip()
+def area_type(r):
+    """전용면적 평형 이름(㎡). 84.97·84.67 → 84, 74.71 → 74처럼 소수점을 버린다(반올림하면 85가 돼 85㎡ 초과처럼 보임)."""
+    return int(_num(r["excluUseAr"]) + 1e-9)
 def dong_name(r): return str(r.get("umdNm", "")).strip()
 def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
 def deal_ym(r): return f'{r["dealYear"]}.{int(r["dealMonth"]):02d}'

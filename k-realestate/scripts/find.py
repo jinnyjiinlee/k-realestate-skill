@@ -3,7 +3,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
 import json, statistics
 from common import KoParser, man, num
-from rt import resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, is_direct, sale_rows, deal_ym
+from rt import resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, is_direct, sale_rows, deal_ym, area_type
 from analyze import age_stage
 
 def age_flag(build_year):
@@ -20,7 +20,7 @@ def scan(code, name, a):
     for (apt, _dong), rs in groups.items():
         by = rs[0].get("buildYear")
         out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
-                    "area_m2": statistics.mode(round(_num(r["excluUseAr"])) for r in rs),
+                    "area_m2": statistics.mode(area_type(r) for r in rs),
                     "median": statistics.median(_num(r["dealAmount"]) for r in rs), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs)})
     return out
