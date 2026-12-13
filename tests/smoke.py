@@ -931,5 +931,16 @@ with _tf.TemporaryDirectory() as _d:
         check(f"R54 report spec {_bad} → 묶음 안내", _r.returncode != 0 and "{ 로 시작하는 묶음" in _r.stderr and _want in _r.stderr)
     _r = _run("report.py", str(_root / "templates" / "spec_example.json"), _d)
     check("R54 report 출력에 폴더 → 파일 이름 안내", _r.returncode != 0 and "파일 이름까지" in _r.stderr)
+# R55: 대화 품질 - 예고 첫 문장 금지, 현금·소득 전 대출표 금지, 외국인 토허 실거주(날짜는 공고로), 빌라 감정가 대출
+_sit55 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R55 예고 첫 문장 금지", "계산을 마쳐 정리할게요" in skill and "첫 문장부터 결론" in skill)
+check("R55 후보 있어도 현금·소득 전엔 대출표 안 만듦", "대출·필요 현금 표는 답을 받은 뒤" in skill and "「모르겠어요」라고 했을 때만" in skill)
+check("R55 외국인 토허 4개월·2년, 날짜는 공고", "4개월 안에" in _sit55 and "2년 살아야" in _sit55 and "공고로 확인" in _sit55)
+check("R55 빌라 감정평가 대출", "감정평가로 대출" in _sit55)
+_ms55 = _rt.months_back(36)
+def _d55(i, amt):
+    return {"dealYear": int(_ms55[i][:4]), "dealMonth": int(_ms55[i][4:]), "dealDay": 10, "dealAmount": f"{amt:,}", "ym": _ms55[i], "floor": 5, "dealingGbn": "중개거래", "excluUseAr": "84.9"}
+_pb55 = _an.price_block([_d55(7, 250000), _d55(8, 248000), _d55(9, 260000)] + [_d55(i, 180000) for i in range(20, 30)], _ms55)
+check("R55 최근 6개월 거래 없으면 특이 기준도 시세(옛 싼 값 아님)", not any(d.get("unusual") for d in _pb55["last_deals"][:3]) and _pb55["last_deals"][3].get("unusual"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
