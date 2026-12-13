@@ -15,6 +15,13 @@ README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안�
 - 키를 대화창에 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장한다. 키를 답장에 다시 적지 않는다
 - 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝
 
+## 스킬 업데이트 (「k-realestate 스킬 업데이트해 줘」)
+- `~/.claude/skills/k-realestate`가 링크(`ls -l`에 `->`)거나 안에서 고친 흔적이 있으면 먼저 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 묻는다
+- 맥·리눅스: `cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/`
+- `git pull`이 「not a git repository」로 실패하면(예전에 ZIP으로 받은 폴더) `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip` 뒤 위 줄의 `mkdir`부터
+- 윈도우 PowerShell: `cd ~; git -C k-realestate-skill pull; Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"; Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"` (지우지 않고 `Copy-Item`하면 폴더 안에 한 겹 더 들어간다)
+- 키 파일·관심 단지 목록(`~/.config/k-realestate/`)은 그대로 남는다. 끝나면 `python3 doctor.py`를 한 번 돌리고 「Claude Code를 새로 열면 새 버전이 잡혀요」라고 전한다
+
 ## 매일 자동 확인 (사용자가 직접 넣게 안내)
 `crontab -e`를 열고 한 줄을 넣으면 매일 아침 9시에 관심 단지를 확인하고 결과를 `~/k-realestate-watch.log`에 쌓는다.
 

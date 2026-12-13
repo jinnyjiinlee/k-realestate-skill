@@ -1683,5 +1683,16 @@ _j111 = _rp93.jeonse_strip([(0, 100000), (1, 107500)], lambda k: "2026.0%d" % (k
 check("R111 전세 이동 문구 화살표 앞뒤 따로 묶음", "→</span> <span class=\"nw\">2026.10~2026.12" in _j111)
 _css111 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R111 숫자칸 라벨만 블록(.nums>div>span)", ".nums>div>span{display:block" in _css111 and ".nums span{" not in _css111 and ".nums em .ln{display:block" in _css111)
+# R112 README·설치: 지역 수 = sgg.json, ZIP 폴더면 pull 실패 안내, 윈도우 재설치는 업데이트 블록, 스킬 안 업데이트 절차
+_rd112 = (_root.parent / "README.md").read_text(encoding="utf-8")
+import json as _json112
+_n112 = len(_json112.loads((_root / "data" / "sgg.json").read_text(encoding="utf-8")))
+check("R112 README 지역 수 = sgg.json", f"시·군·구 {_n112}곳" in _rd112)
+check("R112 ZIP으로 받은 폴더 pull 실패 안내", "not a git repository" in _rd112)
+check("R112 윈도우 이미 넣었으면 업데이트 블록", "이미 넣은 적이 있으면 [업데이트](#업데이트)" in _rd112)
+_set112 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+check("R112 setup.md 업데이트 절차 = README 명령", "## 스킬 업데이트" in _set112 and "not a git repository" in _set112
+      and "rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/" in _set112 and _set112.count("Remove-Item") == 1)
+check("R112 SKILL 업데이트 트리거·포인터", "스킬 업데이트해 줘" in skill and "키 저장·스킬 업데이트는 `rules/setup.md`" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

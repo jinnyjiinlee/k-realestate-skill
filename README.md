@@ -56,7 +56,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
    ```
 
-   `git`이 없으면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기)의 PowerShell 명령을 `cd ~` 뒤에 쳐요
+   `git`이 없거나, 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더라 `git pull`이 「not a git repository」로 실패하면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 처음이면 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기), 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령을 그대로 쳐요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요)
 4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우·리눅스는 2단계 4번). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
@@ -70,14 +70,14 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 ### 직접 설치하기
 
-이미 Claude Code와 파이썬이 있다면 이게 전부예요. 처음이면 아래 [설치 (10분)](#설치-10분)를 따라 하세요.
+이미 Claude Code와 파이썬이 있는 맥·리눅스라면 이게 전부예요. 처음이거나 윈도우면 아래 [설치 (10분)](#설치-10분)를 따라 하세요.
 
 ```bash
 # 1. 스킬 넣기 (홈 폴더에 받아요)
 cd ~ && git clone https://github.com/jinnyjiinlee/k-realestate-skill.git
 mkdir -p ~/.claude/skills && cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 
-# 2. data.go.kr에서 받은 인증키를 복사한 뒤 저장 (맥)
+# 2. data.go.kr에서 받은 인증키를 복사한 뒤 저장 (맥. 윈도우·리눅스는 아래 2단계 4번)
 mkdir -p ~/.config/k-realestate
 pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
 
@@ -310,7 +310,7 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 ### 업데이트
 
-처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥, 위 안내대로 했다면 홈 폴더)에서 쳐요. Claude Code에게 「k-realestate 스킬 업데이트해 줘」라고 해도 돼요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
+처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥, 위 안내대로 했다면 홈 폴더)에서 쳐요. Claude Code에게 「k-realestate 스킬 업데이트해 줘」라고 해도 돼요(스킬 안 `rules/setup.md`에 같은 순서가 있어요). 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
 
 ```bash
 cd ~
