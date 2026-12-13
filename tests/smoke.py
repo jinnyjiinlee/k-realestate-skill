@@ -83,7 +83,7 @@ check("감시 보통", tag_of(r(89000), 95000, 90000) == "거래")
 skill = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text(encoding="utf-8")
 check("SKILL 질문 하나 규칙", "질문은 딱 하나" in skill)
 check("SKILL 금액은 숫자로", "구간 보기를 만들지 말고" in skill)
-check("SKILL 가계약 경로", "어느 단지·얼마에 계약" in skill)
+check("SKILL 가계약 경로", "어느 단지를 계약" in skill)
 check("SKILL 트리거 가계약", "가계약" in skill.split("---")[1])
 check("SKILL 은행 사전심사", "은행 사전심사가 최종" in skill)
 # R7: 계산 막는 질문 먼저, 갈아타기 경로
@@ -2582,6 +2582,14 @@ try:
 finally: _wt.locate_complex, _wt.collect, _wt.sibling_gu_hit = _ocp186
 check("R186 watch add 못 찾으면 거래 많은 단지", "거래가 많은 단지: 대동, 한빛" in _m186c)
 check("R186 rt 못 찾으면 거래 많은 단지", "이 지역에서 거래가 많은 단지" in (_root / "scripts" / "rt.py").read_text(encoding="utf-8"))
+
+# R187: 대화 품질 - 가계약 체크리스트 두 묶음·특약 문구 안 지어냄·첫 질문 말투, 호가와 실거래 차이 이유·예시 고정
+_sit187 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_gl187 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R187 가계약 체크리스트 두 묶음·초급 10줄", "「보내기 전」" in _sit187 and "합쳐 10줄 안" in _sit187)
+check("R187 특약 문구 안 지어냄", "특약·문자 문구를 새로 지어 주지 않는다" in _sit187 and "「특약」의 대출 거절 문구" in _sit187)
+check("R187 가계약 첫 질문 말투", "「어느 단지를 계약하실 거예요?」" in _sit187 and "어느 단지를 계약" in skill)
+check("R187 호가·실거래 벌어지는 이유·예시", "호가와 실거래가가 벌어지는 이유" in _gl187 and "차이 숫자를 지어내지 않고" in _gl187)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
