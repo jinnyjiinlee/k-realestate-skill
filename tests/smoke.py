@@ -2389,5 +2389,11 @@ _s169 = _wt.summary_line(_it45, _r169)
 check("R169 같은 날 여러 건은 모두", "2.58억·2.31억(같은 날 2건)" in _s169 and "특이" not in _s169)
 check("R169 하루 한 건이면 그대로", "(같은 날" not in _wt.summary_line(_it45, _r169[:3]))
 
+# R170: 갈아타기 지역 모호하면 소득보다 6번 먼저·5번 묻기 전 「없다고 보고」 표 X·최고가 대비는 말로
+_sit170 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R170 갈아타기 지역 모호 6번 먼저", "다음 질문은 6번" in skill and "소득(4번)보다 먼저 6번" in _sit170)
+check("R170 5번 묻기 전 표 X", "5번을 안 묻고" in skill and "그 대출 말고 신용대출·할부" in _sit170)
+check("R170 최고가 대비 부호만 X", "「시세는 -3.5%」 X" in skill and "최고가보다 -17.9%" not in _sit170)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
