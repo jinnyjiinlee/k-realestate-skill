@@ -749,7 +749,7 @@ check("R42 watch_state가 목록이어도 빈 기준", _wt.load_state() == {})
 
 # R43 대화 품질: 필요 현금은 소득·지역 질문, 증여 상황, 받은 숫자 빼기 금지, 공식 출처만, 띄어쓴 값 안내
 _sit43 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
-check("R43 필요 현금이면 소득·지역부터", "cash_needed`는 가진 현금과 상관없고" in skill and "수도권·규제지역" in skill)
+check("R43 필요 현금이면 소득·지역부터", "cash_needed`는 가진 현금과 상관없고" in skill and "수도권·규제지역" in _sit43 and "예시라고 밝힌다" in _sit43)
 check("R43 증여 상황·트리거", "부모님 도움(증여)" in _sit43 and "증여세는 계산하지 않는다" in skill and "증여세" in skill.split("---")[1])
 check("R43 받은 숫자끼리 빼지 않기", "빼거나 더한 값" in skill and "cash_total" in skill)
 check("R43 출처는 공식 자료만", "블로그" in skill and "블로그" in _sit43)
@@ -809,3 +809,11 @@ check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").rea
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
+
+# R46: SKILL.md 다듬기 - 필요 현금 규칙 situations로, 예약 실행 모순 제거, as_of 점검을 흐름 맨 앞, 트리거
+_sit46 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R46 필요 현금 상황은 situations에", "## 필요한 현금" in _sit46 and "region.regulated" in _sit46 and "(예: 노원구로 계산)" not in skill)
+check("R46 감시 예약은 사용자가 직접(모순 없음)", "예약 실행" not in skill and "crontab" in skill)
+check("R46 as_of 점검이 흐름 맨 앞", "`as_of`가 30일" in skill.split("## 흐름")[1].split("1. **예산**")[0])
+check("R46 트리거 추천·동네·전세가율·감시 요약", all(w in skill.split("---")[1] for w in ("아파트 추천", "어느 동네", "전세가율", "관심 단지 요즘")))
+check("R46 SKILL 본문 18KB 이하", len(skill.encode("utf-8")) <= 18000)
