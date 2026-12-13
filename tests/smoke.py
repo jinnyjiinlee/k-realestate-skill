@@ -763,7 +763,7 @@ check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules"
 _fu38 = skill.split("초급 첫 답장")[1][:400]
 check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank_note") < _fu38.index("토허"))
 check("R38 max_price 남는 현금 손계산 금지", "○만 원 남아요" in skill and "남는 현금 없음" in skill)
-check("R38 동네 모르면 첫 답장 find 안 돌림", "(find 금지)" in skill and "기억으로 「싼 구」" in _sit115)
+check("R38 동네 모르면 첫 답장 find 안 돌림", "첫 답장 find X" in skill and "기억으로 「싼 구」" in _sit115)
 
 # R39 결정 리포트 디자인: 같은 눈금 세로 값·최고/최저 달·합산 꼬리 작게·인쇄 쪽 나눔
 check("R39 같은 눈금이면 세로 끝값 표시", _html.count('class="yt"') == 2 and "spark scaled" in _html and 'class="yt"' not in _h1)
@@ -3009,6 +3009,13 @@ check("R273 시·도 통째 이름표", _fd42.area_label(_rt.province_sgg("부�
 _r = _run("find.py", "--max", "9억", "--areas", "경기")
 check("R273 경기는 좁혀 달라는 한 줄", _r.returncode != 0 and "47곳" in _r.stderr and "--areas" in _r.stderr and "Traceback" not in _r.stderr)
 check("R273 situations·README에 시·도 전체 안내", "--areas 부산" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "--areas 부산" in _readme)
+
+# R274 SKILL.md 다듬기: 넓은 지역 「find 금지」와 시·도 전체 find가 부딪히지 않게, --first 가정은 뜻까지 밝히기
+_s274 = (_root / "SKILL.md").read_text(encoding="utf-8")
+check("R274 SKILL 넓은 지역 find 예외", "(find 금지)" not in _s274 and "`--areas 부산`처럼 시·도 이름만" in _s274.split("2. **후보")[1])
+check("R274 situations 첫 답장 find 예외", "첫 답장에 find 금지(시·도 전체" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+check("R274 경기처럼 구마다 규칙 다르면 한 숫자 X", "한 숫자로 「○억까지예요」라고 하지 않는다" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "이유 문장까지 빌리는 돈은 `borrow`만" in _s274)
+check("R274 SKILL --first 가정 뜻", "`--first`로 계산·「생애최초(세대원 모두 집을 가진 적 없음) 기준이에요」" in _s274)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
