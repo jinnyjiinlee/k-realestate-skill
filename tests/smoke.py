@@ -2869,6 +2869,19 @@ _g257 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R257 분양가상한제 용어·분양권에서 연결", "**분양가상한제 (분상제)**" in _g257 and "2024-03-19" in _g257 and "「분양가상한제」" in _g257)
 check("R257 확정일자 이중 부정 문장 없음", "경기도 밖 도의 군 지역만 빼고" not in _g257)
 check("R257 원칙 23 일시적 2주택 2년은 2026-08-04 이후", "2026-08-04 이후 조정대상지역" in (_root / "rules" / "principles.md").read_text(encoding="utf-8"))
+# R258 에러·예외: 띄어 쓴 여러 지역은 나누되 한 지역(수원 영통)은 그대로, 「국평」 = 84, 못 읽은 면적 조사, rates 통화만 쓰면 --fx 안내
+check("R258 띄어 쓴 여러 지역 나눔", _fd.split_spaced(["마포구 서대문구"]) == ["마포구", "서대문구"] and _fd.split_spaced(["수원 영통"]) == ["수원 영통"]
+      and _fd.split_spaced(["마포구 마표구"]) == ["마포구 마표구"])
+check("R258 국평·국민평형 = 84", _an.parse_area("국평") == 84 and _an.parse_area("국민 평형") == 84)
+def _msg258(f, *a):
+    try: f(*a)
+    except SystemExit as e: return str(e)
+    return ""
+check("R258 못 읽은 면적 조사", "'대형'을 못 읽었어요" in _msg258(_an.parse_area, "대형") and "'abc'를 못 읽었어요" in _msg258(_an.parse_area, "abc"))
+import subprocess as _sp258
+_r258 = _sp258.run([sys.executable, str(pathlib.Path(_rts.__file__)), "usd"], capture_output=True, text=True)
+_x258 = _sp258.run([sys.executable, str(pathlib.Path(_rts.__file__)), "--x"], capture_output=True, text=True)
+check("R258 rates 통화만 → --fx 안내·모르는 옵션", "--fx usd" in _r258.stderr and _r258.returncode == 1 and "모르는 옵션이에요: --x" in _x258.stderr)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

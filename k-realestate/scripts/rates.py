@@ -1,7 +1,7 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리, 환율(매매기준율). 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py | python3 rates.py --fx usd [--amount 300000]"""
 import json, os, sys, datetime, http.client, urllib.request
-from common import CACHE_DIR, clean_key, save_cache, usage
+from common import CACHE_DIR, clean_key, save_cache, unknown_opts, usage
 
 KEY = clean_key(os.environ.get("ECOS_KEY") or "") or "sample"   # 빈 값·따옴표·앞뒤 빈칸은 걸러 낸다
 class RatesError(Exception): pass
@@ -128,9 +128,16 @@ def fx_main(argv):
     print(json.dumps(out, ensure_ascii=False))
 
 if __name__ == "__main__":
+    sys.argv[1:] = [p for x in sys.argv[1:] for p in (x.split("=", 1) if x.startswith(("--fx=", "--amount=")) else [x])]   # --fx=usd
     if {"--fx", "--amount"} & set(sys.argv[1:]) and not {"-h", "--help"} & set(sys.argv[1:]):
         fx_main(sys.argv[1:]); sys.exit(0)
     if len(sys.argv) > 1:   # 금리는 옵션이 없어 --help 등은 사용법만
+        rest = sys.argv[1:]
+        cur = next((x for x in rest if not x.startswith("-") and fx_code(x)), None)
+        if cur:   # 'rates.py usd'처럼 --fx를 빠뜨림
+            raise SystemExit(f"환율은 통화 앞에 --fx를 붙여 주세요. 예: python3 rates.py --fx {cur}")
+        if not {"-h", "--help"} & set(rest):
+            unknown_opts([x.split("=")[0] for x in rest], ("--fx", "--amount"), "python3 rates.py --fx usd --amount 300000")
         usage(FX_USAGE)
     try:
         r = get_rates()

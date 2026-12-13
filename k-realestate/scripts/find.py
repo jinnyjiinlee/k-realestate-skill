@@ -106,6 +106,22 @@ def other_sizes_text(counts):
     if not counts: return ". 다른 평형 아파트 중개거래도 없어요"
     return ". 같은 기간 다른 평형 거래: " + ", ".join(f"{m}㎡ {n}건" for m, n in counts) + f"(예: --size {counts[0][0]})"
 
+def split_spaced(areas):
+    """쉼표 없이 띄어 쓴 여러 지역('마포구 서대문구')을 낱말로 나눈다. 통째로 한 지역이면('수원 영통') 그대로 둔다."""
+    out = []
+    for q in areas:
+        words = q.split()
+        if len(words) > 1:
+            try: resolve_sgg(q)
+            except AmbiguousRegion as e:
+                if not e.cands:   # 통째로는 못 찾음 → 낱말마다 지역이면 나눈다
+                    try:
+                        for w in words: resolve_sgg(w)
+                        out += words; continue
+                    except AmbiguousRegion: pass
+        out.append(q)
+    return out
+
 def area_hits(areas):
     """--areas 낱말마다 시군구 목록 → [[(코드, 이름)], …]. 앞에서 이미 넣은 구는 다시 넣지 않는다
     ('마포구,마포구'·'수원,수원 영통'이 같은 단지를 두 번 보여 주고 API도 두 번 부르지 않게). 다 겹친 낱말은 뺀다."""
@@ -154,7 +170,7 @@ def main():
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
-    hit_groups = area_hits(areas)
+    hit_groups = area_hits(split_spaced(areas))
     per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in hit_groups]
     scanned = per_area   # --since로 거르기 전(거래 자체가 있었는지 판단용)
     notice = empty_area_notice(hit_groups, scanned, a.size)   # 울릉군,마포구 → 마포구 단지만
