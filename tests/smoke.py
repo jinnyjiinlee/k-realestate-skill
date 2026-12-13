@@ -1672,7 +1672,7 @@ check("R105 전세 흐름은 앞 3달 vs 최근 3달 중위(새 계약)", _tr105
       "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
 check("R105 한쪽 1건이면 흐름 안 냄", _an.jeonse_trend([_r105("202601", 1), _r105("202602", 1), _r105("202612", 2)], _ms12) is None
       and _an.jeonse_trend([], _ms12[:6]) is None)
-check("R105 전세 띠: 흐름 문구·없으면 마지막 달", "2026.01~2026.03 10억 →</span> <span class=\"nw\">2026.10~2026.12 11억 1,000만 (+11.0%)" in spark(_mm105, jeonse=_jj105, jtrend=_tr105)
+check("R105 전세 띠: 흐름 문구·없으면 마지막 달", "2026.01~2026.03 10억</span> <span class=\"nw\">→ 2026.10~2026.12 11억 1,000만 (+11.0%)" in spark(_mm105, jeonse=_jj105, jtrend=_tr105)
       and "마지막 달 10억 6,000만 (2026.12)" in _sv105)
 check("R105 전세 띠: 같은 가로축·점선 안내", 'class="jstrip"' in _sv105
       and "M300.0" not in _sv105 and "점선은 거래가 없던 달" in _sv105)
@@ -1726,7 +1726,7 @@ _v111 = _rp93.vol_sub({"last6m": 1, "prev6m": 8, "settled": {"change_pct": -10.0
 check("R111 거래량 칸 줄마다 ln, 사이 점 없음", _v111.count('class="ln"') == 3 and "</span> · <span" not in _v111 and "중개 0건" in _v111)
 _j111 = _rp93.jeonse_strip([(0, 100000), (1, 107500)], lambda k: "2026.0%d" % (k + 1), lambda i: i * 10, 600,
                            {"from": 100000, "to": 107500, "change_pct": 7.5, "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
-check("R111 전세 이동 문구 화살표 앞뒤 따로 묶음", "→</span> <span class=\"nw\">2026.10~2026.12" in _j111)
+check("R111 전세 이동 문구 화살표 앞뒤 따로 묶음", "</span> <span class=\"nw\">→ 2026.10~2026.12" in _j111)
 _css111 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R111 숫자칸 라벨만 블록(.nums>div>span)", ".nums>div>span{display:block" in _css111 and ".nums span{" not in _css111 and ".nums em .ln{display:block" in _css111)
 # R112 README·설치: 지역 수 = sgg.json, ZIP 폴더면 pull 실패 안내, 윈도우 재설치는 업데이트 블록, 스킬 안 업데이트 절차
@@ -2087,6 +2087,14 @@ check("R145 score 날짜 안내 문장", "년-월까지만 넣었다면" in open
 _sit146 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
 check("R146 가계약 깨짐 상황(단정·전술 금지·132)", "**가계약이 깨짐**" in _sit146 and "132" in _sit146 and "전술은 지어내지 않는다" in _sit146)
 check("R146 SKILL이 가계약 깨짐으로 보냄", "「가계약이 깨짐」" in open("k-realestate/SKILL.md", encoding="utf-8").read())
+
+# R147 결정 리포트 디자인: 전세 흐름 화살표는 뒤 덩어리 앞, 인쇄는 섹션 통째로 안 넘기고 작은 덩어리만 지켜요
+from report import jeonse_strip as _js147
+_h147 = _js147([(0, 100000), (1, 105000)], lambda k: "2026.0" + str(k + 1), lambda i: i * 10, 600, {"from": 100000, "to": 105000, "change_pct": 5.0, "from_months": "2026.01~2026.03", "to_months": "2026.10~2026.12"})
+check("R147 전세 흐름 「→」가 줄 끝에 매달리지 않음", '<span class="nw">→ 2026.10~2026.12' in _h147 and "만 →</span>" not in _h147)
+_css147 = open("k-realestate/templates/report.css", encoding="utf-8").read()
+_pr147 = _css147[_css147.index("@media print"):]
+check("R147 인쇄: 섹션 통째로 다음 쪽으로 넘기지 않음", "section{break-inside:avoid}" not in _pr147 and ".checks li" in _pr147 and "@page" in _pr147)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

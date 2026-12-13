@@ -74,8 +74,9 @@ def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
         (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
     dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in jpts)
     t = trend or {}
-    # 앞·뒤를 두 덩어리로 묶어요. 한 덩어리면 모바일(390폭)에서 오른쪽으로 넘쳐 잘려요
-    move = (f'<span><span class="nw">{E(t.get("from_months", "앞 3달"))} {eok(t["from"])} →</span> <span class="nw">{E(t.get("to_months", "최근 3달"))} {eok(t["to"])} ({sgn(t.get("change_pct"))})</span></span>' if t.get("from") and t.get("to")
+    # 앞·뒤를 두 덩어리로 묶어요. 한 덩어리면 모바일(390폭)에서 오른쪽으로 넘쳐 잘려요.
+    # 화살표는 뒤 덩어리 앞에 둬요. 앞에 붙이면 줄이 바뀔 때 「→」가 줄 끝에 혼자 매달려요
+    move = (f'<span><span class="nw">{E(t.get("from_months", "앞 3달"))} {eok(t["from"])}</span> <span class="nw">→ {E(t.get("to_months", "최근 3달"))} {eok(t["to"])} ({sgn(t.get("change_pct"))})</span></span>' if t.get("from") and t.get("to")
             else f'<span class="nw">마지막 달 {eok(jpts[-1][1])} ({ym(jpts[-1][0])})</span>')
     return (f'<div class="jstrip"><p><b>전세 새 계약 중위</b>{move}'
             f'<span class="nw">갱신 계약 뺌, 전세끼리 눈금</span></p>'
