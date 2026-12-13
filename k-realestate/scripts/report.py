@@ -296,7 +296,7 @@ def budget_block(b, over85=True):
     term = f' · {b["years"]}년' if b.get("years") else ""
     # 칸 설명은 줄마다 따로(.ln). 「 · 」로 이으면 좁은 칸에서 줄 끝에 점만 남아요
     ln = lambda *xs: "".join(f'<span class="ln">{x}</span>' for x in xs if x)
-    rate = (f'<span class="nw">금리 {b["rate_pct"]}%{term}</span>', f'<span class="nw">{E(ym_dot(b.get("rate_source", "")))}</span>') if b.get("rate_pct") is not None else ("금리 정보 없음",)
+    rate = (f'<span class="nw">금리 {b["rate_pct"]}%{term}</span>', tail_nw(E(ym_dot(b.get("rate_source", ""))))) if b.get("rate_pct") is not None else ("금리 정보 없음",)
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
         return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums one">
@@ -307,8 +307,15 @@ def budget_block(b, over85=True):
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {f'<span class="nw">{E(bind)}</span>' if bind else "-"}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{ln(borrow_text(b), *rate)}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{ln(f"{eok(b['price'])}에 살 때", f'<span class="nw">필요한 현금 {eok(b["cash_used"])}</span>' if b.get("cash_used") is not None else "", f'<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span>')}</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{ln(f"{eok(b['price'])}에 살 때", f'필요한 현금 <span class="nw">{eok(b["cash_used"])}</span>' if b.get("cash_used") is not None else "", f'취득세·부대비 <span class="nw">{eok(b.get("acq_cost"))} 포함</span>')}</em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
+
+def tail_nw(text, n=2):
+    """긴 설명 줄은 마지막 낱말 n개만 붙여 두고 앞에서는 줄을 바꿀 수 있게(「한국은행 주담대 평균금리 2026.10」이
+    통째로 안 끊기면 390폭 휴대폰에서 옆 칸 경계를 넘어요)."""
+    words = (text or "").split(" ")
+    if len(words) <= n: return f'<span class="nw">{text}</span>' if text else ""
+    return " ".join(words[:-n]) + f' <span class="nw">{" ".join(words[-n:])}</span>'
 
 def borrow_text(b):
     """월 상환 칸 설명 앞부분: 한도가 아니라 실제로 빌리는 돈(현금으로 모자란 만큼) 기준이라는 것."""

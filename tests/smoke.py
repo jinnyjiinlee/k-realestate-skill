@@ -2955,7 +2955,7 @@ check("R266 SKILL 표 현금 줄은 cash_used", "현금 줄은 `cash_used`" in s
 _h267 = _rp123.render(_spec123)
 _em267 = _h267.split('<section class="budget">')[1].split("</div>\n  </div>")[0]
 check("R267 예산 칸 설명은 줄마다(줄 끝 「·」 없음)·필요한 현금", " ·</span>" not in _em267 and "빌릴 때 · " not in _em267 and "살 때 · " not in _em267
-      and "필요한 현금 24억 5,379만" in _h267 and {"cash_used", "acq_source"} <= set(_spec123["budget"]))
+      and "필요한 현금 <span class=\"nw\">24억 5,379만</span>" in _h267 and {"cash_used", "acq_source"} <= set(_spec123["budget"]))
 check("R267 마지막 점선 줄 밑줄 없음(섹션 선과 겹침)", "li:last-child{border-bottom:0}" in (_root / "templates/report.css").read_text(encoding="utf-8"))
 # R268 README·설치: budget 출력 키가 README에 다 설명돼 있는지, 리포트 예산 칸 설명, 키 없는 첫 사용자 안내
 _b268 = budget.price_check(types.SimpleNamespace(cash=30000, income=9000, debt_yearly=0, region="11380", first=True, price=69400, rate=4.98,
@@ -3160,6 +3160,13 @@ check("R289 unit_note 예시가 넣은 숫자로", "0.5억이면 5000 또는 0.5
 # R290 페르소나(bank 5·6): 거래량 note 「신고가 끝난」이 신고가(최고가)로 읽혀 답장에 그대로 옮겨짐, 초급 원칙 줄 비교 숫자·특이 거래 줄
 check("R290 거래량 note는 「신고 기한이 지난」(신고가 X)", "신고 기한이 지난 2026.05~2026.10" in _v93["note"] and "신고가" not in _v93["note"])
 check("R290 초급 원칙 비교 숫자도 셈·특이 거래 줄 X", "숫자 하나, 비교값도" in skill and "→토허(특이 거래 X)" in skill)
+
+# R291 리포트 디자인: 360·390폭 휴대폰에서 월 상환 칸 「한국은행 주담대 평균금리 2026.10」이 통째로 안 끊겨 옆 칸 경계를 넘음
+check("R291 긴 설명 줄은 끝 낱말만 붙임", _rp93.tail_nw("한국은행 주담대 평균금리 2026.10") == '한국은행 주담대 <span class="nw">평균금리 2026.10</span>'
+      and _rp93.tail_nw("평균 2026.10") == '<span class="nw">평균 2026.10</span>' and _rp93.tail_nw("") == "")
+_h291 = _rp93.render(_j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8")))
+check("R291 예산 칸 금리 출처·현금·취득세 줄이 앞에서 줄바꿈 가능", '<span class="nw">한국은행' not in _h291 and '필요한 현금 <span class="nw">' in _h291 and '취득세·부대비 <span class="nw">' in _h291)
+check("R291 3열 비교표 좁은 폭 글자 한 단계 작게", "@media (max-width:400px){.cmp.n3{font-size:12px" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

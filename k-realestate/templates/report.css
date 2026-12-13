@@ -60,3 +60,5 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:12.5px;color:
 .cmp td{text-align:right;font-weight:600;white-space:nowrap}.cmp td:first-child{text-align:left;font-weight:400;color:var(--sub);white-space:normal}.cmp .verdict{display:inline-block;font-size:12.5px;padding:1px 9px;margin:0}
 @media (max-width:560px){.cmp{font-size:13px}.cmp th{font-size:12.5px}.cmp th:first-child{width:31%}.cmp.n3 th:first-child{width:23%}.cmp td{white-space:normal}.cmp td:first-child{font-size:12.5px}.cmp .verdict{white-space:normal;max-width:100%;line-height:1.4;padding:2px 8px;border-radius:12px}}
 .cmp .sub{font-weight:400;color:var(--sub);font-size:.88em;white-space:nowrap}
+/* 3열 비교표는 360폭 휴대폰에서 「25억 5,000만」끼리 맞닿지 않게 한 단계 작게 */
+@media (max-width:400px){.cmp.n3{font-size:12px;letter-spacing:-.01em}.cmp.n3 th{font-size:12px}}
