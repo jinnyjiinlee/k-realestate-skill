@@ -369,7 +369,8 @@ finally: _an.collect, _an.locate_complex = _oc, _ol
 
 # R19: 페르소나(갈아타기 대출·갭투자) - 지역별 조건 구분, 갭투자 첫 질문은 보유 주택 수, 답장에 HTML 태그 금지
 check("R19 SKILL 갭투자 규칙", "갭투자(전세 끼고 매수)" in skill and "지금 집이 있는지" in skill)
-check("R19 SKILL 갈아타기 조건은 수도권·규제지역만", "지방 비규제는 해당 없다" in skill)
+_sit = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R19 갈아타기 조건은 수도권·규제지역만(situations)", "지방 비규제는 해당 없다" in _sit)
 check("R19 SKILL 답장 HTML 태그 금지", "HTML 태그를 쓰지 않는다" in skill)
 check("R19 용어 갭투자·중과", all(w in _gt for w in ("소유권 이전 조건부 전세대출", "매매가 - 전세가", "2주택이 되면 8%")))
 
@@ -417,6 +418,16 @@ try: check("R21 doctor 403 → 활용신청 안내 짧게", _dr.try_api(_dr.api_
 finally: _cm.urllib.request.urlopen = _orig
 check("R21 doctor API 이름 전부 있음", all(n in _cm.API_NAMES for _, n, _, _ in _dr.api_checks()))
 check("R21 README·SKILL에 doctor 안내", "python3 doctor.py" in _readme and "doctor.py" in skill)
+
+# R22: SKILL.md 다듬기 - 설명 길이·상황별 규칙 분리·범위 밖 안내
+_desc = re.search(r"^description: (.*)$", skill, re.M).group(1)
+check("R22 SKILL description 1024자 이하", len(_desc) <= 1024)
+check("R22 SKILL 트리거 갭투자·재건축·빌라·키 오류", all(w in _desc for w in ("갭투자", "재건축", "빌라", "키 넣었는데")))
+check("R22 SKILL이 situations.md로 보냄", "situations.md`를 먼저 읽고" in skill)
+check("R22 situations 범위 밖(빌라·영어·외국인·예측)", all(w in _sit for w in ("빌라·오피스텔", "영어", "외국인", "예측하지 않는다")))
+check("R22 situations 원칙 번호 실제 존재", all(f"**{n}." in (_root / "rules" / "principles.md").read_text() for n in map(int, re.findall(r"principles\.md` (\d+)번", _sit))))
+check("R22 동네 흐름 규칙은 단지 진단 단계에", skill.index("동네가 「빠졌다·올랐다」") > skill.index("3. **단지 진단**"))
+check("R22 SKILL API 개수 README와 일치", "필수 4개" in skill and _readme.count("| 필수 |") == 4)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
