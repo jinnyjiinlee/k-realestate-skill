@@ -806,8 +806,6 @@ _rd45 = (_repo / "README.md").read_text(encoding="utf-8")
 check("R45 README summary·예약 실행", "watch.py summary" in _rd45 and "crontab -e" in _rd45 and "data_go_kr.key" in _rd45)
 check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").read_text(encoding="utf-8"))
 
-print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
-sys.exit(1 if fails else 0)
 
 
 # R46: SKILL.md 다듬기 - 필요 현금 규칙 situations로, 예약 실행 모순 제거, as_of 점검을 흐름 맨 앞, 트리거
@@ -817,3 +815,23 @@ check("R46 감시 예약은 사용자가 직접(모순 없음)", "예약 실행"
 check("R46 as_of 점검이 흐름 맨 앞", "`as_of`가 30일" in skill.split("## 흐름")[1].split("1. **예산**")[0])
 check("R46 트리거 추천·동네·전세가율·감시 요약", all(w in skill.split("---")[1] for w in ("아파트 추천", "어느 동네", "전세가율", "관심 단지 요즘")))
 check("R46 SKILL 본문 18KB 이하", len(skill.encode("utf-8")) <= 18000)
+
+# R47 스크립트 정확성: 평→전용(32~36평=84㎡), 감시 중위는 짝수 건 평균, 특이 마지막 거래 표시, 등록 면적 맞추기, 여러 곳 지역 안내
+check("R47 평→전용 대표 평형", [parse_area(f"{p}평") for p in (23, 25, 32, 33, 36)] == [59, 59, 84, 84, 84]
+      and parse_area("37평") == 92.0 and parse_area("22평") == 54.7 and parse_area("45평") == 111.9)
+check("R47 감시 시세 짝수 건 = 가운데 두 값 평균", _wt.market([_mk45("202601", 1, 90000), _mk45("202602", 1, 100000)]) == (100000, 95000))
+_s47 = _wt.summary_line(_it45, [_mk45("202601", 1, 90000), _mk45("202602", 1, 91000), _mk45("202603", 1, 92000), _mk45("202604", 1, 60000)])
+check("R47 summary 마지막 거래가 특이면 표시", "특이 거래" in _s47 and "특이 거래" not in _s45)
+_ex47 = lambda a: {"excluUseAr": a}
+check("R47 등록 면적 맞추기(±3 없고 ±5 안)", _wt.snap_size([_ex47("59.9")] * 3, 63) == 59 and _wt.snap_size([_ex47("59.9")], 60) == 60
+      and _wt.snap_size([_ex47("84.9")], 63) == 63 and _wt.snap_size([], 63) == 63)
+_wt47 = (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
+check("R47 add 중복 확인이 try 밖(SystemExit가 '등록은 했지만'으로 새지 않게)",
+      _wt47.index("면적을 맞춘 뒤 다시 보면") > _wt47.index('note = f"등록은 했지만'))
+try: resolve_sgg("서울"); _m47 = ""
+except AmbiguousRegion as e: _m47 = str(e)
+check("R47 여러 곳 지역은 남은 수·구 이름 안내", "외 17곳" in _m47 and "구·시 이름까지" in _m47)
+check("R47 README 평 환산", "32~36평은 84㎡" in (_repo / "README.md").read_text(encoding="utf-8"))
+
+print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
+sys.exit(1 if fails else 0)

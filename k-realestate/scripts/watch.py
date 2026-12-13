@@ -10,7 +10,8 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 import json, sys, pathlib
 from rt import (collect, match_complex, _num, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, area_type, is_unusual)
-from analyze import pick_names, pick_dong, parse_area
+from analyze import pick_names, pick_dong, parse_area, pick_area, med_won
+from rt import SAME_SIZE_M2
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -55,8 +56,8 @@ def tag_of(r, peak, ref):
     if ref and p < ref * CHEAP: return "급매"
     return "거래"
 
-def complex_deals(item):
-    """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동·등록 평형 ±3㎡). 이름을 못 찾으면 ValueError."""
+def complex_rows(item):
+    """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형). 이름을 못 찾으면 ValueError."""
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
@@ -66,13 +67,24 @@ def complex_deals(item):
     names = pick_names(rows, item["apt"], cands)
     mine = [r for r in rows if apt_name(r) in names]
     dong, _ = pick_dong(mine, item.get("dong"))
-    return [r for r in mine if dong_name(r) == dong and abs(_num(r["excluUseAr"]) - item["size"]) <= SIZE_TOL_M2]
+    return [r for r in mine if dong_name(r) == dong]
+
+def same_size(rows, size): return [r for r in rows if abs(_num(r["excluUseAr"]) - size) <= SIZE_TOL_M2]
+
+def complex_deals(item):
+    """관심 단지 하나의 지난 24개월 매매 중 등록 평형(±3㎡)만."""
+    return same_size(complex_rows(item), item["size"])
+
+def snap_size(rows, size):
+    """등록 면적(±3㎡)에 거래가 없는데 ±5㎡ 안에 거래 있는 평형이 있으면 그 평형(평 단위로 넣어 조금 어긋난 경우)."""
+    if not rows or same_size(rows, size): return size
+    area, _ = pick_area(rows, size)
+    return area if abs(area - size) <= SAME_SIZE_M2 else size
 
 def market(brk):
     """중개거래(오래된 것 → 최근)로 (최고가, 최근 5건 중위). 최근 5건은 날짜 기준(값 상위 5건 아님)."""
     peak = max(map(deal_price, brk), default=0)
-    recent = sorted(deal_price(r) for r in brk[-5:])
-    return peak, (recent[len(recent) // 2] if recent else 0)
+    return peak, med_won([deal_price(r) for r in brk[-5:]]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
 
 def eok(v): return f"{v / 10000:.2f}억"
 
@@ -88,11 +100,12 @@ def summary_line(item, mine):
     return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             f' · 마지막 거래 {last["dealYear"]}.{int(last["dealMonth"])}.{int(last["dealDay"])} {eok(deal_price(last))}'
+            + ("(시세와 20% 넘게 차이 나는 특이 거래)" if is_unusual(deal_price(last), ref) else "") +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else ""))
 
-def check(item, seen):
-    """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError."""
-    mine = complex_deals(item)
+def check(item, seen, mine=None):
+    """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError. mine을 주면 다시 받지 않는다."""
+    if mine is None: mine = complex_deals(item)
     old = [r for r in mine if deal_key(r) in seen]
     new = [r for r in mine if deal_key(r) not in seen]
     peak, ref = market(sorted(broker_rows(old), key=deal_order))
@@ -131,7 +144,8 @@ if __name__ == "__main__":
         if len(keep) == len(items):
             raise SystemExit(f"감시 목록에 없는 단지예요: {sys.argv[2]}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
         save_items(keep)
-        print("감시 해제:", sys.argv[2]); sys.exit()
+        gone = len(items) - len(keep)   # 같은 단지를 평형마다 넣었으면 모두 뺀다
+        print("감시 해제:", sys.argv[2] + (f" ({gone}개 평형)" if gone > 1 else "")); sys.exit()
     if cmd == "add":
         if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
         if not sys.argv[2].strip() or not sys.argv[3].strip():
@@ -143,12 +157,19 @@ if __name__ == "__main__":
         except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
         note = ""
         try:
-            _, keys = check(it, set())
+            rows = complex_rows(it)
+            size = snap_size(rows, it["size"])
+            if size != it["size"]:
+                note = f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
+                it["size"] = size
+            _, keys = check(it, set(), same_size(rows, size))
             st = load_state(); st[state_key(it)] = keys; save_state(st)
-            note = (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
+            note += (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
                     f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
         except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
         except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
+        if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):
+            print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
         items.append(it)
         save_items(items)
         print("관심 단지 추가:", it["apt"]); print(note); sys.exit()

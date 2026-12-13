@@ -20,7 +20,8 @@ class AmbiguousRegion(Exception):
     def __init__(self, query, cands, note="", guess=()):
         self.cands = cands
         if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
-        elif cands: msg = f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
+        elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
+                           + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8 else ""))
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
         if guess: msg = f"'{query}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
         super().__init__(msg + (f" ({note})" if note else ""))

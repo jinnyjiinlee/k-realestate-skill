@@ -179,12 +179,24 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
             **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),
             **({"months_note": "1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요"} if months < YOY_MIN_MONTHS else {})}
 
+# 공급÷전용 비율은 단지마다 1.24(오래된 단지)~1.42(새 단지)라서 같은 전용 84㎡가 32평~36평으로 불린다.
+# 그 범위에 대표 평형(전용 59·84㎡)이 들어가면 그 평형으로, 아니면 보통 비율 1.33으로 바꾼다
+SUPPLY_RATIO_RANGE = (1.24, 1.42)
+COMMON_TYPES = ((59.9, 59), (84.9, 84))   # (실제 전용 크기, 부르는 이름)
+
+def pyeong_to_m2(p):
+    """공급 평형 → 전용㎡. 32평·36평 → 84, 24평·25평 → 59, 그 밖은 평×3.3058÷1.33(소수 첫째 자리)."""
+    lo, hi = p * PYEONG_M2 / SUPPLY_RATIO_RANGE[1], p * PYEONG_M2 / SUPPLY_RATIO_RANGE[0]
+    for real, label in COMMON_TYPES:
+        if lo <= real <= hi: return label
+    return round(p * PYEONG_M2 / SUPPLY_PER_EXCLUSIVE, 1)
+
 def parse_area(s):
-    """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용 근사) → 전용㎡ 숫자"""
+    """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용, pyeong_to_m2) → 전용㎡ 숫자"""
     m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
     if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
-    v = round(v * PYEONG_M2 / SUPPLY_PER_EXCLUSIVE, 1) if m.group(2) in ("평", "평형") else v
+    if m.group(2) in ("평", "평형"): v = pyeong_to_m2(v)
     if not 10 <= v <= 300: raise SystemExit(f"전용면적 값('{s}')이 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
     return v
 
