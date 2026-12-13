@@ -10,19 +10,19 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 import collections, difflib, json, sys, pathlib
 from common import usage
 from rt import (months_back, collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2)
-from analyze import pick_names, pick_dong, parse_area, pick_area, med_won, jeonse_block
+                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
+from analyze import pick_names, pick_dong, match_dong, parse_area, pick_area, med_won, jeonse_block
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
 CHEAP = 0.95        # 최근 시세의 95% 미만이면 급매
 SIZE_TOL_M2 = 3     # 등록한 전용㎡에서 ±3㎡까지 같은 평형(감시는 analyze의 ±5보다 좁게)
-def label(x): return f'{x["area"]} {x["apt"]} {x["size"]:g}㎡'   # 목록·추가·중복 안내에 같은 꼴로
+def label(x): return f'{x["area"]} {x["apt"]}' + (f'({x["dong"]})' if x.get("dong") else "") + f' {x["size"]:g}㎡'   # 목록·추가·중복 안내에 같은 꼴로
 EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요"
 
 def state_key(it):
     """watch_state.json에서 관심 단지 하나를 가리키는 키."""
-    return f'{it["area"]}|{it["apt"]}|{it["size"]}'
+    return f'{it["area"]}|{it["apt"]}|{it["size"]}' + (f'|{it["dong"]}' if it.get("dong") else "")   # 동이 없던 예전 키는 그대로
 
 def load_state():
     """지난 확인 기준. 파일이 없거나 깨졌으면 빈 기준(이번엔 기준만 다시 저장)."""
@@ -54,9 +54,14 @@ def load_items():
                                                 f"{CFG}에서 84처럼 숫자로 고치거나 지우고 다시 add 해 주세요")
     return items
 
+def region_key(area):
+    """지역 이름 → 같은 곳이면 같은 값('노원구'·'서울 노원구' 둘 다 11350). 못 찾으면 넣은 글자 그대로."""
+    return tuple(sorted(c for c, _ in find_sgg(area))) or area.strip()
+
 def already_watching(items, it):
-    """같은 지역·단지·면적이 이미 목록에 있나."""
-    return any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items)
+    """같은 지역(이름이 달라도 같은 구면 같음)·단지·면적·동이 이미 목록에 있나."""
+    me = (region_key(it["area"]), it["apt"], it["size"], it.get("dong"))
+    return any((region_key(x["area"]), x["apt"], x["size"], x.get("dong")) == me for x in items)
 
 def stopped_line(items, i, err):
     """인터넷 끊김·한도 초과로 i번째부터 못 본 단지들을 한 줄로."""
@@ -101,7 +106,8 @@ def tag_of(r, peak, ref):
 
 def complex_pick(item):
     """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형)
-    → (지역 코드, 거래들, 고른 이름들, 이름 후보[(이름, 거래수)]). 이름을 못 찾으면 ValueError."""
+    → (지역 코드, 거래들, 고른 이름들, 이름 후보[(이름, 거래수)], 같은 이름 단지가 있는 다른 동들). 이름을 못 찾으면 ValueError.
+    item에 dong이 있으면(add 때 고정) 그 동만 본다."""
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
@@ -110,8 +116,13 @@ def complex_pick(item):
                          (f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
     names = pick_names(rows, item["apt"], cands)
     mine = [r for r in rows if apt_name(r) in names]
-    dong, _ = pick_dong(mine, item.get("dong"))
-    return code, [r for r in mine if dong_name(r) == dong], names, cands
+    counts = collections.Counter(map(dong_name, mine))
+    if item.get("dong"):
+        want = match_dong(counts, item["dong"])
+        if not want: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
+        item["dong"] = want
+    dong, counts = pick_dong(mine, item.get("dong"))
+    return code, [r for r in mine if dong_name(r) == dong], names, cands, sorted(d for d in counts if d != dong)
 
 def resolve_name(it, names, cands):
     """'아이파크'처럼 이름 일부나 다른 표기('범어SK뷰')로 넣었으면 실제로 고른 단지 이름으로 바꿔 저장 → 안내 한 줄(바꿀 게 없으면 "").
@@ -178,7 +189,7 @@ def summary_line(item, mine, jeonse=None):
     """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
     · 전세(jeonse = jeonse_block 결과, 없으면 생략)."""
     t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
-    head = f'- {item["area"]} {item["apt"]} {item["size"]:g}㎡' + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
+    head = f'- {label(item)}' + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
     brk = sorted(broker_rows(mine), key=deal_order)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
@@ -211,7 +222,7 @@ def check(item, seen, mine=None):
     return msgs, [deal_key(r) for r in mine]
 
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
-         "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
+         "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
          "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율 한 줄\n"
          "        python3 watch.py list                  → 감시 중인 단지 보기\n"
          "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
@@ -222,7 +233,7 @@ def cmd_summary(items):
     if not items: raise SystemExit(EMPTY_MSG)
     for i, it in enumerate(items):
         try:
-            code, rows, _, _ = complex_pick(it)
+            code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
             _, ref = market(sorted(broker_rows(mine), key=deal_order))
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
@@ -239,7 +250,7 @@ def cmd_remove(items, args):
     st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
     for x in gone: st.pop(state_key(x), None)
     save_state(st)
-    print("감시 해제:", ", ".join(f'{x["apt"]} {x["size"]:g}㎡' for x in gone))
+    print("감시 해제:", ", ".join(label(x) for x in gone))
     return 0
 
 def baseline(it):
@@ -247,8 +258,12 @@ def baseline(it):
     면적은 거래 있는 평형으로 맞춰 it["size"]를 바꿀 수 있다. 이름을 못 찾으면 SystemExit(등록 안 함)."""
     note = ""
     try:
-        _, rows, names, cands = complex_pick(it)
+        _, rows, names, cands, other_dongs = complex_pick(it)
         note = resolve_name(it, names, cands)
+        if other_dongs and rows and not it.get("dong"):   # 같은 이름 단지가 다른 동에도 있으면 고른 동을 고정한다(나중에 거래 수가 바뀌어도 다른 단지로 안 넘어가게)
+            it["dong"] = dong_name(rows[0])
+            note += (f"같은 이름 단지가 {', '.join(other_dongs)}에도 있어서 거래가 가장 많은 {it['dong']} 단지로 등록했어요. "
+                     f"다른 동이면 remove 하고 add 끝에 --dong {other_dongs[0]}처럼 붙여 다시 넣어 주세요\n")
         size = snap_size(rows, it["size"])
         if size != it["size"]:
             note += f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
@@ -261,14 +276,23 @@ def baseline(it):
     except SystemExit as e:   # 키 없음·접속 끊김: 등록은 하고 이름 확인은 처음 실행할 때
         return f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
 
-def cmd_add(items, args):
+def split_spaced(args):
+    """따옴표 없이 띄어 쓴 add 인자 → [지역, 단지명, 전용㎡]. 앞 두 낱말을 합친 지역이 앞 낱말 하나보다 좁게 잡히면
+    (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84)."""
+    if len(args) > 3:
+        two = find_sgg(f"{args[0]} {args[1]}")
+        if two and len(two) < len(find_sgg(args[0])) and len(args) >= 4:
+            return [f"{args[0]} {args[1]}", " ".join(args[2:-1]), args[-1]]
+    return [args[0], " ".join(args[1:-1]), args[-1]]
+
+def cmd_add(items, args, dong=None):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
     if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
-    if len(args) > 3: args = [args[0], " ".join(args[1:-1]), args[-1]]   # 마포 래미안 푸르지오 84처럼 이름에 띄어쓰기
+    if len(args) > 3: args = split_spaced(args)
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
-    it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2])}
+    it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}
     if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
     except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
@@ -307,6 +331,11 @@ def main(argv):
         if {"-h", "--help"} & set(argv): usage(USAGE, argv)
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
+    dong = None
+    if cmd == "add" and "--dong" in argv:   # 같은 이름 단지가 여러 동에 있을 때: add 마포구 래미안 84 --dong 공덕동
+        i = argv.index("--dong")
+        if i + 1 >= len(argv) or argv[i + 1].startswith("--"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 공덕동")
+        dong, argv = argv[i + 1], argv[:i] + argv[i + 2:]
     bad = [a for a in argv if a.startswith("--")]
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
@@ -314,7 +343,7 @@ def main(argv):
         print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); return 0
     if cmd == "summary": return cmd_summary(items)
     if cmd == "remove": return cmd_remove(items, argv[1:])
-    if cmd == "add": return cmd_add(items, argv[1:])
+    if cmd == "add": return cmd_add(items, argv[1:], dong)
     return cmd_check(items)
 
 if __name__ == "__main__":

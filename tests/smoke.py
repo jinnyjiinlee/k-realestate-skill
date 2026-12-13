@@ -876,7 +876,7 @@ _ocr47, _ost47, _ocf47 = _wt.complex_pick, _wt.STATE, _wt.CFG   # 면적을 맞�
 with _tf.TemporaryDirectory() as _d47:
     _wt.STATE, _wt.CFG = pathlib.Path(_d47) / "s.json", pathlib.Path(_d47) / "w.json"
     _wt.complex_pick = lambda it: ("11440", [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
-                                    "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}], ["가"], [("가", 1)])
+                                    "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}], ["가"], [("가", 1)], [])
     _items47 = [{"area": "마포구", "apt": "가", "size": 59}]
     _o47 = io.StringIO()
     try:
@@ -1462,6 +1462,45 @@ check("R96 7억 취득세 1169만", budget.acq_detail(70000)["취득세"] == 116
 check("R96 경계 6억 1%·9억 3%", budget.acq_tax_rate(60000) == 0.01 and budget.acq_tax_rate(90000) == 0.03)
 _sit96 = pathlib.Path(budget.__file__).resolve().parent.parent.joinpath("rules/situations.md").read_text()
 check("R96 외국인 토허 기간 2027-08-25", "2027-08-25" in _sit96 and "2027-08-25" in budget.R["foreign_permit_note"])
+
+# R97: watch add 띄어 쓴 지역(창원 성산구)·같은 이름 단지 여러 동이면 동 고정(--dong)·같은 구 다른 표기 중복, 청약 경쟁률 10곳 넘는 공고·접수 당일
+check("R97 watch add 띄어 쓴 지역 합치기", _wt.split_spaced(["창원", "성산구", "대동", "84"]) == ["창원 성산구", "대동", "84"]
+      and _wt.split_spaced(["서울", "중구", "남산", "타운", "59"]) == ["서울 중구", "남산 타운", "59"])
+check("R97 지역 아닌 낱말은 단지 이름으로", _wt.split_spaced(["마포구", "마포", "래미안", "푸르지오", "84"]) == ["마포구", "마포 래미안 푸르지오", "84"])
+check("R97 같은 구 다른 표기는 이미 감시 중", _wt.already_watching([{"area": "노원구", "apt": "가", "size": 59}], {"area": "서울 노원구", "apt": "가", "size": 59})
+      and not _wt.already_watching([{"area": "노원구", "apt": "가", "size": 59, "dong": "상계동"}], {"area": "노원구", "apt": "가", "size": 59, "dong": "중계동"}))
+check("R97 동 고정은 이름표·기준 키에", _wt.label({"area": "성산구", "apt": "대동", "size": 84, "dong": "사파동"}) == "성산구 대동(사파동) 84㎡"
+      and _wt.state_key({"area": "a", "apt": "b", "size": 84}) == "a|b|84" and _wt.state_key({"area": "a", "apt": "b", "size": 84, "dong": "c"}) == "a|b|84|c")
+_ocp97 = (_wt.locate_complex, _wt.collect)
+def _r97(dong, amt="40,000"): return {"aptNm": "대동", "umdNm": dong, "excluUseAr": "84.9", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
+                                      "floor": "3", "dealAmount": amt, "dealingGbn": "중개거래", "ym": "202601", "cdealType": ""}
+try:
+    _wt.locate_complex = lambda a, b: ("48123", "")
+    _wt.collect = lambda kind, code, n: [_r97("상남동"), _r97("상남동"), _r97("사파동", "60,000")]
+    _cp97 = _wt.complex_pick({"area": "성산구", "apt": "대동", "size": 84})
+    _cp97b = _wt.complex_pick({"area": "성산구", "apt": "대동", "size": 84, "dong": "사파"})
+    try: _wt.complex_pick({"area": "성산구", "apt": "대동", "size": 84, "dong": "없는동"}); _bad97 = False
+    except ValueError as e: _bad97 = "거래 있는 동: 사파동, 상남동" in str(e)
+finally: _wt.locate_complex, _wt.collect = _ocp97
+check("R97 거래 많은 동 + 다른 동 목록", len(_cp97[1]) == 2 and _cp97[4] == ["사파동"])
+check("R97 --dong 사파 → 사파동만", len(_cp97b[1]) == 1 and _cp97b[1][0]["umdNm"] == "사파동")
+check("R97 없는 동이면 있는 동 안내", _bad97)
+_od97 = io.StringIO()
+with contextlib.redirect_stderr(_od97):
+    try: _wt.main(["add", "마포구", "가", "84", "--dong"]); _dm97 = ""
+    except SystemExit as e: _dm97 = str(e)
+check("R97 --dong 값 빠지면 안내", "--dong 뒤에 동 이름" in _dm97)
+check("R97 청약 접수 당일 문구", "오늘이 1순위 접수일" in competition_note("2026-12-13", "2026-12-13"))
+_onot97 = _sb.notices
+try:
+    _sb.notices = lambda w, m: [{"name": f"단지{i}", "rank1": "2099-01-01", "no": str(i)} for i in range(12)]
+    _o97 = io.StringIO()
+    with contextlib.redirect_stdout(_o97): _sb.main(["서울"])
+finally: _sb.notices = _onot97
+import json as _js97
+_out97 = _js97.loads(_o97.getvalue())
+check("R97 경쟁률 10곳 넘는 공고도 비어 있는 이유", "10곳까지만" in _out97[10]["competition_note"] and "10곳까지만" in _out97[11]["competition_note"]
+      and "접수(2099-01-01) 전" in _out97[9]["competition_note"])
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

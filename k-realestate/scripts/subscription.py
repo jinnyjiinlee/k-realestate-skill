@@ -78,7 +78,8 @@ def small_supply_note(rows, counts=None):
 
 def competition_note(rank1_date, today):
     """경쟁률이 비었을 때 이유: 1순위 접수 전이거나, 공공분양(LH·SH 등)처럼 이 자료에 경쟁률이 없는 공고."""
-    if rank1_date and rank1_date >= today: return f"1순위 접수({rank1_date}) 전이라 경쟁률이 아직 없어요"
+    if rank1_date and rank1_date > today: return f"1순위 접수({rank1_date}) 전이라 경쟁률이 아직 없어요"
+    if rank1_date == today: return "오늘이 1순위 접수일이라 경쟁률은 접수가 끝난 뒤 나와요"
     return "이 공고는 청약홈 경쟁률 자료에 없어요(공공분양 등). 공고 url의 청약홈 페이지에서 확인해 주세요"
 
 def undersubscribed_note(rates, sup=None):
@@ -110,6 +111,8 @@ def attach_competition(n, today):
     if under: n["undersubscribed_note"] = under
     if not rates: n["competition_note"] = competition_note(rank1, today)
 
+MAX_COMPETITION = 10   # 경쟁률을 붙이는 최근 공고 수(공고마다 API 1번)
+
 def empty_note(word, months):
     """공고 0건일 때 한 줄. 지역 이름 오타면 결과 0건 대신 짐작을 같이."""
     guess = suggest_sgg(word.split()[-1]) if not find_sgg(word) else []
@@ -124,7 +127,10 @@ def main(argv):
     months = int_opt(argv, "--months", 6, 1, 36)
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
-    for n in out[:10]: attach_competition(n, today)
+    for n in out[:MAX_COMPETITION]: attach_competition(n, today)
+    for n in out[MAX_COMPETITION:]:   # 11번째부터는 API를 아끼느라 경쟁률을 안 붙인다: 비어 있는 이유를 같이 적는다
+        n["competition_note"] = (f"경쟁률은 최근 공고 {MAX_COMPETITION}곳까지만 붙였어요. "
+                                 "이 공고는 url의 청약홈 페이지에서 보거나, 지역을 좁히거나 --months를 줄여 다시 찾아 주세요")
     print(json.dumps(out or {"results": [], "note": empty_note(words[0], months)}, ensure_ascii=False, indent=1))
     return 0
 
