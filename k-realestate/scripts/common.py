@@ -30,6 +30,8 @@ def service_key():
     k = clean_key(os.environ.get("DATA_GO_KR_KEY") or read_key_file())
     if k and any(ord(c) > 127 for c in k):
         raise SystemExit("인증키에 한글이나 특수문자가 섞여 있어요. data.go.kr 마이페이지 → 개인 API 인증키를 다시 복사해 키만 넣어 주세요")
+    if not k and not os.environ.get("DATA_GO_KR_KEY") and KEY_FILE.is_file():
+        raise SystemExit(f"인증키 파일({KEY_FILE})은 있는데 비어 있어요. data.go.kr 마이페이지 → 개인 API 인증키를 복사해 그 파일에 한 줄로 저장해 주세요")
     if not k:
         raise SystemExit("공공데이터포털 인증키가 없어요. ~/.config/k-realestate/data_go_kr.key 에 넣거나 "
                          "DATA_GO_KR_KEY 환경변수로 주세요. (발급: data.go.kr → 마이페이지 → 개인 API 인증키)")
@@ -45,6 +47,9 @@ def key_error(url):
     name = next((v for k, v in API_NAMES.items() if k in url), "해당 API")
     return (f"공공데이터포털이 인증키를 받아주지 않았어요. data.go.kr에서 「{name}」 활용신청을 했는지 확인해 주세요. "
             "신청 직후 1~2시간은 승인이 반영 안 될 수 있어요. 키는 마이페이지 → 개인 API 인증키에서 다시 복사해 넣으면 돼요")
+
+class Unreachable(SystemExit):
+    """접속 실패·서버 오류·하루 한도처럼 「지금 못 받는」 오류(인증키 거절은 아님). 저장해 둔 지난 자료가 있으면 그걸로 이어 간다."""
 
 QUOTA_MSG = ("공공데이터포털 하루 호출 한도를 다 썼어요. 내일 다시 하거나, 같은 단지는 캐시가 있어 바로 나오니 "
              "이미 본 단지부터 이어서 봐 주세요")
@@ -70,15 +75,17 @@ def _get(url, params, retries=3):
                 text = r.read().decode("utf-8", errors="replace")   # 깨진 글자는 아래 JSON 읽기에서 친절한 한 줄로
         except urllib.error.HTTPError as e:
             if e.code in (401, 403): raise SystemExit(key_error(url))
-            if e.code == 429: raise SystemExit(QUOTA_MSG)
-            if last: raise SystemExit(f"공공데이터포털이 지금 응답하지 않아요(HTTP {e.code}). 잠시 뒤 다시 해 주세요")
+            if e.code == 429: raise Unreachable(QUOTA_MSG)
+            if last: raise Unreachable(f"공공데이터포털이 지금 응답하지 않아요(HTTP {e.code}). 잠시 뒤 다시 해 주세요")
         except (urllib.error.URLError, OSError, http.client.HTTPException):   # 응답 도중 끊김(IncompleteRead)도 재시도
-            if last: raise SystemExit("공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
+            if last: raise Unreachable("공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
         else:
             err = api_error(url, text)
-            if err: raise SystemExit(err)
+            if err: raise (Unreachable if err == QUOTA_MSG else SystemExit)(err)
             return text
         time.sleep(2 * (i + 1))
+
+_STALE_TOLD = []   # 지난 저장본으로 넘어간 적이 있으면 그 나이(일)
 
 def call_json(url, params, cache_days=None):
     """cache_days가 있으면 그 기간 동안 로컬 캐시 사용(지난달 실거래처럼 안 바뀌는 데이터)."""
@@ -87,11 +94,29 @@ def call_json(url, params, cache_days=None):
     if cache_days and cf.exists() and time.time() - cf.stat().st_mtime < cache_days * 86400:
         try: return json.loads(cf.read_text(encoding="utf-8"))
         except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
-    text = _get(url, params)
-    try: data = json.loads(text)
-    except ValueError:
-        raise SystemExit("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
+    if _STALE_TOLD and cache_days:   # 이번 실행에서 이미 못 받았으면 남은 달도 재시도(한 번에 6초) 없이 저장본으로
+        old = stale_cache(cf)
+        if old is not None: return old
+    try:
+        text = _get(url, params)
+        try: data = json.loads(text)
+        except ValueError: raise Unreachable("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
+    except Unreachable:
+        old = stale_cache(cf) if cache_days else None
+        if old is None: raise
+        return old
     if cache_days: save_cache(cf, text)
+    return data
+
+def stale_cache(cf):
+    """기간이 지난 캐시라도 읽어 돌려준다(없거나 깨졌으면 None). 처음 쓸 때 한 번 stderr로 알린다."""
+    try: data = json.loads(cf.read_text(encoding="utf-8"))
+    except (ValueError, OSError): return None
+    if not _STALE_TOLD:
+        days = int((time.time() - cf.stat().st_mtime) // 86400)
+        print(f"참고: 지금 공공데이터포털에서 새 자료를 받지 못해서 {'오늘' if days == 0 else f'{days}일 전'} 저장해 둔 자료로 보여줘요. "
+              "그 뒤 신고된 거래는 빠졌을 수 있어요", file=sys.stderr)
+        _STALE_TOLD.append(days)
     return data
 
 def save_cache(cf, text):

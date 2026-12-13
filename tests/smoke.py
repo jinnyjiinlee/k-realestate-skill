@@ -2110,5 +2110,50 @@ _ct149 = open("k-realestate/rules/contract_timeline.md", encoding="utf-8").read(
 check("R149 거래신고 용어(30일·해제 신고·제3조의2)", "**부동산 거래신고 (실거래 신고)**" in _gt149 and "제3조의2" in _gt149 and "해제가 확정된 날부터 30일" in _gt149)
 check("R149 타임라인 해제 신고 → 용어", "해제 확정일부터 30일" in _ct149 and "「부동산 거래신고」" in _ct149)
 check("R149 생애최초 6억 + 가격별 상한", "15억 넘는 집은 아래 「가격별 대출 상한」(4억·2억)이 먼저 걸린다" in _gt149)
+# R150 에러·예외: 접속 실패·한도면 기간 지난 저장본으로(한 번 알리고, 남은 달은 재시도 없이), 저장본 없으면 그대로 한 줄.
+# report.py 직접 쓰는 칸(checklist 글자·recommendation 글자·checks 모양) → 고치거나 그 칸을 짚는 한 줄
+import json as _j150, hashlib as _h150, time as _t150, io as _io150, contextlib as _ctx150
+with _tf.TemporaryDirectory() as _d150:
+    _oc150, _og150, _n150 = _cm.CACHE_DIR, _cm._get, [0]
+    _cm.CACHE_DIR = pathlib.Path(_d150)
+    def _down150(*a, **k): _n150[0] += 1; raise _cm.Unreachable("공공데이터포털에 접속하지 못했어요")
+    _cm._get = _down150
+    def _cf150(p): return _cm.CACHE_DIR / (_h150.md5(("u" + _j150.dumps(p, sort_keys=True)).encode()).hexdigest() + ".json")
+    for _k in (1, 2):
+        _cf150({"m": _k}).write_text('{"ok": %d}' % _k); _old = _t150.time() - 3 * 86400; _os.utime(_cf150({"m": _k}), (_old, _old))
+    _err150 = _io150.StringIO()
+    try:
+        with _ctx150.redirect_stderr(_err150):
+            _a150 = _cm.call_json("u", {"m": 1}, cache_days=0.5); _b150 = _cm.call_json("u", {"m": 2}, cache_days=1)
+        check("R150 접속 실패 → 지난 저장본", _a150 == {"ok": 1} and _b150 == {"ok": 2})
+        check("R150 저장본 안내 한 번·3일 전", _err150.getvalue().count("저장해 둔 자료") == 1 and "3일 전" in _err150.getvalue())
+        check("R150 한 번 못 받으면 남은 달은 재시도 없이", _n150[0] == 1)
+        try: _cm.call_json("u", {"m": 3}, cache_days=1); check("R150 저장본 없으면 한 줄", False)
+        except SystemExit as e: check("R150 저장본 없으면 한 줄", "접속하지 못했어요" in str(e))
+    finally: _cm.CACHE_DIR, _cm._get = _oc150, _og150
+    _cm._STALE_TOLD.clear()
+check("R150 인증키 거절은 저장본으로 넘기지 않음", not issubclass(SystemExit, _cm.Unreachable) and _cm.api_error("x", "SERVICE_KEY_IS_NOT_REGISTERED") != _cm.QUOTA_MSG)
+import report as _rp150
+_sp150 = _j150.loads((pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_s1 = _j150.loads(_j150.dumps(_sp150)); _s1["checklist"] = "등기부 확인"; _s1["recommendation"] = "A가 나아요"; _s1["candidates"][0]["verdict"] = None
+check("R150 checklist·결론 글자 하나 → 목록으로 고침", _rp150.written_problem(_s1) is None and _s1["checklist"] == ["등기부 확인"]
+      and _s1["recommendation"]["pick"] == "A가 나아요" and "<li>등기부 확인</li>" in _rp150.render(_s1))
+_s2 = _j150.loads(_j150.dumps(_sp150)); _s2["candidates"][0]["checks"] = ["버티는 곳"]
+check("R150 checks 모양 틀리면 그 칸 짚기", "1번째 후보의 checks" in (_rp150.written_problem(_s2) or ""))
+_s3 = _j150.loads(_j150.dumps(_sp150)); _s3["subscription"] = "없음"
+check("R150 subscription 글자면 모양 안내", "subscription은" in (_rp150.written_problem(_s3) or ""))
+_s4 = _j150.loads(_j150.dumps(_sp150)); _s4["title"] = None
+check("R150 title 비면 안내", "title 칸이 비어" in (_rp150.written_problem(_s4) or ""))
+check("R150 예시 spec은 그대로 통과", _rp150.written_problem(_j150.loads(_j150.dumps(_sp150))) is None)
+check("R150 SKILL·README 저장본 안내", "「저장해 둔 자료로」 줄도 전한다" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text(encoding="utf-8")
+      and "저장해 둔 자료로 보여줘요" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8"))
+with _tf.TemporaryDirectory() as _d150k:
+    _ok150, _oe150 = _cm.KEY_FILE, _os.environ.pop("DATA_GO_KR_KEY", None)
+    _cm.KEY_FILE = pathlib.Path(_d150k) / "k.key"; _cm.KEY_FILE.write_text("  \n\n")
+    try: _cm.service_key(); check("R150 빈 키 파일 → 비어 있다고", False)
+    except SystemExit as e: check("R150 빈 키 파일 → 비어 있다고", "있는데 비어 있어요" in str(e))
+    finally:
+        _cm.KEY_FILE = _ok150
+        if _oe150 is not None: _os.environ["DATA_GO_KR_KEY"] = _oe150
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

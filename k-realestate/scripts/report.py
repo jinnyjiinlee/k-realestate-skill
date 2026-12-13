@@ -280,6 +280,42 @@ def render(spec):
 <footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(date_dot(spec.get("rules_as_of", "")))}</span><br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
+def written_problem(spec):
+    """스크립트 결과가 아니라 직접 써 넣는 칸(title·date·recommendation·checklist·subscription·checks·verdict·summary)의
+    모양을 고친다. 뜻이 분명하면 바로 고치고(글자 하나 → 목록 하나, null → 빈 글자), 아니면 고칠 곳 한 줄을 돌려준다.
+    그냥 두면 render가 「analyze·budget 결과가 손으로 고쳐졌어요」로 엉뚱한 곳을 가리키거나, checklist 글자가 한 글자씩 줄이 된다."""
+    is_text = lambda v: isinstance(v, (str, int, float)) and not isinstance(v, bool)
+    for k in ("title", "date"):
+        if not is_text(spec[k]) or not str(spec[k]).strip(): return f"spec의 {k} 칸이 비어 있어요. 글자로 넣어 주세요(예: \"{'마포 두 단지 비교' if k == 'title' else '2026-12-14'}\")"
+        spec[k] = str(spec[k])
+    rec = spec.get("recommendation")
+    if rec is None: spec["recommendation"] = {}
+    elif is_text(rec): spec["recommendation"] = {"pick": str(rec)}
+    elif not isinstance(rec, dict): return 'spec의 recommendation은 {"pick": "결론 한 줄", "reasons": ["이유", ...]} 모양이어야 해요'
+    rec = spec["recommendation"]
+    if rec.get("pick") is None: rec["pick"] = ""
+    elif not is_text(rec["pick"]): return "spec의 recommendation.pick은 결론 한 줄(글자)이어야 해요"
+    for owner, k in ((rec, "reasons"), (spec, "checklist")):
+        v = owner.get(k)
+        if v is None: owner[k] = []
+        elif is_text(v): owner[k] = [str(v)]
+        elif not isinstance(v, list) or not all(is_text(x) for x in v):
+            return f"spec의 {'recommendation.' if owner is rec else ''}{k}는 글자 목록이어야 해요(예: [\"은행 2곳 사전심사\", \"등기부 확인\"])"
+    subs = spec.get("subscription")
+    if subs is None: spec["subscription"] = []
+    elif not isinstance(subs, list) or not all(isinstance(s, dict) and is_text(s.get("name")) for s in subs):
+        return 'spec의 subscription은 [{"name": "단지 이름", "note": "분양 시기·경쟁률 한 줄"}, ...] 모양이어야 해요(없으면 빼도 돼요)'
+    for i, c in enumerate(spec["candidates"], 1):
+        for k in ("verdict", "verdict_tone", "summary"):
+            if c.get(k) is None: c[k] = ""
+            elif not is_text(c[k]): return f"{i}번째 후보의 {k}는 글자여야 해요"
+        checks = c.get("checks")
+        if checks is None: c["checks"] = []
+        elif not isinstance(checks, list) or not all(isinstance(x, dict) and all(is_text(x.get(f)) for f in ("principle", "result", "why")) for x in checks):
+            return (f'{i}번째 후보의 checks는 [{{"principle": "원칙 한 줄", "result": "통과·주의·미달 중 하나", "why": "숫자 근거"}}, ...] 모양이어야 해요'
+                    "(세 칸 모두 글자로)")
+    return None
+
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
         usage("사용법: python3 report.py <spec.json> <출력.html>\n"
@@ -307,6 +343,8 @@ if __name__ == "__main__":
         err = c["analysis"].get("error") if isinstance(c, dict) and isinstance(c.get("analysis"), dict) else None
         raise SystemExit(f"{bad[0]}번째 후보의 analysis가 " + (f"오류 결과예요({err}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
                          if err else "비었거나 일부만 있어요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요"))
+    msg = written_problem(spec)
+    if msg: raise SystemExit(msg + ". 형식은 templates/spec_example.json을 보세요")
     try: page = render(spec)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
         what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
