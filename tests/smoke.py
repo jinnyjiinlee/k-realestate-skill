@@ -754,7 +754,7 @@ check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules"
       and "region_trend.yoy_pct" in skill)
 
 # R38: 대화 품질 - 덧붙임 우선순위(bank_note 먼저), max_price 남는 현금 손계산 금지, 동네 모르면 find 안 돌림
-_fu38 = skill.split("초급 첫 예산 답장")[1][:400]
+_fu38 = skill.split("초급 첫 답장")[1][:400]
 check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank_note") < _fu38.index("토허"))
 check("R38 max_price 남는 현금 손계산 금지", "○만 원 남아요" in skill and "남는 현금 없음" in skill)
 check("R38 동네 모르면 첫 답장 find 안 돌림", "(find 금지)" in skill and "기억으로 「싼 구」" in _sit115)
@@ -2442,6 +2442,14 @@ _s174 = _j150.loads(_j150.dumps(_sp150)); _s174["budget"] = 5
 check("R174 budget 숫자면 모양 안내", "budget은 budget.py 결과" in (_rp150.written_problem(_s174) or ""))
 _s174 = _j150.loads(_j150.dumps(_sp150)); _s174["candidates"][0]["verdict"] = 3
 check("R174 verdict 숫자도 그림", _rp150.written_problem(_s174) is None and "<span class=\"verdict ok\">3</span>" in _rp150.render(_s174))
+
+# R175 대화 품질: 덧붙임 2줄 한도가 세금·단지 진단 첫 답장에도, 감면 조건은 짧게
+_fu175 = skill.split("초급 첫 답장")[1].split("\n")[0]
+check("R175 초급 덧붙임 2줄 한도가 세금·단지 진단에도", "(예산·세금·단지)" in _fu175 and "합쳐 2줄까지" in _fu175)
+check("R175 감면 조건 한 줄·단지 덧붙임 순서", "3개월 안 입주·3년 거주" in _fu175 and _fu175.index("area_auto_note") < _fu175.index("거래량"))
+
+import budget as _bg175
+check("R175 취득세 출처 키(공식 법령)", "법제처" in _bg175.ACQ_SOURCE and "acq_source" in skill and '"acq_source": ACQ_SOURCE' in open("k-realestate/scripts/budget.py", encoding="utf-8").read())
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

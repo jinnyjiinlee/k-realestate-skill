@@ -139,6 +139,9 @@ def max_price(a):
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)
     return int(lo // 100) * 100   # 내림: 반올림하면 살 수 없는 가격이 나올 수 있다
 
+# 취득세·감면·중개보수 계산 근거(답장 출처 줄에 그대로 쓴다, 지어낸 출처 방지)
+ACQ_SOURCE = "지방세법·지방세특례제한법·공인중개사법 시행규칙(법제처 law.go.kr)"
+
 # 인구감소지역(행정안전부 89곳)이 한 곳도 없는 시·도: 서울·광주·울산·세종·제주. 여기선 300만 원 안내가 헛말이라 뺀다
 NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
 # 생애최초 감면 추징 조건(지방세특례제한법 36조의3 4항): 3개월 안 입주, 3년 안 되게 살고 팔거나 세 주면 다시 낸다
@@ -152,7 +155,7 @@ def price_check(a, code):
     need = a.price + acq["합계"]
     borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
     out = {"price": round(a.price), "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
-           "acq_cost": acq["합계"], "acq_breakdown": acq, "brokerage_cap": brokerage_fee(a.price),
+           "acq_cost": acq["합계"], "acq_breakdown": acq, "acq_source": ACQ_SOURCE, "brokerage_cap": brokerage_fee(a.price),
            "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
            "shortfall": max(0, round(need - loan - a.cash)),
            "borrow": round(borrow), "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
