@@ -2052,5 +2052,11 @@ check("R140 doctor main 쪼개기", callable(getattr(_dc, "api_status", None)) a
 _src140 = pathlib.Path(__file__).read_text(encoding="utf-8")
 check("R140 smoke 끝 줄 뒤에 검사가 없음(sys.exit 뒤 검사는 안 돈다)", _src140.rstrip().endswith("sys.exit(1 if fails else 0)"))
 
+# R142: SKILL.md 다듬기 - 「이 집 사려면 현금」은 cash_needed까지(situations와 일치), 내부 메모·예고 문장 금지, 트리거 임장
+_s142 = (_root / "SKILL.md").read_text(encoding="utf-8")
+check("R142 가격 정해진 필요 현금도 cash_needed까지", "「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고" in _s142 and "(가격이 정해졌을 때)는 `--price`로 `acq_breakdown`" not in _s142)
+check("R142 답장에 내부 메모·예고 금지", "내부 메모" in _s142 and "「하나씩 여쭤볼게요」" in _s142)
+check("R142 트리거 임장", "임장" in _s142.split("---")[1])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
