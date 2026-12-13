@@ -2791,6 +2791,16 @@ check("R244 watch 합산 안내 조사", _w244.resolve_name(_it244, {"마포래�
 _gl245 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**주택 수")[1].split("\n\n")[0]
 check("R245 오피스텔 주택 수 기준일", "그 전에 산 오피스텔은 세지 않는다" in _gl245 and "1억 원 이하 주택·오피스텔" in _gl245)
 
+# R246 에러: 단지 두 곳을 한 칸에 넣으면 못 찾았을 때만 한 곳씩 안내(실제 이름의 쉼표는 그대로), 모호한 지역은 시·도 붙이는 예
+from rt import several_names as _sn246
+check("R246 두 단지 한 칸 감지", _sn246("래미안푸르지오, 마포자이") == ["래미안푸르지오", "마포자이"] and _sn246("래미안 vs 자이") == ["래미안", "자이"]
+      and _sn246("평화주공1,2") == [] and _sn246("래미안푸르지오") == [])
+_nf246 = _an.not_found("서울특별시 마포구", "래미안푸르지오, 마포자이", 36, [("마포자이", 0)])
+check("R246 두 단지 not_found 안내", "한 번에 한 단지씩" in _nf246.get("hint", "") and '"서울특별시 마포구" "래미안푸르지오"' in _nf246["hint"]
+      and _nf246["did_you_mean"] == ["마포자이"])
+check("R246 모호 지역 시·도 붙이기 예", "시·도까지 붙여" in str(AmbiguousRegion("고성", [("48820", "경상남도 고성군"), ("51820", "강원특별자치도 고성군")]))
+      and "'경상남도 고성군'" in str(AmbiguousRegion("고성", [("48820", "경상남도 고성군"), ("51820", "강원특별자치도 고성군")])))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

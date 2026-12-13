@@ -57,7 +57,8 @@ class AmbiguousRegion(Exception):
         self.names = [n for _, n in cands] or list(guess)
         if not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
         elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
-                           + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8 else ""))
+                           + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8
+                              else f". 시·도까지 붙여 넣어 주세요(예: '{cands[0][1]}')"))
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
         if guess: msg = guess_text(query, guess)
         super().__init__(msg + (f" ({note})" if note else ""))
@@ -340,6 +341,19 @@ def busy_complexes(rows, n=5):
 def is_generic_name(name):
     """'아파트'·'APT'·'단지'처럼 단지 이름이 아닌 말인가. 이걸로 찾으면 이름에 '아파트'가 붙은 아무 단지나 걸린다."""
     return bool(GENERIC_NAME.match(name_key(name)))
+
+NAME_SEP = re.compile(r"\s*(?:[,/、，]|\s(?:vs|VS|Vs)\.?\s)\s*")
+
+def several_names(name):
+    """'래미안푸르지오, 마포자이'·'A/B'·'A vs B'처럼 단지 두 곳 이상을 한 칸에 넣었으면 그 이름들, 아니면 빈 목록.
+    실제 단지 이름에도 쉼표가 많아서(우장산아이파크,이편한세상·평화주공1,2) 이름으로 못 찾았을 때만 쓴다."""
+    parts = [p.strip() for p in NAME_SEP.split(name) if p.strip()]
+    return parts if len(parts) >= 2 and all(len(re.sub(r"[\d\s]", "", p)) >= 2 for p in parts) else []
+
+def several_names_msg(parts, example):
+    """several_names 결과로 사용자에게 줄 한 줄."""
+    return (f"단지 이름 칸에 {len(parts)}곳({', '.join(parts)})이 같이 들어 있어요. "
+            f"한 번에 한 단지씩 따로 넣어 주세요. 예: {example}")
 
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터. '아파트'처럼 이름이 아닌 말이면 빈 목록"""

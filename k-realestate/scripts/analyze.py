@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, usage, int_opt, unknown_opts, positionals, split_lumped
-from rt import (load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
@@ -240,6 +240,11 @@ def not_found(where, apt_q, months, cands, trades=()):
     if is_generic_name(apt_q):   # '강릉 아파트'로 물으면 이름에 '아파트'가 붙은 아무 단지를 진단하지 않는다
         return {"error": f"'{apt_q}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요", "did_you_mean": [],
                 "hint": f"단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 주세요.{tip}"}
+    parts = several_names(apt_q)
+    if parts:   # '래미안푸르지오, 마포자이'를 한 칸에: 실제 이름에도 쉼표가 있어 못 찾았을 때만 알린다
+        return {"error": f"{where}에서 '{apt_q}' 이름의 단지를 못 찾았어요",
+                "did_you_mean": [n for n, _ in cands],
+                "hint": several_names_msg(parts, f'python3 analyze.py "{where}" "{parts[0]}" 84') + ". 두 단지를 견주려면 각각 진단한 뒤 리포트에 같이 넣으면 돼요"}
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
             "did_you_mean": [n for n, _ in cands],
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
