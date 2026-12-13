@@ -1960,5 +1960,11 @@ check("R133 청약 인천 옛 구 → 새 구", addr_match("인천 서구", "인
       and not addr_match("서구", "인천광역시 서해구 청라동") and not addr_match("광주광역시", "경기도 광주시 탄벌동"))
 check("R133 '광주' 섞임 안내", _sb.mixed_gwangju_note("광주", [{"addr": "경기도 광주시 x"}, {"addr": "전남광주통합특별시 북구 y"}])
       and not _sb.mixed_gwangju_note("광주", [{"addr": "경기도 광주시 x"}]) and not _sb.mixed_gwangju_note("경기 광주", [{"addr": "경기도 광주시 x"}, {"addr": "전남광주통합특별시 북구"}]))
+# R134: 대화 품질 - 정책대출(신생아 특례)·경매는 범위 밖 안내, 조건표 숫자 금지
+_sit134 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_sk134 = (_root / "SKILL.md").read_text(encoding="utf-8")
+check("R134 정책대출 범위 밖(조건표·자격 단정 금지)", "**정책대출(신생아 특례" in _sit134 and "자격을 단정하지도 않는다" in _sit134 and "nhuf.molit.go.kr" in _sit134)
+check("R134 경매 범위 밖", "**경매**" in _sit134 and "권리분석" in _sit134)
+check("R134 SKILL 범위 밖·트리거", "정책대출·경매" in _sk134 and "신생아 특례" in _sk134 and "경매 어때" in _sk134)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
