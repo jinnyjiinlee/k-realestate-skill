@@ -2104,5 +2104,11 @@ check("R148 빠른 시작 다시 받기 → 업데이트", "「already exists」
 _sit148 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
 check("R148 README 상황별 안내가 situations에 있는 것만", "**상황별 안내**" in _rd148 and all(k in _sit148 for k in ("## 갈아타기", "## 갭투자", "## 부모님 도움(증여)", "## 전세 만기", "## 재건축", "## 가족 의견", "**가계약이 깨짐**")))
 
+# R149 용어: 거래신고·해제 신고(30일, 제3조의2)가 용어·타임라인에 같이, 생애최초 6억과 가격별 상한 관계
+_gt149 = open("k-realestate/rules/glossary.md", encoding="utf-8").read()
+_ct149 = open("k-realestate/rules/contract_timeline.md", encoding="utf-8").read()
+check("R149 거래신고 용어(30일·해제 신고·제3조의2)", "**부동산 거래신고 (실거래 신고)**" in _gt149 and "제3조의2" in _gt149 and "해제가 확정된 날부터 30일" in _gt149)
+check("R149 타임라인 해제 신고 → 용어", "해제 확정일부터 30일" in _ct149 and "「부동산 거래신고」" in _ct149)
+check("R149 생애최초 6억 + 가격별 상한", "15억 넘는 집은 아래 「가격별 대출 상한」(4억·2억)이 먼저 걸린다" in _gt149)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
