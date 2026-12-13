@@ -1573,5 +1573,13 @@ with _tf.TemporaryDirectory() as _h102:
     check("R102 부양가족 99명 거절", _r.returncode == 2 and "0~20명" in _r.stderr)
 check("R102 doctor 지난 금리는 표시", "지난번에 받아 둔 값" in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
 
+_sit103 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R103 가격 있는 필요 현금은 cash_needed까지", "사용자가 물은 건 집값까지 합친 현금" in _sit103 and "`cash_needed`를 나란히" in _sit103)
+check("R103 갭투자 그 밖 수도권은 주담대 없이", "「그 밖의 규제지역」 칸을 만들지 않는다" in _sit103 and "주담대 없이 전세금과 내 돈으로만" in _sit103)
+_lr103 = _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+check("R103 규제지역=허가구역 목록 일치", all(k in _lr103["regulated_note"] and k in _lr103["land_permit_note"] for k in ("서울 전역", "경기 12곳", "동탄", "기흥", "구리")))
+
+check("R103 brokerage_cap 6억=264만(상한, 부가세 포함)", budget.brokerage_fee(60000) == 264 and '"brokerage_cap"' in (_root / "scripts" / "budget.py").read_text(encoding="utf-8") and "brokerage_cap" in skill and "brokerage_cap" in _readme)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
