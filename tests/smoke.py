@@ -1943,5 +1943,9 @@ check("R131 갈아타기 빚 탓 max 0 → 일반 현금 안내 대신", _r131["
 check("R131 고성 두 곳 이름", budget.resolve_region("고성")[1] == "경상남도 고성군·강원특별자치도 고성군")
 _r = _sp.run([sys.executable, "find.py", "--max", "9억", "--areas", "노원구", "--min-ratio", "1.5"], cwd=_scripts, capture_output=True, text=True)
 check("R131 find --min-ratio 1.5 → 헷갈려요(못 읽었어요 X)", "헷갈려요" in _r.stderr and "못 읽었어요" not in _r.stderr)
+# R132 대출·세금 규칙 최신성: 용어 사전의 위험가중치 대상이 loan_rules bank_capital_note와 같게(3주택은 새 대출만)
+_g132 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**은행 위험가중치 상향")[1].split("\n\n")[0]
+check("R132 용어 위험가중치 3주택·새 대출만", "3주택" in budget.R["bank_capital_note"] and "3주택" in _g132 and "새 대출에만" in _g132)
+check("R132 규칙 출처 중복 없음·12-10 발표 출처", len(set(budget.R["sources"])) == len(budget.R["sources"]) and any("2026/12/10" in u or "20261210" in u for u in budget.R["sources"]))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
