@@ -2671,5 +2671,11 @@ _h231b = render(_m231b)
 check("R231 비교표 3열 모바일 라벨폭·금액 안 끊김", '<table class="cmp n3">' in _h231b and '.cmp.n3 th:first-child' in _h231b
       and '<td><span class="nw">25억 5,000만</span></td>' in _html and '<table class="cmp">' in _html)
 
+# R233 용어·원칙: 청약통장 1순위 조건·납입 인정액, 방공제 기준 개정일, 확정일자 전월세 신고
+_gl233 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R233 청약통장 1순위·인정액", "**청약통장 / 1순위 / 경쟁률**" in _gl233 and "25만 원까지만 인정" in _gl233
+      and "투기과열지구 2년" in _gl233 and "competition_rank1" in _gl233)
+check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고(군 지역 빼고" in _gl233)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
