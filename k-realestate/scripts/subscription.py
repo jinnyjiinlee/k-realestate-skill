@@ -69,9 +69,10 @@ def rank1_rates(rows, counts=None):
 SMALL_SUPPLY = 5   # 공급이 이 세대수 이하인 주택형은 몇 명만 넣어도 경쟁률이 크게 보인다
 
 def small_supply_note(rows, counts=None):
-    """공급이 몇 세대뿐인 주택형: '74A 1세대'처럼 경쟁률을 부풀려 읽지 않게 한 줄. 없으면 None."""
-    _, sup = counts or rank1_counts(rows)
-    few = [f"{t} {int(n)}세대" for t, n in sup.items() if 0 < n <= SMALL_SUPPLY]
+    """공급이 몇 세대뿐인데 경쟁률이 1 이상인 주택형: '74A 1세대'처럼 경쟁률을 부풀려 읽지 않게 한 줄. 없으면 None.
+    미달(1 미만)인 주택형은 부풀려 보일 게 없어서 넣지 않는다(미달 안내에 따로 나온다)."""
+    req, sup = counts or rank1_counts(rows)
+    few = [f"{t} {int(n)}세대" for t, n in sup.items() if 0 < n <= SMALL_SUPPLY and req.get(t, 0) >= n]
     return (f"{', '.join(few)}는 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. 동네 수요는 공급이 많은 주택형 경쟁률로 보세요"
             if few else None)
 
@@ -80,19 +81,24 @@ def competition_note(rank1_date, today):
     if rank1_date and rank1_date >= today: return f"1순위 접수({rank1_date}) 전이라 경쟁률이 아직 없어요"
     return "이 공고는 청약홈 경쟁률 자료에 없어요(공공분양 등). 공고 url의 청약홈 페이지에서 확인해 주세요"
 
-def undersubscribed_note(rates):
-    """1순위 해당지역 경쟁률이 1 미만(미달)인 주택형 안내 한 줄. 0.07을 '7대 1'로 잘못 읽지 않게. 없으면 None."""
+def undersubscribed_note(rates, sup=None):
+    """1순위 해당지역 경쟁률이 1 미만(미달)인 주택형 안내 한 줄. 0.07을 '7대 1'로 잘못 읽지 않게. 없으면 None.
+    미달 주택형이 공급의 절반 이상이면(sup 없으면 주택형 수로) 단지 전체 인기가 낮았다고, 아니면 그 주택형만이라고 말한다."""
     low = [t for t, v in rates.items() if v < 1]
     if not low: return None
-    who = "모든 주택형" if len(low) == len(rates) else "·".join(low) + " 주택형"
-    return (f"{who}은 1순위 해당지역에서 미달이에요(경쟁률 1 미만 = 신청이 공급보다 적음). "
-            "남은 물량은 기타지역·2순위·무순위로 넘어가요. 인기가 낮았던 단지라 입주 때 시세를 따로 확인해 보세요")
+    who = "모든 주택형이" if len(low) == len(rates) else "·".join(low) + " 주택형은"
+    share = (sum(sup.get(t, 0) for t in low) / (sum(sup.get(t, 0) for t in rates) or 1) if sup else len(low) / len(rates))
+    tail = ("인기가 낮았던 단지라 입주 때 시세를 따로 확인해 보세요" if share >= 0.5 else
+            "단지 전체로는 공급 절반 넘게 1순위에서 찼어요. 미달 주택형을 노린다면 입주 때 시세를 따로 확인해 보세요")
+    return (f"{who} 1순위 해당지역에서 미달이에요(경쟁률 1 미만 = 신청이 공급보다 적음). "
+            f"남은 물량은 기타지역·2순위·무순위로 넘어가요. {tail}")
 
 def competition(pblanc_no):
-    """→ (주택형별 1순위 경쟁률, 공급이 아주 적은 주택형 안내 또는 None)"""
+    """→ (주택형별 1순위 경쟁률, 공급이 아주 적은 주택형 안내 또는 None, 미달 안내 또는 None)"""
     rows = _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1)
-    counts = rank1_counts(rows)   # 경쟁률·공급 안내가 같은 집계를 쓴다(두 번 세지 않게)
-    return rank1_rates(rows, counts), small_supply_note(rows, counts)
+    counts = rank1_counts(rows)   # 경쟁률·공급·미달 안내가 같은 집계를 쓴다(두 번 세지 않게)
+    rates = rank1_rates(rows, counts)
+    return rates, small_supply_note(rows, counts), undersubscribed_note(rates, counts[1])
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
@@ -103,9 +109,9 @@ if __name__ == "__main__":
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
     for n in out[:10]:
-        n["competition_rank1"], small = competition(n["no"])
+        n["competition_rank1"], small, under = competition(n["no"])
         if small: n["small_supply_note"] = small
-        if under := undersubscribed_note(n["competition_rank1"]): n["undersubscribed_note"] = under
+        if under: n["undersubscribed_note"] = under
         if not n["competition_rank1"]: n["competition_note"] = competition_note(n.get("rank1"), today)
     if not out:
         note = f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"

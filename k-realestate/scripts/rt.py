@@ -170,22 +170,27 @@ def is_unusual(price, ref):
 PEAK_LONE_GAP = 0.15   # 둘레 시세보다 15% 넘게 비싸면 혼자 튄 거래로 본다(같은 단지 층 차이는 보통 10% 안)
 
 def peak_deal(brk):
-    """중개거래에서 최고가 거래 → (거래, 뺀 거래들). 앞뒤 3개월 다른 거래(4건+)의 중위보다도, 그 뒤 3개월 거래(3건+)의
-    중위보다도 15% 넘게 비싼 거래(꼭대기층·특수 평면 등)는 빼고 고른다. 빼지 않으면 시세가 꾸준히 올라도
-    「최고가 대비 -19%」처럼 보인다(대구 수성효성해링턴 84㎡: 시세 6.3억대인데 29층 7.4~7.8억이 해마다 1~2건).
+    """중개거래에서 최고가 거래 → (거래, 뺀 거래들, 확인 대기로 뺀 거래들). 앞뒤 3개월 다른 거래(4건+)의 중위보다도,
+    그 뒤 3개월 거래(3건+)의 중위보다도 15% 넘게 비싼 거래(꼭대기층·특수 평면 등)는 빼고 고른다. 빼지 않으면 시세가
+    꾸준히 올라도 「최고가 대비 -19%」처럼 보인다(대구 수성효성해링턴 84㎡: 시세 6.3억대인데 29층 7.4~7.8억이 해마다 1~2건).
     뒤 거래까지 보는 건 오르는 장의 진짜 신고가를 지키려고(성동 신금호파크자이 2025-09~10: 뒤 거래가 따라 오름).
-    마지막 거래처럼 뒤 거래가 적으면 빼지 않는다."""
+    마지막 거래처럼 뒤 거래가 적어 판단이 안 되면, 앞뒤 3개월 거래(3건+) 중위보다 20%(특이 거래 기준) 넘게 비쌀 때만
+    「확인 대기」로 뺀다(세종 한뜰마을6단지 84㎡ 2026-11 32층 11.1억: 시세 8.9억인데 「최고가 대비 -19.8%」로 보였음)."""
     srt = sorted(brk, key=deal_order)
     mon = lambda r: int(r["dealYear"]) * 12 + int(r["dealMonth"])
-    keep, skipped = [], []
+    keep, skipped, pending = [], [], []
     for i, r in enumerate(srt):
         p, m = deal_price(r), mon(r)
         around = [deal_price(x) for j, x in enumerate(srt) if j != i and abs(mon(x) - m) <= 3]
         after = [deal_price(x) for x in srt[i + 1:] if mon(x) - m <= 3]
-        lone = (len(around) >= 4 and len(after) >= 3 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
-                and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
-        (skipped if lone else keep).append(r)
-    return (max(keep, key=deal_price) if keep else None), skipped
+        if len(after) >= 3:
+            lone = (len(around) >= 4 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
+                    and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
+            (skipped if lone else keep).append(r)
+        else:
+            wait = len(around) >= 3 and p > statistics.median(around) * (1 + UNUSUAL_GAP)
+            (pending if wait else keep).append(r)
+    return (max(keep, key=deal_price) if keep else None), skipped, pending
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 

@@ -1007,7 +1007,7 @@ check("R58 트리거 감시 빼 줘", "감시 빼 줘" in _s58.split("---")[1])
 # R59 스크립트 정확성: 혼자 튄 비싼 거래(꼭대기층 등)는 최고가에서 빼고, 오르는 장의 진짜 신고가는 지킨다 · analyze --size
 _mk59 = lambda ym, d, p: {"ym": ym, "dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": str(d), "dealAmount": f"{p:,}", "dealingGbn": "중개거래", "excluUseAr": "84.97"}
 _flat59 = [_mk59(f"2025{m:02d}", d, 60000 + d * 100) for m in range(1, 12) for d in (5, 20)]
-_top59, _skip59 = _rt.peak_deal(_flat59 + [_mk59("202506", 25, 78000), _mk59("202506", 26, 76000)])
+_top59, _skip59, _ = _rt.peak_deal(_flat59 + [_mk59("202506", 25, 78000), _mk59("202506", 26, 76000)])
 check("R59 꼭대기층 튀는 거래 2건은 최고가에서 뺌", _rt.deal_price(_top59) == 62000 and len(_skip59) == 2)
 _rise59 = [_mk59(f"2025{m:02d}", 5, 60000 + m * 3000) for m in range(1, 13)] + [_mk59("202512", 20, 100000)]
 check("R59 오르는 장·마지막 거래는 그대로 최고가", _rt.deal_price(_rt.peak_deal(_rise59)[0]) == 100000 and not _rt.peak_deal(_rise59)[1])
@@ -1032,7 +1032,7 @@ _a61 = ns(years=40); _n61 = budget.cap_term(_a61)
 check("R61 서울 만기 40년 → 30년", _a61.years == 30 and "30년" in (_n61 or ""))
 _b61 = ns(years=40, region="26350")
 check("R61 지방 만기 40년 그대로", budget.cap_term(_b61) is None and _b61.years == 40 and budget.cap_term(ns(years=40, region="")) is None)
-check("R61 청약 미달 안내", "모든 주택형" in (_sb.undersubscribed_note({"84A": 0.07, "84B": 0.5}) or "")
+check("R61 청약 미달 안내", "모든 주택형이" in (_sb.undersubscribed_note({"84A": 0.07, "84B": 0.5}) or "")
       and "84B 주택형" in (_sb.undersubscribed_note({"84A": 3.2, "84B": 0.5}) or "") and _sb.undersubscribed_note({"84A": 1.2}) is None)
 check("R61 SKILL years_note·undersubscribed_note", all(w in _skill60 for w in ("years_note", "undersubscribed_note")))
 # R62 대화 품질: 단지 없는 동네 시세 질문에 손으로 만든 범위·중간값 금지, 갈아타기 지역 모호
@@ -1142,5 +1142,22 @@ check("R70 HTML 태그 규칙이 면책 줄과 분리", "1회\n- 대화 답장�
 check("R70 트리거 호가·월세·신혼부부", all(w in _s70.split("---")[1] for w in ("호가", "월세 사는데", "신혼부부")))
 check("R70 어색한 「3~5만 (하나씩)」 없음", "3~5만 (" not in _s70)
 
+# R71 스크립트 정확성: 뒤 거래가 없는 튀는 최근 거래는 확인 대기로 최고가에서 빼기 · 청약 공급 적은 미달 주택형 · 일부 미달 문구
+_mk71 = lambda ym, d, p, f=10: {**_mk59(ym, d, p), "floor": f}
+_sj71 = [_mk71("202604", 13, 95000), _mk71("202604", 18, 84000), _mk71("202605", 26, 91500), _mk71("202606", 3, 87500),
+         _mk71("202609", 12, 90000), _mk71("202610", 3, 78500), _mk71("202610", 10, 89000), _mk71("202611", 21, 111000, 32)]
+_t71, _l71, _w71 = _rt.peak_deal(_sj71)
+check("R71 튀는 마지막 거래는 확인 대기로 뺌", _rt.deal_price(_t71) == 95000 and not _l71 and len(_w71) == 1)
+check("R71 오르는 장 마지막 신고가는 그대로", not _rt.peak_deal(_rise59)[2])
+_pb71 = _an.price_block(_sj71, [f"2026{m:02d}" for m in range(12, 0, -1)])
+check("R71 analyze 최고가·peak_note 확인 대기", _pb71["peak"] == 95000 and "11.1억" in _pb71.get("peak_note", "")
+      and "뒤 거래" in _pb71["peak_note"] and _pb71["from_peak_pct"] > -10)
+_s71 = _wt.summary_line({"area": "세종", "apt": "A", "size": 84}, _sj71)
+check("R71 watch summary 확인 대기", "최고가 9.50억" in _s71 and "확인 전" in _s71)
+_cr71 = [_c49("084.98A", 400, 30), _c49("158.9D", 1, 1), _c49("162.5C", 4, 1)]
+check("R71 미달 소형 주택형은 공급 적음 안내에서 뺌", "158D 1세대" in _sb.small_supply_note(_cr71) and "162C" not in _sb.small_supply_note(_cr71))
+_u71 = _sb.undersubscribed_note({"49A": 0.5, "59A": 1.6}, {"49A": 10, "59A": 30})
+check("R71 일부 미달은 단지 전체 인기 낮음이라고 안 함", "49A 주택형은" in _u71 and "인기가 낮았던 단지" not in _u71)
+check("R71 대부분 미달은 단지 인기 낮음", "인기가 낮았던 단지" in _sb.undersubscribed_note({"49A": 0.5, "59A": 1.6}, {"49A": 30, "59A": 10}))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

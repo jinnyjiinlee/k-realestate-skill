@@ -54,7 +54,7 @@ def price_block(rows, ms):
     recent = p(recent_rows)
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
     ago = (p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
-    peak, lone = peak_deal(brk)
+    peak, lone, wait = peak_deal(brk)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
     ref = p(brk6) if len(brk6) >= 3 else recent
@@ -63,12 +63,21 @@ def price_block(rows, ms):
             "peak": deal_price(peak) if peak else None,
             "peak_when": deal_ym(peak) if peak else None,
             "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
-            **({"peak_note": f"앞뒤 시세보다 15% 넘게 비싼 거래 {len(lone)}건(가장 비싼 {max(map(deal_price, lone)) / 10000:g}억, "
-                             f"{deal_ym(max(lone, key=deal_price))})은 꼭대기층·특수 평면일 수 있어 최고가에서 뺐어요"} if lone else {}),
+            **({"peak_note": peak_note(lone, wait)} if lone or wait else {}),
             "last_deals": [{"when": deal_date(r),
                             "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
                             **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}
                            for r in newest(rows)[:8]]}
+
+def peak_note(lone, wait):
+    """최고가에서 뺀 거래 안내 한 줄: 앞뒤보다 혼자 튄 거래(lone)와 뒤 거래가 아직 없어 판단을 미룬 최근 거래(wait)."""
+    top = lambda rs: max(rs, key=deal_price)
+    say = lambda r: f"{deal_price(r) / 10000:g}억, {deal_ym(r)}"
+    parts = []
+    if lone: parts.append(f"앞뒤 시세보다 15% 넘게 비싼 거래 {len(lone)}건(가장 비싼 {say(top(lone))})은 꼭대기층·특수 평면일 수 있어 최고가에서 뺐어요")
+    if wait: parts.append(f"최근 거래 {len(wait)}건({say(top(wait))})은 둘레 시세보다 20% 넘게 비싼데 뒤 거래가 아직 적어서, "
+                          "확인될 때까지 최고가에서 뺐어요. 다음 거래가 비슷하게 나오면 진짜 신고가예요")
+    return ". ".join(parts)
 
 def monthly_series(rows, ms):
     """월별 중개거래 중위가(오래된 달 → 최근). 거래 없는 달은 None."""
