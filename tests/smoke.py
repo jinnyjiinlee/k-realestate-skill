@@ -1581,5 +1581,31 @@ check("R103 규제지역=허가구역 목록 일치", all(k in _lr103["regulated
 
 check("R103 brokerage_cap 6억=264만(상한, 부가세 포함)", budget.brokerage_fee(60000) == 264 and '"brokerage_cap"' in (_root / "scripts" / "budget.py").read_text(encoding="utf-8") and "brokerage_cap" in skill and "brokerage_cap" in _readme)
 
+# R104 코드 품질: 한 실행 안 같은 달 다시 안 읽기·오류는 기억 안 함·watch/budget 도우미
+_calls104 = []
+def _fake104(kind, code, ym):
+    _calls104.append(ym)
+    if code == "ERR": raise SystemExit("끊김")
+    return [{"aptNm": "가", "ym": ym}]
+_of104 = _rt.fetch; _rt.fetch = _fake104
+try:
+    _rt.collect("trade", "R104", 12); _n12 = len(_calls104)
+    _rows104 = _rt.collect("trade", "R104", 36)
+    _err104 = 0
+    for _ in range(2):
+        try: _rt.collect("trade", "ERR", 1)
+        except SystemExit: _err104 += 1
+finally: _rt.fetch = _of104; [_rt._FETCHED.pop(k) for k in list(_rt._FETCHED) if k[1] in ("R104", "ERR")]
+check("R104 12개월 뒤 36개월은 새 24달만 받음", _n12 == 12 and len(_calls104) == 36 + 2 and len(_rows104) == 36)
+check("R104 받다 실패한 달은 기억 안 하고 다시 시도", _err104 == 2 and _calls104[-2:] == _calls104[-1:] * 2)
+check("R104 watch 억 표기 이름 분리(eok_dec)", _wt.eok_dec(153800) == "15.38억" and not hasattr(_wt, "eok"))
+_b104 = [{"dealYear": "2026", "dealMonth": m, "dealDay": "1", "ym": f"20260{m}", "dealingGbn": g} for m, g in (("3", "중개거래"), ("1", "중개거래"), ("2", "직거래"))]
+check("R104 brokered = 중개거래만 날짜순", [r["dealMonth"] for r in _wt.brokered(_b104)] == ["1", "3"])
+check("R104 is_tight = 수도권 또는 규제지역", budget.is_tight("11440") and budget.is_tight("41220") and not budget.is_tight("48123"))
+_a104 = types.SimpleNamespace(cash=30000, income=9000, debt_yearly=0, region="11440", first=False, price=90000, rate=4.0, years=30,
+                              sell_price=None, sell_loan=None)
+check("R104 price_check 키가 report에 그대로", set(budget.price_check(_a104, "11440")) <= set(budget.report(_a104, "마포구"))
+      and "cash_needed" in budget.report(_a104, "마포구"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -106,16 +106,20 @@ def sale_plan(sell_price, sell_loan, other_cash):
                        "모자란 돈은 다른 현금(--cash)에서 뺐어요. 매도가나 남은 대출이 맞는지 다시 확인해 주세요")
     return out
 
+def is_tight(code):
+    """수도권이거나 규제지역: 가격별 상한·스트레스 금리·30년 만기 상한이 붙는 곳."""
+    return is_regulated(code) or is_capital(code)
+
 def loan_limit(price, a):
     code = a.region or "00000"
-    reg, cap = is_regulated(code), is_capital(code)
-    if a.first: ltv = R["ltv"]["first_home"] if (reg or cap) else R["ltv"]["first_home_noncapital"]
+    reg, tight = is_regulated(code), is_tight(code)
+    if a.first: ltv = R["ltv"]["first_home"] if tight else R["ltv"]["first_home_noncapital"]
     else: ltv = R["ltv"]["regulated" if reg else "non_regulated"]
     limits = {"LTV": price * ltv}
-    if reg or cap:
+    if tight:
         limits["가격별 상한"] = next(c for lim, c in R["cap_by_price_capital_or_regulated"] if price <= lim)
         if a.first: limits["생애최초 상한"] = R["cap_first_home_capital"]
-    stress = R["stress_add_pct"]["capital_or_regulated" if (reg or cap) else "other"]
+    stress = R["stress_add_pct"]["capital_or_regulated" if tight else "other"]
     limits["DSR(스트레스 +%.2f%%p)" % stress] = max_principal_by_dsr(a.income, a.debt_yearly, a.rate + stress, a.years)
     binding = min(limits, key=limits.get)
     return round(limits[binding]), binding, {k: round(v) for k, v in limits.items()}, reg
@@ -131,6 +135,26 @@ def max_price(a):
 
 # 인구감소지역(행정안전부 89곳)이 한 곳도 없는 시·도: 서울·광주·울산·세종·제주. 여기선 300만 원 안내가 헛말이라 뺀다
 NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
+
+def price_check(a, code):
+    """--price를 넣었을 때: 그 집값의 대출 한도·취득세·필요 현금·월 상환액·안내(dict, report에 합친다)."""
+    loan, binding, limits, reg = loan_limit(a.price, a)
+    acq = acq_detail(a.price, first=a.first)
+    need = a.price + acq["합계"]
+    borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
+    out = {"price": round(a.price), "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
+           "acq_cost": acq["합계"], "acq_breakdown": acq, "brokerage_cap": brokerage_fee(a.price),
+           "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
+           "shortfall": max(0, round(need - loan - a.cash)),
+           "borrow": round(borrow), "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
+           "land_permit": R["land_permit_note"] if reg else None}
+    if a.first and a.price <= RELIEF_PRICE_MAX:
+        out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "
+                                  + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
+                                  + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
+    if bank_note := risk_weight_note(a.price, borrow, a):
+        out["bank_note"] = bank_note
+    return out
 
 def report(a, region_name=""):
     """예산 진단 결과(dict). a는 바꾸지 않는다(갈아타기면 매도 후 현금으로 계산한 사본을 쓴다)."""
@@ -150,23 +174,7 @@ def report(a, region_name=""):
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
     if out["max_price"] == 0:
         out["note"] = "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
-    if a.price:
-        loan, binding, limits, reg = loan_limit(a.price, a)
-        acq = acq_detail(a.price, first=a.first)
-        need = a.price + acq["합계"]
-        borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
-        out.update({"price": round(a.price), "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
-                    "acq_cost": acq["합계"], "acq_breakdown": acq, "brokerage_cap": brokerage_fee(a.price),
-                    "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
-                    "shortfall": max(0, round(need - loan - a.cash)),
-                    "borrow": round(borrow), "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
-                    "land_permit": R["land_permit_note"] if reg else None})
-        if a.first and a.price <= RELIEF_PRICE_MAX:
-            out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "
-                                      + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
-                                      + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
-        if bank_note := risk_weight_note(a.price, borrow, a):
-            out["bank_note"] = bank_note
+    if a.price: out.update(price_check(a, code))
     return out
 
 # 이보다 작으면 만원 단위를 억·천만 원으로 착각한 입력으로 본다(--cash 3 = 3만 원, --income 6 = 연 6만 원)
@@ -194,7 +202,7 @@ def cap_term(a):
     """수도권·규제지역 주담대 만기는 30년까지(금융위 6·27 대책, 2025-06-28 시행). 넘게 넣으면 30년으로 줄이고 안내 한 줄."""
     cap = R["max_term_years_capital_or_regulated"]
     code = a.region or ""
-    if not code or a.years <= cap or not (is_regulated(code) or is_capital(code)): return None
+    if not code or a.years <= cap or not is_tight(code): return None
     asked, a.years = a.years, cap
     return (f"수도권·규제지역은 주담대 만기가 최대 {cap}년이라(2025년 6·27 대책) "
             f"넣은 대출 기간 {asked}년 대신 {cap}년으로 계산했어요")

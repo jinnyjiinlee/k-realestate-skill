@@ -227,10 +227,18 @@ def fetch(kind, sgg_code, ym):
         if not got or len(items) >= int(body.get("totalCount", 0)): return items
         page += 1
 
+_FETCHED = {}   # 한 번 실행 안에서 받은 달: 단지 찾기(12개월)와 진단(36개월)·watch 여러 단지가 같은 달을 다시 읽지 않게
+
+def fetch_once(kind, sgg_code, ym):
+    """fetch와 같지만 이번 실행에서 이미 받은 달이면 그대로 돌려준다(오류는 기억하지 않아 다음에 다시 시도)."""
+    key = (kind, sgg_code, ym)
+    if key not in _FETCHED: _FETCHED[key] = fetch(kind, sgg_code, ym)
+    return _FETCHED[key]
+
 def collect(kind, sgg_code, n_months):
     rows = []
     for ym in months_back(n_months):
-        for it in fetch(kind, sgg_code, ym):
+        for it in fetch_once(kind, sgg_code, ym):
             it["ym"] = ym
             rows.append(it)
     return rows

@@ -157,12 +157,18 @@ def snap_size(rows, size):
     area, _ = pick_area(rows, size)
     return area if abs(area - size) <= SAME_SIZE_M2 else size
 
+def brokered(rows):
+    """중개거래만 날짜순(오래된 것 → 최근). market·peak_deal에 넘기는 꼴."""
+    return sorted(broker_rows(rows), key=deal_order)
+
 def market(brk):
     """중개거래(오래된 것 → 최근)로 (최고가, 최근 5건 중위). 최근 5건은 날짜 기준(값 상위 5건 아님)."""
     peak = max(map(deal_price, brk), default=0)
     return peak, med_won([deal_price(r) for r in brk[-5:]]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
 
-def eok(v): return f"{v / 10000:.2f}억"
+def eok_dec(v):
+    """만원 → 소수 둘째 자리 억(15.38억). 한 줄 요약·알림용(리포트의 report.eok는 「15억 3,800만」)."""
+    return f"{v / 10000:.2f}억"
 
 def jeonse_of(code, rows, mine, ref):
     """summary용 전세: analyze와 같은 jeonse_block(최근 6개월 순수 전세 중위, 같은 동·같은 평형, 단지 번호도 봄).
@@ -177,7 +183,7 @@ def jeonse_text(j):
     """전세 한 토막: ' · 전세 5.20억(전세가율 56.5%, 최근 6개월 4건)'. 이 평형 전세 신고가 없으면 그렇다고."""
     if not j: return ""
     if not j.get("jeonse_median"): return " · 최근 6개월 이 평형 전세(월세 0) 신고 없음"
-    return f' · 전세 {eok(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건)'
+    return f' · 전세 {eok_dec(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건)'
 
 def peak_skip_text(lone, wait):
     """최고가에서 뺀 거래 안내를 괄호 하나로: '(앞뒤 시세보다 15% 넘게 비싼 1건, 뒤 거래로 확인 전인 튀는 최근 거래 1건 뺌)'."""
@@ -190,17 +196,17 @@ def summary_line(item, mine, jeonse=None):
     · 전세(jeonse = jeonse_block 결과, 없으면 생략)."""
     t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
     head = f'- {label(item)}' + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
-    brk = sorted(broker_rows(mine), key=deal_order)
+    brk = brokered(mine)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
     _, ref = market(brk)
     top, lone, wait = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
     peak, last = deal_price(top), brk[-1]
     gap = (ref / peak - 1) * 100
-    return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
+    return (head + f'최근 시세 {eok_dec(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok_dec(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             peak_skip_text(lone, wait) +
-            f' · 마지막 거래 {deal_date(last)} {eok(deal_price(last))}'
+            f' · 마지막 거래 {deal_date(last)} {eok_dec(deal_price(last))}'
             + ("(시세와 20% 넘게 차이 나는 특이 거래)" if is_unusual(deal_price(last), ref) else "") +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
             + jeonse_text(jeonse))
@@ -210,14 +216,14 @@ def check(item, seen, mine=None):
     if mine is None: mine = complex_deals(item)
     old = [r for r in mine if deal_key(r) in seen]
     new = [r for r in mine if deal_key(r) not in seen]
-    peak, ref = market(sorted(broker_rows(old), key=deal_order))
+    peak, ref = market(brokered(old))
     msgs = []
     for r in sorted(new, key=deal_order):
         when = deal_date(r)   # analyze last_deals와 같은 꼴(2026.09.21)
         tag = tag_of(r, peak, ref)
         if not is_direct(r): peak = max(peak, deal_price(r))   # 새 거래끼리도 순서대로 신고가를 따진다
         msgs.append(f'[{tag}] {apt_name(r)} {area_type(r)}㎡ {r["floor"]}층 '
-                    f'{eok(deal_price(r))} ({when})' +
+                    f'{eok_dec(deal_price(r))} ({when})' +
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
@@ -235,7 +241,7 @@ def cmd_summary(items):
         try:
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
-            _, ref = market(sorted(broker_rows(mine), key=deal_order))
+            _, ref = market(brokered(mine))
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
         except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
         except SystemExit as e: print(stopped_line(items, i, e)); return 1
