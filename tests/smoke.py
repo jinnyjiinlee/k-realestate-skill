@@ -1054,8 +1054,8 @@ with _tf.TemporaryDirectory() as _d:
     check("R54 report 출력에 폴더 → 파일 이름 안내", _r.returncode != 0 and "파일 이름까지" in _r.stderr)
 # R55: 대화 품질 - 예고 첫 문장 금지, 현금·소득 전 대출표 금지, 외국인 토허 실거주(날짜는 공고로), 빌라 감정가 대출
 _sit55 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
-check("R55 예고 첫 문장 금지", "계산을 마쳐 정리할게요" in skill and "첫 문장부터 결론" in skill)
-check("R55 후보 있어도 현금·소득 전엔 대출표 안 만듦", "대출·필요 현금 표는 답을 받은 뒤" in skill and "「모르겠어요」라고 했을 때만" in skill)
+check("R55 예고 첫 문장 금지", "작업 알림·예고 금지" in skill and "첫 문장부터 결론" in skill)
+check("R55 후보 있어도 현금·소득 전엔 대출표 안 만듦", "대출·필요 현금 표는 답 받은 뒤" in skill and "「모르겠어요」라고 했을 때만" in skill)
 check("R55 외국인 토허 4개월·2년, 날짜는 공고", "4개월 안에" in _sit55 and "2년 살아야" in _sit55 and "공고로 확인" in _sit55)
 check("R55 빌라 감정평가 대출", "감정평가로 대출" in _sit55)
 _ms55 = _rt.months_back(36)
@@ -2530,6 +2530,13 @@ _r181 = [{"dealAmount": "46,850", "dealYear": "2026", "dealMonth": "11", "dealDa
 _pn181 = _an181.peak_note(_r181, [])
 check("R181 peak_note 금액 「4억 6,850만」(소수 억 X)", "4억 6,850만, 2026.11" in _pn181 and "4.685억" not in _pn181)
 check("R181 report.eok = common.eok(한 곳)", eok is __import__("common").eok)
+
+# R182 두 단지 비교: 한쪽이 동네뿐이면 단지부터, 작업 알림 예시
+_sk182 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_si182 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R182 SKILL 두 단지 비교 → situations", "두 단지 비교(「A vs B」)" in _sk182 and "## 두 단지 비교(" in _si182)
+check("R182 동네뿐이면 스스로 골라 견주지 않기", "동네 대표로 견주지 않는다" in _si182 and "「다른 곳」" in _si182.split("## 두 단지 비교(")[1].split("## ")[0])
+check("R182 작업 알림 예시 「확인을 마쳤고」", "「확인을 마쳤고 정리해 드려요」" in _sk182)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
