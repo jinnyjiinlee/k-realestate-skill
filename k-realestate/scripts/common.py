@@ -49,6 +49,11 @@ API_NAMES = {"RTMSDataSvcAptTradeDev": "아파트 매매 실거래가 상세 자
 def key_error(url):
     """인증키가 거절됐을 때 사용자에게 보여줄 한 줄."""
     name = next((v for k, v in API_NAMES.items() if k in url), "해당 API")
+    try: n = len(service_key())
+    except SystemExit: n = 0
+    if 0 < n < 40:   # 끝이 잘린 키·「abc」 같은 자리표시: 활용신청보다 키 복사부터 (doctor 키 점검과 같은 기준)
+        return (f"공공데이터포털이 인증키를 받아주지 않았어요. 넣은 키가 {n}글자로 너무 짧아요(보통 60글자 넘어요). "
+                "data.go.kr 마이페이지 → 개인 API 인증키를 끝까지 다시 복사해 넣어 주세요")
     return (f"공공데이터포털이 인증키를 받아주지 않았어요. data.go.kr에서 「{name}」 활용신청을 했는지 확인해 주세요. "
             "신청 직후 1~2시간은 승인이 반영 안 될 수 있어요. 키는 마이페이지 → 개인 API 인증키에서 다시 복사해 넣으면 돼요")
 

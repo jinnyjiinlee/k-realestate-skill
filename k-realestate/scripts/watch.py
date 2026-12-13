@@ -10,7 +10,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
-import collections, difflib, json, sys, pathlib
+import collections, difflib, json, re, sys, pathlib
 from common import usage, split_lumped, josa, ro
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
@@ -42,6 +42,16 @@ def _write(path, text, what):
 def save_state(st):
     _write(STATE, json.dumps(st, ensure_ascii=False), "지난 확인 기준")
 
+def broken_hint(text):
+    """깨진 관심 목록 글자에서 단지 이름을 건져 「지우고 다시 add」 해도 잃지 않게 알려 준다."""
+    def field(blk, k):
+        m = re.search(rf'"{k}"\s*:\s*"?([^",}}]+)', blk)
+        return m.group(1).strip() if m else ""
+    names = list(dict.fromkeys(" ".join(filter(None, (field(b, "area"), field(b, "apt"), field(b, "size"))))
+                               for b in re.findall(r"\{[^{}]*\}", text) if field(b, "apt")))
+    if not names: return ""
+    return f". 지우기 전에 적어 두세요(지역 단지 전용㎡), 들어 있던 단지: {', '.join(names[:10])}" + (f" 외 {len(names) - 10}곳" if len(names) > 10 else "")
+
 def load_items():
     """관심 목록. 파일이 없으면 빈 목록, 모양이 깨졌으면 한 줄로 끝낸다."""
     broken = f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요"
@@ -49,6 +59,7 @@ def load_items():
     except UnicodeDecodeError: raise SystemExit(broken)
     except OSError:   # 권한·폴더: 지우라고 하면 목록을 잃으니 권한부터 보게 한다
         raise SystemExit(f"관심 목록 파일을 읽을 수 없어요: {CFG}. 파일 권한을 확인해 주세요(맥·리눅스: chmod 600 {CFG})")
+    broken += broken_hint(text)
     try: items = json.loads(text) if text.strip() else []   # 빈 파일은 빈 목록
     except ValueError: items = None
     if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):

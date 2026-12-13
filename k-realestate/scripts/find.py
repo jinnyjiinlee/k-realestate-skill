@@ -2,7 +2,7 @@
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12] [--since 2016]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
-import argparse, collections, datetime, itertools, json, statistics, sys
+import argparse, collections, datetime, itertools, json, math, re, statistics, sys
 from common import KoParser, count, eok, man, num, josa
 from analyze import parse_area, pyeong_big_hint, pyeong_small_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, province_name, province_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
@@ -47,8 +47,14 @@ def size_arg(s):
     try: return parse_area(s)
     except SystemExit as e: raise argparse.ArgumentTypeError(str(e))
 
+class MinAmount(float):
+    """--min-ratio에 비율 대신 금액(10억, 80000)을 넣은 것. check_args가 --max와 나눠 넣을 비율을 알려 준다."""
+
 def ratio_arg(s):
-    """argparse용 --min-ratio: 0.75, 75, 75% 모두 75%. 1.5처럼 1~10 사이 맨숫자는 1.5%인지 150%인지 애매해 거절한다."""
+    """argparse용 --min-ratio: 0.75, 75, 75% 모두 75%. 1.5처럼 1~10 사이 맨숫자는 1.5%인지 150%인지 애매해 거절한다.
+    「--min 10억」처럼 최소 금액을 넣었으면(억·천·만 또는 1000 이상 맨숫자) MinAmount로 돌려준다."""
+    t = str(s).replace(",", "").strip()
+    if "%" not in t and (re.search(r"[억천만원₩]", t) or re.fullmatch(r"\d{4,}(\.\d+)?", t)): return MinAmount(man(s))
     v = num(s)
     if "%" in str(s) or v >= 10: v /= 100
     elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'{josa(s, '은', '는')} {s}%인지 {v * 100:g}%인지 헷갈려요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
@@ -184,6 +190,12 @@ def check_args(a):
     if a.max < 1000:   # 1000만원 아래 아파트는 없다: 단위 실수(원·억 빠짐)로 보고 API를 부르지 않는다
         raise SystemExit(f"--max {a.max:g}(={a.max:g}만원)은 집값으로 너무 작아요. 금액은 만원 단위라 9억이면 --max 90000 또는 --max 9억으로 넣어 주세요")
     if not 10 <= a.size <= 300: raise SystemExit("--size(전용㎡)는 10~300 사이로 넣어 주세요. 예: --size 84")
+    if isinstance(a.min_ratio, MinAmount):   # --min 10억: 최소 금액을 비율로 바꿔 알려 준다
+        r = a.min_ratio / a.max
+        if r >= 1: raise SystemExit(f"--min-ratio에 넣은 {eok(a.min_ratio)}이 예산 --max({eok(a.max)}) 이상이에요. "
+                                    "--min-ratio는 금액이 아니라 예산의 몇 %부터 볼지예요. 예: --min-ratio 0.8 = 예산의 80~100% 단지")
+        raise SystemExit(f"--min-ratio는 금액이 아니라 예산의 몇 %부터 볼지예요. {eok(a.min_ratio)}부터 {eok(a.max)}까지 보려면 "
+                         f"--min-ratio {math.floor(r * 100)}%로 넣어 주세요")
     if not 0 <= a.min_ratio <= 1: raise SystemExit("--min-ratio는 0~1 사이(또는 75%처럼)로 넣어 주세요. 예: 0.75 = 예산의 75%~100% 단지")
     if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
 

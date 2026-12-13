@@ -169,7 +169,7 @@ check("R232 README 키 저장은 「키 복사했어」 뒤에만", "「키 복�
 import common as _cm
 check("키 오류 API 이름", "아파트 매매 실거래가 상세 자료" in _cm.key_error("https://x/RTMSDataSvcAptTradeDev/get"))
 def _deny(*a, **k): raise _ue.HTTPError("u", 403, "Forbidden", {}, None)
-_orig = _cm.urllib.request.urlopen; _cm.urllib.request.urlopen = _deny; _os.environ.setdefault("DATA_GO_KR_KEY", "x")
+_orig = _cm.urllib.request.urlopen; _cm.urllib.request.urlopen = _deny; _os.environ.setdefault("DATA_GO_KR_KEY", "x" * 64)
 try: _cm._get("https://x/ApplyhomeInfoDetailSvc/v1", {}); check("403은 친절한 한 줄", False)
 except SystemExit as e: check("403은 친절한 한 줄", "청약홈 분양정보" in str(e))
 finally: _cm.urllib.request.urlopen = _orig
@@ -3064,6 +3064,22 @@ _pr281 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
 _gl281 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R281 원칙에 ㎡당 추세 없음·region_trend", "㎡당" not in _pr281 and _pr281.count("region_trend.yoy_pct") >= 4)
 check("R281 1순위 2년 조정대상지역·추첨제", "투기과열지구·조정대상지역(청약과열지역) 2년" in _gl281 and "- 추첨제:" in _gl281)
+
+# R282 에러·예외: find --min 7억(금액) → 넣을 비율, 깨진 관심 목록 → 들어 있던 단지, 짧은 키 → 끝까지 복사
+_r = _run("find.py", "--max", "9억", "--areas", "마포구", "--min", "7억")
+check("R282 find --min 금액 → 비율 안내", _r.returncode != 0 and "--min-ratio 77%" in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("find.py", "--max", "90000", "--areas", "마포구", "--min-ratio", "100000")
+check("R282 find --min-ratio 예산보다 큰 금액", "이상이에요" in _r.stderr and "Traceback" not in _r.stderr)
+with _tf.TemporaryDirectory() as _h:
+    _cfg = pathlib.Path(_h) / ".config" / "k-realestate"; _cfg.mkdir(parents=True)
+    (_cfg / "watch.json").write_text('[{"area":"마포구","apt":"마포래미안푸르지오","size":84},{"area":"성남 분당","apt":"파크뷰","size":84,},]', encoding="utf-8")
+    _r = _run("watch.py", "list", home=_h)
+    check("R282 깨진 관심 목록 → 들어 있던 단지", "깨졌어요" in _r.stderr and "마포구 마포래미안푸르지오 84, 성남 분당 파크뷰 84" in _r.stderr)
+_oe282 = _os.environ.get("DATA_GO_KR_KEY"); _os.environ["DATA_GO_KR_KEY"] = "abc"
+try: check("R282 짧은 키 → 끝까지 복사", "3글자로 너무 짧아요" in _cm.key_error("https://x/RTMSDataSvcAptTradeDev/get"))
+finally:
+    if _oe282 is None: _os.environ.pop("DATA_GO_KR_KEY", None)
+    else: _os.environ["DATA_GO_KR_KEY"] = _oe282
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
