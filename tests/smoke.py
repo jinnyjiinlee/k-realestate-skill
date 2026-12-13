@@ -2677,7 +2677,7 @@ check("R231 비교표 3열 모바일 라벨폭·금액 안 끊김", '<table clas
 _gl233 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R233 청약통장 1순위·인정액", "**청약통장 / 1순위 / 경쟁률**" in _gl233 and "25만 원까지만 인정" in _gl233
       and "투기과열지구 2년" in _gl233 and "competition_rank1" in _gl233)
-check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고(군 지역 빼고" in _gl233)
+check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고(경기도 밖 도의 군 지역만 빼고" in _gl233)
 
 # R234 에러·예외: 분양 타입·전용 붙인 면적, 숫자 아닌 세 번째 칸, find 일부 지역 0건 안내
 check("R234 면적 84A·전용84·34py 읽기", [parse_area(x) for x in ("84A", "84B타입", "전용84", "전용 59㎡", "84형")] == [84, 84, 84, 59, 84]
@@ -2786,6 +2786,10 @@ check("R244 으로/로 조사", [w + _ro(w) for w in ("래미안", "센트레빌
 import watch as _w244
 _it244 = {"apt": "래미안"}
 check("R244 watch 합산 안내 조사", _w244.resolve_name(_it244, {"마포래미안푸르지오1단지", "마포래미안푸르지오2단지"}, []).startswith("'래미안'으로 마포래미안푸르지오1단지, 마포래미안푸르지오2단지를"))
+
+# R245 용어: 오피스텔 주택 수는 2020-08-12 이후 산 것만, 전월세 신고는 경기도 밖 도의 군만 빠짐
+_gl245 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**주택 수")[1].split("\n\n")[0]
+check("R245 오피스텔 주택 수 기준일", "그 전에 산 오피스텔은 세지 않는다" in _gl245 and "1억 원 이하 주택·오피스텔" in _gl245)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
