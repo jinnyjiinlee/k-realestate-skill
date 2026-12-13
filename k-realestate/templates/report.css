@@ -29,14 +29,17 @@ table{width:100%;border-collapse:collapse;margin-top:18px;font-size:14px}caption
 td{padding:7px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap}
 tr.bind td{font-weight:700}.deals td:nth-child(2),.deals td:nth-child(3){color:var(--sub);white-space:nowrap}.deals tr.direct td{color:var(--sub)}.deals{table-layout:fixed}.deals td:first-child{width:112px}.deals td:nth-child(2){width:60px}.deals td:nth-child(3){width:64px}
 tr.bind small{font-size:11px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:6px}
-.nw{white-space:nowrap}.note{font-size:13.5px;color:var(--warn);margin:10px 0 0}.muted{color:var(--sub);font-size:13px}
+.nw{white-space:nowrap}.sep{font-style:normal}.foot{font-size:12.5px;color:var(--sub);margin:6px 0 0}
+.bnotes{list-style:none;padding:0;margin:18px 0 0;font-size:13.5px;line-height:1.6;color:var(--sub)}.bnotes li{display:grid;grid-template-columns:88px 1fr;column-gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}.bnotes b{color:var(--warn);font-weight:700;font-size:12.5px}
+.note{font-size:13.5px;color:var(--warn);margin:10px 0 0}.muted{color:var(--sub);font-size:13px}
 .todo,.plain{padding-left:20px;font-size:15px}.todo li,.plain li{margin:4px 0}
 footer{border-top:1px solid var(--line);padding-top:20px;font-size:12.5px;color:var(--sub)}
 @media (max-width:560px){
   main{padding:36px 18px 56px}h2 small{display:block;margin:2px 0 0}h1{font-size:26px}h2{font-size:20px}.pick{font-size:19px}
   .cand header{display:block}.cand header .verdict{display:inline-block;margin-top:10px}
   .nums{grid-template-columns:1fr 1fr}.nums div:last-child:nth-child(odd){grid-column:1/-1}.nums b{font-size:19px}
-  .spark svg{height:110px}
+  .spark svg{height:110px}.spark figcaption>span>.nw{display:block}.spark .sep{display:none}
+  .bnotes li{grid-template-columns:1fr}.bnotes b{margin-bottom:2px}
 }
 @media print{main{padding:24px}section{break-inside:avoid}.cand{break-before:page}
   .cand .nums{grid-template-columns:repeat(5,1fr)}.nums div{padding:12px}.nums b{font-size:18px}

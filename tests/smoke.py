@@ -868,5 +868,16 @@ check("R50 재건축 상황 원칙 15번이 실제 총비용 원칙", "총비용
 check("R50 영어 질문 첫 질문 국적·환율 링크 금지", "첫 질문은 국적" in _sit50 and "링크는 붙이지 않는다" in _sit50 and "첫 질문은 **국적**" in skill)
 check("R50 SKILL 작업 과정 첫 문장 금지·재건축 포인터", "작업 과정을 알리는 첫 문장" in skill and "재건축 노리고 사기" in skill)
 
+# R51 결정 리포트 디자인: 한도 개수 맞춤·budget 안내 전부·괄호 묶기·실거래 주석 분리·85㎡ 조건
+from report import budget_block, keep_paren, deals as _deals51
+_b51 = budget.report(ns(cash=30000, income=9000, region="11350", first=True, price=60000))
+_bb51 = budget_block(_b51, over85=False)
+check("R51 한도 4개면 「넷 중」", len(_b51["limits"]) == 4 and "넷 중" in _bb51 and "셋 중" not in _bb51)
+check("R51 감면·토허 안내가 리포트에", 'class="bnotes"' in _bb51 and "생애최초 취득세 감면" in _bb51 and "토지거래허가" in _bb51)
+check("R51 85㎡ 이하 후보면 농특세 안내 없음", "농어촌특별세" not in _bb51 and "농어촌특별세" in budget_block(_b51, over85=True))
+check("R51 표 머리 괄호 묶기", keep_paren("상계주공7(고층)") == '상계주공7<span class="nw">(고층)</span>' and keep_paren("래미안") == "래미안")
+_d51 = _deals51([{"when": "2026.11.01", "floor": 3, "price": 50000, "direct": True}])
+check("R51 실거래 주석은 표 아래 따로", "<caption>최근 실거래</caption>" in _d51 and '<p class="foot">직거래는' in _d51)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

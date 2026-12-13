@@ -39,9 +39,10 @@ def spark(monthly, w=600, h=140, rng=None):
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
              if idle >= 3 else "")
     when = lambda v: ym(xs[ys.index(v)])
-    same = ' · <span class="nw">후보끼리 같은 눈금</span>' if rng else ""
+    sep = '<i class="sep"> · </i>'
+    same = f'{sep}<span class="nw">후보끼리 같은 눈금</span>' if rng else ""
     scale = (f'<span class="yt">{eok(ghi)}</span><span class="yb">{eok(glo)}</span>' if rng else "")
-    return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span> · '
+    return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span>{sep}'
             f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
             f'<path class="grid" d="M0,8H{w}"/><path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg></div>'
@@ -61,6 +62,11 @@ def short_name(apt):
     """'마포래미안푸르지오 (4개 단지 합산)' → '마포래미안푸르지오'"""
     return re.sub(r"\s*\([^)]*합산\)$", "", apt)
 
+def keep_paren(name):
+    """'상계주공7(고층)' → 괄호 부분이 혼자 다음 줄로 떨어지지 않게 묶어요(좁은 표 머리용)"""
+    m = re.match(r"(.*?)(\([^()]*\))$", name)
+    return f'{E(m[1])}<span class="nw">{E(m[2])}</span>' if m and m[1] else E(name)
+
 def compare(cands):
     """후보 2개 이상일 때 맨 위 한눈에 비교 표. 숫자는 analysis 그대로."""
     if len(cands) < 2: return ""
@@ -70,7 +76,7 @@ def compare(cands):
             ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
             ("최근 6개월 거래", lambda a: "-" if (a.get("volume") or {}).get("last6m") is None else f'{a["volume"]["last6m"]}건'),
             ("준공", lambda a: f'{a["build_year"]}년' if a.get("build_year") else "-")]
-    head = "".join(f'<th>{E(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
+    head = "".join(f'<th>{keep_paren(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
     body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
     body += '<tr class="vd"><td>판단</td>' + "".join(
         f'<td><span class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
@@ -93,8 +99,8 @@ def deals(rows, n=5):
                  for r in rows)
     notes = ["직거래는 가족 간 거래 등이 섞여 시세 계산에서 빠져요"] * any(r.get("direct") for r in rows)
     notes += ["특이는 시세와 20% 넘게 차이 나는 거래예요(지분·가족 간·하자 등일 수 있어요)"] * any(r.get("unusual") for r in rows)
-    cap = " - ".join(["최근 실거래"] + notes)
-    return f'<table class="deals"><caption>{cap}</caption>{tr}</table>'
+    foot = "".join(f'<p class="foot">{n}</p>' for n in notes)
+    return f'<table class="deals"><caption>최근 실거래</caption>{tr}</table>{foot}'
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
 
@@ -122,13 +128,28 @@ def candidate(c, rng=None):
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
 
-def budget_block(b):
+COUNT = {2: "둘", 3: "셋", 4: "넷", 5: "다섯"}
+
+def budget_notes(b, over85=True):
+    """budget 결과의 안내 문장들을 이름표와 함께 목록으로. 문장은 스크립트 그대로 써요."""
+    sale = b.get("sale") or {}
+    items = [("대출", b.get("dsr_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
+             ("매도", sale.get("note")), ("양도세", sale.get("tax_note")), ("은행", b.get("bank_note")),
+             ("취득세", b.get("acq_relief_note")),
+             ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
+              if b.get("acq_over_85_extra") and over85 else None),
+             ("토지거래허가", b.get("land_permit"))]
+    li = "".join(f'<li><b>{k}</b><span>{E(v)}</span></li>' for k, v in items if v)
+    return f'<ul class="bnotes">{li}</ul>' if li else ""
+
+def budget_block(b, over85=True):
     if not b: return ""
     bind = b.get("binding")
+    lim = b.get("limits", {})
     rows = "".join(f'<tr{" class=bind" if k == bind else ""}><td>{E(k)}{" <small>적용</small>" if k == bind else ""}</td><td>{eok(v)}</td></tr>'
-                   for k, v in b.get("limits", {}).items())
-    table = f'<table><caption>대출 한도 계산 - 셋 중 가장 낮은 값이 적용돼요</caption>{rows}</table>' if rows else ""
-    extra = "".join(f'<p class="note">{E(b[k])}</p>' for k in ("dsr_note", "land_permit") if b.get(k))
+                   for k, v in lim.items())
+    table = (f'<table><caption>대출 한도 계산 - {COUNT.get(len(lim), f"{len(lim)}개")} 중 가장 낮은 값이 적용돼요</caption>{rows}</table>'
+             if len(lim) > 1 else f'<table><caption>대출 한도 계산</caption>{rows}</table>' if rows else "")
     pay = b.get("monthly_payment")
     rate = f'금리 {b["rate_pct"]}% · {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
     return f'''<section class="budget"><h2>우리 예산</h2>
@@ -137,7 +158,7 @@ def budget_block(b):
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{rate}</em></div>
     <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
-  </div>{table}{extra}</section>'''
+  </div>{table}{budget_notes(b, over85)}</section>'''
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text(encoding="utf-8")
@@ -151,7 +172,7 @@ def render(spec):
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(spec["date"])}</p><h1>{E(spec["title"])}</h1>
 <section class="rec"><p class="eyebrow">결론</p><p class="pick">{E(rec.get("pick", ""))}</p><ol>{reasons}</ol>{compare(spec["candidates"])}</section>
-{budget_block(spec.get("budget"))}{cands}
+{budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
 <footer>실거래가·전월세: 국토교통부{" · 금리: 한국은행" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · 청약: 한국부동산원 청약홈" if subs else ""} · 대출 규제 기준일 {E(spec.get("rules_as_of", ""))}<br>
