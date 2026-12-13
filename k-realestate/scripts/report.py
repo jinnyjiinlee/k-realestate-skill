@@ -156,15 +156,27 @@ if __name__ == "__main__":
                          "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
     src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
     if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}. 형식은 templates/spec_example.json을 보세요")
-    try: spec = json.loads(src.read_text())
-    except json.JSONDecodeError as e: raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄): {e.msg}")
+    if src.is_dir(): raise SystemExit(f"spec 자리에 폴더를 넣었어요: {src}. spec JSON 파일 경로를 넣어 주세요")
+    try: spec = json.loads(src.read_text(encoding="utf-8-sig"))
+    except UnicodeDecodeError: raise SystemExit(f"spec 파일을 글자로 읽지 못했어요: {src}. UTF-8로 저장한 JSON 파일인지 확인해 주세요")
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄 {e.colno}번째 글자 근처). "
+                         "쉼표 빠짐·따옴표 짝·마지막 쉼표를 확인해 주세요")
     need = ["title", "date", "candidates"]
     miss = [k for k in need if k not in spec] if isinstance(spec, dict) else need
     if miss: raise SystemExit(f"spec에 꼭 있어야 할 항목이 빠졌어요: {', '.join(miss)}. 형식은 templates/spec_example.json을 보세요")
     bad = [i + 1 for i, c in enumerate(spec["candidates"] if isinstance(spec["candidates"], list) else [None])
            if not isinstance(c, dict) or not isinstance(c.get("analysis"), dict) or "error" in c["analysis"]
            or not all(k in c["analysis"] for k in ("region", "apt", "area_m2", "price"))]
+    if not isinstance(spec["candidates"], list): raise SystemExit("spec의 candidates는 후보 목록([ ... ])이어야 해요. 형식은 templates/spec_example.json을 보세요")
     if bad: raise SystemExit(f"{bad[0]}번째 후보의 analysis가 비었거나 오류 결과예요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.write_text(render(spec))
+    try: html = render(spec)
+    except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
+        what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
+        raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
+                         "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
+    try:
+        dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(html, encoding="utf-8")
+    except OSError as e:
+        raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
     print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)")

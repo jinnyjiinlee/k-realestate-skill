@@ -516,5 +516,51 @@ check("R28 README 확인 예시 출력 순서 = budget 실제 키 순서", list(
 check("R28 README --help·--months·--offline·rt 원자료·ZIP 업데이트 안내", all(t in _readme for t in
       ("--help", "--months 60", "doctor.py --offline", "python3 rt.py 은평구 역촌센트레빌", "ZIP으로 받았다면", "SyntaxError")))
 
+# R30 에러·예외: 모르는 옵션 거절, report 깨진/손댄 spec·저장 실패, doctor·watch 인터넷 끊김
+_r = _run("analyze.py", "마포구", "래미안", "--area", "84")
+check("R30 analyze 모르는 옵션 거절", _r.returncode != 0 and "모르는 옵션이에요: --area" in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("analyze.py", "--help"); check("R30 analyze --help → 사용법", "사용법" in _r.stderr)
+_r = _run("subscription.py", "마포", "--month", "3")
+check("R30 subscription --month 오타 거절", _r.returncode != 0 and "쓸 수 있는 옵션: --months" in _r.stderr)
+with _tf.TemporaryDirectory() as _d:
+    _dp = pathlib.Path(_d); _ex = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+    (_dp / "b.json").write_text("{bad")
+    _r = _run("report.py", str(_dp / "b.json"), str(_dp / "o.html"))
+    check("R30 report 깨진 JSON → 한국어 위치 안내", "글자 근처" in _r.stderr and "Expecting" not in _r.stderr)
+    (_dp / "s.json").write_text(_j.dumps({"title": "t", "date": "d", "candidates": "x"}))
+    _r = _run("report.py", str(_dp / "s.json"), str(_dp / "o.html")); check("R30 report candidates가 목록 아님", "후보 목록" in _r.stderr)
+    _m = _j.loads(_j.dumps(_ex)); del _m["candidates"][0]["analysis"]["price"]["recent_median"]
+    (_dp / "m.json").write_text(_j.dumps(_m, ensure_ascii=False))
+    _r = _run("report.py", str(_dp / "m.json"), str(_dp / "o.html"))
+    check("R30 report 손댄 analysis → 한 줄", "통째로" in _r.stderr and "Traceback" not in _r.stderr)
+    (_dp / "f").write_text("x")
+    _r = _run("report.py", str(_root / "templates" / "spec_example.json"), str(_dp / "f" / "o.html"))
+    check("R30 report 저장 실패 → 한 줄", "저장하지 못했어요" in _r.stderr and "Traceback" not in _r.stderr)
+import doctor as _dr, rates as _rts
+_NET = "공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요"
+_orig = (_dr.try_api, _rts.get_rates, _dr.local_checks)
+def _nor(): raise _rts.RatesError("한국은행에 접속하지 못했어요")
+_dr.try_api, _rts.get_rates = (lambda u, p: _NET), _nor
+_dr.local_checks = lambda: [(True, "파이썬"), (True, "인증키"), (True, "sgg"), (True, "캐시")]
+_o = io.StringIO()
+with contextlib.redirect_stdout(_o): _rc = _dr.main([])
+_dr.try_api, _rts.get_rates, _dr.local_checks = _orig
+check("R30 doctor 인터넷 끊김 → 나머지 API 안내·활용신청 안내 안 함",
+      _rc == 1 and f"나머지 {len(_dr.api_checks()) - 1}개 API" in _o.getvalue() and "활용신청 직후" not in _o.getvalue())
+import runpy, rt as _rtm, os as _os2
+with _tf.TemporaryDirectory() as _h:
+    (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".config" / "k-realestate" / "watch.json").write_text(
+        _j.dumps([{"area": "마포구", "apt": "가", "size": 84}, {"area": "송파구", "apt": "나", "size": 84}], ensure_ascii=False))
+    def _down(*a, **k): raise SystemExit(_NET)
+    _oc, _oh, _oa = _rtm.collect, _os2.environ.get("HOME"), sys.argv
+    _rtm.collect, _os2.environ["HOME"], sys.argv = _down, _h, ["watch.py"]
+    _o, _code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(_o): runpy.run_path(str(_scripts / "watch.py"), run_name="__main__")
+    except SystemExit as e: _code = e.code
+    finally: _rtm.collect, _os2.environ["HOME"], sys.argv = _oc, _oh, _oa
+    check("R30 watch 인터넷 끊김 → [중단] 한 줄·종료코드 1", _code == 1 and "[중단] 확인하지 못한 단지: 가, 나" in _o.getvalue())
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -72,7 +72,7 @@ def main(argv):
         raise SystemExit("사용법: python3 doctor.py [--offline]")
     rows = local_checks()
     for ok, msg in rows: print(("통과  " if ok else "안 됨 ") + msg)
-    key_ok = rows[1][0]
+    key_ok, blocked = rows[1][0], None
     need = [msg for ok, msg in rows if not ok]
     if offline:
         print("\n(--offline: API 승인 상태는 보지 않았어요)")
@@ -80,14 +80,17 @@ def main(argv):
         print("\n인증키부터 고친 뒤 다시 돌리면 API별 승인 상태를 볼 수 있어요")
     else:
         print("\nAPI 활용신청 상태 (각 1건씩 불러 봄)")
-        denied = 0
-        for required, name, url, params in api_checks():
+        denied, blocked, checks = 0, None, api_checks()
+        for i, (required, name, url, params) in enumerate(checks):
             err = try_api(url, params)
             label = f"{API_NAMES[name]}" + ("" if required else " (선택)")
             print(("통과  " if not err else "안 됨 ") + label + ("" if not err else f" - {err}"))
             if err and required: need.append(label)
             denied += err == DENIED
-            if err and ("접속하지 못했어요" in err or "한도" in err): break   # 같은 이유로 나머지도 실패한다
+            if err and ("접속하지 못했어요" in err or "한도" in err):   # 같은 이유로 나머지도 실패한다
+                blocked = err
+                if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
+                break
         if denied == len(api_checks()):
             print("     → 전부 거절됐어요. 활용신청을 했다면 키가 틀렸을 수 있어요. 마이페이지 → 개인 API 인증키를 다시 복사해 저장해 주세요")
         try:
@@ -96,7 +99,7 @@ def main(argv):
         except RatesError as e:
             print(f"안 됨 한국은행 금리 - {e}. 예산 계산은 기본 금리로 돌아가요")
     print()
-    if need: print(f"고칠 것 {len(need)}개: 위에서 「안 됨」 줄의 안내대로 해 주세요." + (" 활용신청 직후면 1~2시간 뒤 다시 돌려 보세요" if key_ok and not offline else ""))
+    if need: print(f"고칠 것 {len(need)}개: 위에서 「안 됨」 줄의 안내대로 해 주세요." + (" 활용신청 직후면 1~2시간 뒤 다시 돌려 보세요" if key_ok and not offline and not blocked else ""))
     else: print("다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요")
     return 1 if need else 0
 

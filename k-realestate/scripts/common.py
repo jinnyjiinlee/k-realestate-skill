@@ -82,6 +82,12 @@ def int_opt(argv, name, default, lo, hi):
         raise SystemExit(f"{name} 뒤에는 {lo}~{hi} 사이 숫자를 넣어 주세요. 예: {name} {default}")
     return int(v)
 
+def unknown_opts(argv, known, example):
+    """손으로 argv를 읽는 스크립트용: 모르는 --옵션(오타 --month 등)이 조용히 무시되지 않게 한 줄로 끝낸다."""
+    bad = [a for a in argv if a.startswith("--") and a not in known]
+    if bad:
+        raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}. 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
+
 WON_SUSPECT = 10_000_000   # 만원 단위로 1000억: 이 이상이면 원 단위로 넣은 실수로 본다
 AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
 

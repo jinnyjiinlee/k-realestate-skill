@@ -100,15 +100,19 @@ if __name__ == "__main__":
         print("관심 단지 추가:", it["apt"]); print(note); sys.exit()
     if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
     state = load_state()
-    out, baselined = [], []
-    for it in items:
+    out, baselined, stopped = [], [], None
+    for i, it in enumerate(items):
         k = state_key(it)
         try: msgs, keys = check(it, set(state.get(k, [])))
         except (AmbiguousRegion, ValueError) as e:
             out.append(f'[확인 필요] {it["apt"]}: {e}'); continue
+        except SystemExit as e:   # 인터넷 끊김·한도 초과: 앞에서 본 단지 결과는 살리고 멈춘다
+            stopped = f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {e}'; break
         if k in state: out += msgs
         else: baselined.append(it["apt"])   # 처음 보는 단지: 지난 24개월 거래를 '새 거래'로 쏟아내지 않는다
         state[k] = keys
     save_state(state)
     if baselined: print("처음 등록이라 기준만 저장했어요:", ", ".join(baselined))
+    if stopped: out.append(stopped)
     if out or not baselined: print("\n".join(out) or "새 거래 없음")
+    if stopped: sys.exit(1)
