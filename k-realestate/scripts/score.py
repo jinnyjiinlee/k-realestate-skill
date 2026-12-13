@@ -7,6 +7,8 @@ import datetime, json, re
 from common import KoParser
 
 SOURCE = "https://www.law.go.kr/법령/주택공급에관한규칙"
+MINOR_SOURCE = "https://m.korea.kr/news/policyNewsView.do?newsId=148923945"   # 미성년 가입기간 2년→5년(2024-07-01 청약부터)
+MINOR_5Y_FROM = datetime.date(2024, 7, 1)
 EXAMPLE = "python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03"
 
 def day(s):
@@ -45,6 +47,16 @@ def account_score(months):
     if months < 12: return 2
     return min(17, 2 + months // 12)
 
+def account_months(account_since, birth, on):
+    """가점에 쓰는 통장 가입기간(개월). 만 19세 전(미성년) 기간은 5년까지만 센다(2024-07-01 전 공고는 2년). → (개월, 미성년 기간을 잘랐으면 그 한도 년수)"""
+    adult = add_years(birth, 19)
+    total = months_between(account_since, on)
+    if account_since >= adult: return total, None
+    cap = 60 if on >= MINOR_5Y_FROM else 24
+    minor = months_between(account_since, min(adult, on))
+    if minor <= cap: return total, None
+    return total - (minor - cap), cap // 12
+
 def homeless_start(birth, married=None, since=None):
     """무주택기간 기산일: 30세가 되는 날, 30세 전에 혼인했으면 혼인신고일. 집을 가졌다 판 적이 있으면 그 뒤 무주택이 된 날 중 늦은 날."""
     start = add_years(birth, 30)
@@ -66,7 +78,7 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
     else:
         h_years = months_between(start, on) // 12
         h_score = homeless_score(h_years)
-    acc_m = months_between(account_since, on)
+    acc_m, minor_cap = account_months(account_since, birth, on)
     acc = account_score(acc_m)
     sp = 0
     if spouse_since:
@@ -74,6 +86,8 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
     acc_total = min(17, acc + sp)
     total = h_score + dependents_score(dependents) + acc_total
     notes.append("부양가족은 같은 주민등록표의 배우자·미혼 자녀, 3년 넘게 같이 올라 있는 부모(부모 중 한 분이라도 집이 있으면 제외)예요. 본인은 세지 않아요")
+    if minor_cap: notes.append(f"만 19세 전에 가입한 기간은 {minor_cap}년까지만 쳐 줘서 통장 가입기간을 {acc_m // 12}년 {acc_m % 12}개월로 셌어요"
+                               + ("(2024년 7월 1일 청약부터 5년). 2023년 이전 미성년 기간을 어떻게 세는지는 청약홈 계산기로 확인하세요" if minor_cap == 5 else ""))
     if spouse_since: notes.append("배우자 통장 점수는 배우자 가입기간의 절반으로 센 점수를 3점까지 더해요(특별공급에는 안 써요)")
     if any(x.day == 1 for x in (birth, account_since)): notes.append("일을 빼고 넣었다면 그 달 1일로 셌어요. 기간 경계에 걸리면 정확한 날짜로 다시 계산하세요")
     notes.append("모집공고일 기준이라 공고일을 --date로 넣으면 그날 점수가 나와요. 최종 확인은 청약홈 가점 계산기로 하세요")
@@ -82,7 +96,7 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
             "items": {"무주택기간": {"score": h_score, "max": 32, "start": start.isoformat() if h_years is not None else None, "years": h_years},
                       "부양가족": {"score": dependents_score(dependents), "max": 35, "count": dependents},
                       "청약통장": {"score": acc_total, "max": 17, "months": acc_m, "own": acc, "spouse_bonus": sp}},
-            "notes": notes, "source": SOURCE}
+            "notes": notes, "source": SOURCE + (", " + MINOR_SOURCE if minor_cap else "")}
 
 def main():
     p = KoParser(description="청약 가점 계산(민영주택 일반공급 가점제, 84점 만점)", example=EXAMPLE)

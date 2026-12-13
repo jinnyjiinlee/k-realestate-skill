@@ -1310,5 +1310,16 @@ check("R82 SKILL 본문 17.5KB 이하(여유)", len(skill.encode("utf-8")) <= 17
 check("R82 트리거 전세 vs 매수", "전세 살까 집 살까" in skill.split("---")[1])
 check("R82 situations 기본 순서가 SKILL과 같음", "3 → 4 → 6 → 5 → 2 → 7 → 8" in skill and "3 → 4 → 6 → 5 → 2 → 7 → 8" in _sit82)
 
+# R83: 스크립트 정확성 - 미성년 통장 가입기간 5년(2024-07 전 공고는 2년)까지만, 같은 최고가는 가장 최근 거래 날짜로
+_D = _sc81.datetime.date
+_c83 = _sc81.calc(_D(1995, 3, 1), 0, _D(2000, 1, 1), on=_D(2026, 12, 13))
+check("R83 다섯 살 가입 통장은 미성년 5년만(17년 9개월)", _c83["items"]["청약통장"]["months"] == 213 and any("5년까지만" in n for n in _c83["notes"]))
+_c83 = _sc81.calc(_D(1995, 3, 1), 0, _D(2000, 1, 1), on=_D(2024, 3, 1))
+check("R83 2024-07 전 공고는 미성년 2년", _c83["items"]["청약통장"]["months"] == 144 and _c83["items"]["청약통장"]["score"] == 14)
+_c83 = _sc81.calc(_D(1990, 5, 1), 2, _D(2016, 3, 1), married=_D(2019, 10, 1), on=_D(2026, 12, 13))
+check("R83 성인 가입은 그대로", _c83["total"] == 43 and not any("19세" in n for n in _c83["notes"]))
+_tie83 = [_mk59(ym, 1, p) for ym, p in (("202607", 43800), ("202608", 41500), ("202609", 41000), ("202610", 41400), ("202611", 42000), ("202612", 43800))]
+check("R83 같은 최고가면 최근 거래", _rt.peak_deal(_tie83)[0]["ym"] == "202612")
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

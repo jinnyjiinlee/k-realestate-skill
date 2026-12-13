@@ -191,7 +191,8 @@ def peak_deal(brk):
         else:
             wait = len(around) >= 3 and p > statistics.median(around) * (1 + UNUSUAL_GAP)
             (pending if wait else keep).append(r)
-    return (max(keep, key=deal_price) if keep else None), skipped, pending
+    # 같은 최고가가 여러 번이면 가장 최근 거래(「2026.07 최고가」보다 「12월에 다시 그 값」이 지금 상황에 맞다)
+    return (max(keep, key=lambda r: (deal_price(r), deal_order(r))) if keep else None), skipped, pending
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 
