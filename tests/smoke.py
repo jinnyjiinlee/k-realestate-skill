@@ -1200,5 +1200,15 @@ except SystemExit as e: check("R76 remove 일부 이름 여러 단지 → 안내
 _up76 = _readme.split("### 업데이트")[1].split("### 지우기")[0]
 check("R76 README 업데이트는 clone 폴더 바깥에서 그대로 복사됨", "cd k-realestate-skill" not in _up76
       and "cp -r k-realestate-skill/k-realestate ~/.claude/skills/" in _up76 and "k-realestate-skill\\k-realestate" in _up76)
+# R77 용어·원칙: 국민주택채권(등기 때 매입, 즉시매도 할인만 부담)·부대비 0.7%가 budget과 같음·등기필정보·분양권 전매제한
+_g77 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_c77 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_b77 = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
+_bond77 = _g77.split("**국민주택채권")[1].split("\n\n")[0] if "**국민주택채권" in _g77 else ""
+check("R77 용어에 국민주택채권(3.1%·2.6%·즉시매도)", all(k in _bond77 for k in ("3.1%", "2.6%", "즉시매도", "법무사")))
+check("R77 채권 예시 숫자 = 8억 × 3.1%", "2,480만" in _bond77 and round(80000 * 0.031) == 2480)
+check("R77 용어 부대비 0.7%가 budget과 같음", "0.7%" in _bond77 and "price * 0.007" in _b77)
+check("R77 타임라인 채권·등기필정보", "국민주택채권" in _c77 and "등기필정보" in _c77 and "등기권리증 수령" not in _c77)
+check("R77 분양권 전매제한", "전매제한" in _g77.split("**분양권")[1][:300])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
