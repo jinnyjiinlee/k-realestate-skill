@@ -189,13 +189,25 @@ def locate_complex(query_region, apt, probe_months=12):
     if len(hits) == 1: return hits[0]
     return max(hits, key=lambda h: sum(c for _, c in match_complex(collect("trade", h[0], probe_months), apt)))
 
+# 실거래 자료는 같은 브랜드를 영문·한글로 섞어 쓴다('해운대 I PARK', '센텀SKVIEW아파트', 'e편한세상').
+# 비교할 때만 한글 표기로 맞춘다(보여주는 이름은 원자료 그대로)
+BRAND_KO = (("IPARK", "아이파크"), ("I-PARK", "아이파크"), ("E-편한세상", "이편한세상"), ("E편한세상", "이편한세상"),
+            ("SKVIEW", "SK뷰"), ("HILLSTATE", "힐스테이트"), ("PRUGIO", "푸르지오"), ("RAEMIAN", "래미안"),
+            ("LOTTECASTLE", "롯데캐슬"), ("THESHARP", "더샵"))
+
+def name_key(s):
+    """단지 이름 비교용: 띄어쓰기를 빼고 영문은 대문자로, 브랜드 영문 표기는 한글로('해운대 I PARK' → '해운대아이파크')."""
+    k = str(s).replace(" ", "").upper()
+    for en, ko in BRAND_KO: k = k.replace(en, ko)
+    return k
+
 def match_complex(rows, name):
-    """단지명 부분일치 → 가장 거래 많은 이름부터"""
-    q = name.replace(" ", "")
+    """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터"""
+    q = name_key(name)
     names = {}
     for r in rows:
         n = apt_name(r)
-        if q in n.replace(" ", ""): names[n] = names.get(n, 0) + 1
+        if q in name_key(n): names[n] = names.get(n, 0) + 1
     if not names:
         allnames = {apt_name(r) for r in rows}
         return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]

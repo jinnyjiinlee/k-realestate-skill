@@ -1,6 +1,6 @@
 """근처 청약: 최근·예정 분양(청약홈) + 1순위 경쟁률. usage: python3 subscription.py "성남" [--months 6]
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 최근 공고부터 10곳까지 경쟁률을 붙인다.
-competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
+competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import call_json, int_opt, unknown_opts, positionals
 from rt import LAND_LEASE_NOTE, find_sgg, suggest_sgg
@@ -46,8 +46,8 @@ def ym_dash(ym):
     s = str(ym or "").strip()
     return f"{s[:4]}-{s[4:]}" if re.fullmatch(r"\d{6}", s) else (s or None)
 
-def rank1_rates(rows):
-    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). 청약홈 CMPET_RATE의 '(△478)'은
+def rank1_counts(rows):
+    """주택형별 해당지역 1순위 (신청 수, 공급 세대수). 청약홈 CMPET_RATE의 '(△478)'은
     경쟁률이 아니라 미달 세대수라서 쓰지 않고, 기타지역 줄(해당지역에서 남은 물량 기준)도 섞지 않는다."""
     per_ty = {}   # 원래 주택형(084.9409A)마다 한 줄: 같은 줄이 두 번 와도 두 번 세지 않는다
     for r in rows:
@@ -59,7 +59,21 @@ def rank1_rates(rows):
     for ty, (q, s) in per_ty.items():   # 짧은 이름(84A)이 겹치는 주택형은 신청·공급을 둘 다 더한다
         t = house_type(ty)
         req[t] = req.get(t, 0) + q; sup[t] = sup.get(t, 0) + s
+    return req, sup
+
+def rank1_rates(rows):
+    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달)."""
+    req, sup = rank1_counts(rows)
     return {t: round(req[t] / sup[t], 2) for t in req if sup[t] > 0}
+
+SMALL_SUPPLY = 5   # 공급이 이 세대수 이하인 주택형은 몇 명만 넣어도 경쟁률이 크게 보인다
+
+def small_supply_note(rows):
+    """공급이 몇 세대뿐인 주택형: '74A 1세대'처럼 경쟁률을 부풀려 읽지 않게 한 줄. 없으면 None."""
+    _, sup = rank1_counts(rows)
+    few = [f"{t} {int(n)}세대" for t, n in sup.items() if 0 < n <= SMALL_SUPPLY]
+    return (f"{', '.join(few)}는 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. 동네 수요는 공급이 많은 주택형 경쟁률로 보세요"
+            if few else None)
 
 def competition_note(rank1_date, today):
     """경쟁률이 비었을 때 이유: 1순위 접수 전이거나, 공공분양(LH·SH 등)처럼 이 자료에 경쟁률이 없는 공고."""
@@ -67,7 +81,9 @@ def competition_note(rank1_date, today):
     return "이 공고는 청약홈 경쟁률 자료에 없어요(공공분양 등). 공고 url의 청약홈 페이지에서 확인해 주세요"
 
 def competition(pblanc_no):
-    return rank1_rates(_all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1))
+    """→ (주택형별 1순위 경쟁률, 공급이 아주 적은 주택형 안내 또는 None)"""
+    rows = _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1)
+    return rank1_rates(rows), small_supply_note(rows)
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
@@ -78,7 +94,8 @@ if __name__ == "__main__":
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
     for n in out[:10]:
-        n["competition_rank1"] = competition(n["no"])
+        n["competition_rank1"], small = competition(n["no"])
+        if small: n["small_supply_note"] = small
         if not n["competition_rank1"]: n["competition_note"] = competition_note(n.get("rank1"), today)
     if not out:
         note = f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"

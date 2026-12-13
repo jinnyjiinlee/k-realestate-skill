@@ -76,9 +76,10 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」고만
    - **단지 없이 동네가 「빠졌다·올랐다」고 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지들의 1년 변화 중간값, `complexes`곳 비교)는 단지 `price.yoy_pct`와 같이 말한다
    - `volume.last6m`에는 아직 신고 안 된 최근 1~2달 거래가 빠져 있다(계약 후 30일 안 신고). 거래량이 줄었다고 말할 땐 이 점을 같이 말한다
+   - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함)
    - `jeonse.error`가 있으면 전월세 자료를 못 받은 것(활용신청 안 함·접속 끊김). 전세가율은 말하지 말고 그 이유와 `doctor.py` 점검을 안내한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
-4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 `competition_note`(접수 전인지, 공공분양처럼 자료에 없는지)를 그대로 말한다
+4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 `competition_note`(접수 전인지, 공공분양처럼 자료에 없는지)를 그대로 말한다. `small_supply_note`가 있으면(공급 5세대 이하 주택형) 그 높은 경쟁률을 동네 수요 신호로 쓰지 말고 그 한 줄을 같이 말한다
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 답: 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 브라우저로 연다. 형식 `templates/spec_example.json`. 후보의 `analysis`와 `budget`은 스크립트 결과를 손대지 말고 통째로 넣는다(최근 실거래 표·거래 끊김 안내·dsr_note가 거기서 나온다)

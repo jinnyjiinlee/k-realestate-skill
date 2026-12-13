@@ -8,8 +8,8 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import json, sys, pathlib
-from rt import (collect, match_complex, _num, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, area_type, is_unusual)
+from rt import (collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
+                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual)
 from analyze import pick_names, pick_dong, parse_area, pick_area, med_won
 from rt import SAME_SIZE_M2
 
@@ -69,10 +69,20 @@ def complex_rows(item):
     dong, _ = pick_dong(mine, item.get("dong"))
     return [r for r in mine if dong_name(r) == dong]
 
-def same_size(rows, size): return [r for r in rows if abs(_num(r["excluUseAr"]) - size) <= SIZE_TOL_M2]
+def size_type(rows, size):
+    """등록 면적에 맞는 실제 평형(analyze의 area_type, 84.97 → 84) 하나. ±3㎡ 안에서 가장 가까운 것, 같으면 거래 많은 것.
+    ±3㎡ 안을 통째로 묶으면 한 단지의 83㎡·85.9㎡처럼 다른 평형이 섞여 시세·최고가가 틀어진다."""
+    counts = {}
+    for r in rows: counts[area_type(r)] = counts.get(area_type(r), 0) + 1
+    near = [t for t in counts if abs(t - size) <= SIZE_TOL_M2]
+    return min(near, key=lambda t: (abs(t - size), -counts[t])) if near else None
+
+def same_size(rows, size):
+    t = size_type(rows, size)
+    return [r for r in rows if area_type(r) == t] if t is not None else []
 
 def complex_deals(item):
-    """관심 단지 하나의 지난 24개월 매매 중 등록 평형(±3㎡)만."""
+    """관심 단지 하나의 지난 24개월 매매 중 등록 평형(±3㎡ 안 가장 가까운 평형 하나)만."""
     return same_size(complex_rows(item), item["size"])
 
 def snap_size(rows, size):
@@ -90,7 +100,8 @@ def eok(v): return f"{v / 10000:.2f}억"
 
 def summary_line(item, mine):
     """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)."""
-    head = f'- {item["area"]} {item["apt"]} {item["size"]:g}㎡: '
+    t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
+    head = f'- {item["area"]} {item["apt"]} {item["size"]:g}㎡' + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
     brk = sorted(broker_rows(mine), key=deal_order)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
@@ -99,7 +110,7 @@ def summary_line(item, mine):
     gap = (ref / peak - 1) * 100
     return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
-            f' · 마지막 거래 {last["dealYear"]}.{int(last["dealMonth"])}.{int(last["dealDay"])} {eok(deal_price(last))}'
+            f' · 마지막 거래 {deal_date(last)} {eok(deal_price(last))}'
             + ("(시세와 20% 넘게 차이 나는 특이 거래)" if is_unusual(deal_price(last), ref) else "") +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else ""))
 
@@ -111,7 +122,7 @@ def check(item, seen, mine=None):
     peak, ref = market(sorted(broker_rows(old), key=deal_order))
     msgs = []
     for r in sorted(new, key=deal_order):
-        when = f'{r["dealYear"]}.{int(r["dealMonth"])}.{int(r["dealDay"])}'
+        when = deal_date(r)   # analyze last_deals와 같은 꼴(2026.09.21)
         tag = tag_of(r, peak, ref)
         if not is_direct(r): peak = max(peak, deal_price(r))   # 새 거래끼리도 순서대로 신고가를 따진다
         msgs.append(f'[{tag}] {r["aptNm"]} {area_type(r)}㎡ {r["floor"]}층 '

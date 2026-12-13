@@ -796,7 +796,7 @@ _rows45 = [_mk45("202501", 3, 100000), _mk45("202602", 1, 90000), _mk45("202603"
 _s45 = _wt.summary_line(_it45, _rows45)
 check("R45 summary 최근 5건 중위·최고가 대비·마지막 중개거래·직거래 따로",
       "최근 시세 9.20억(최근 5건 중위)" in _s45 and "최고가 10.00억 대비 -8.0%" in _s45
-      and "마지막 거래 2026.6.9 9.40억" in _s45 and "24개월 6건(직거래 1건 따로)" in _s45)
+      and "마지막 거래 2026.06.09 9.40억" in _s45 and "24개월 6건(직거래 1건 따로)" in _s45)
 check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
@@ -839,6 +839,26 @@ check("R48 토허 실거주 유예(무주택·2027-12-31·2029)", "실거주 유
 check("R48 토허 유예 출처(정책브리핑)", any("korea.kr" in u for u in budget.R["sources"]))
 check("R48 용어·원칙·상황에 실거주 유예", all("실거주 유예" in (_k48 / "rules" / f).read_text(encoding="utf-8") for f in ("glossary.md", "principles.md", "situations.md")))
 check("R48 트리거 세 낀 집", "세 낀 집 사도 돼?" in (_k48 / "SKILL.md").read_text(encoding="utf-8"))
+
+# R49 스크립트 정확성: 단지 이름 영문 브랜드 표기, 감시는 평형 하나만, 청약 공급 적은 주택형, 전세 0건 이유, 감시 날짜 꼴
+check("R49 단지 이름 영문 브랜드 = 한글", _rt.name_key("해운대 I PARK") == _rt.name_key("해운대아이파크")
+      and _rt.name_key("센텀SKVIEW아파트").startswith(_rt.name_key("센텀SK뷰")) and _rt.name_key("e편한세상") == _rt.name_key("이편한세상"))
+_r49 = [{"aptNm": "해운대 I PARK", "umdNm": "우동"}] * 3 + [{"aptNm": "해운대오션파크", "umdNm": "우동"}]
+check("R49 해운대아이파크로 'I PARK' 거래 찾기", _rt.match_complex(_r49, "해운대아이파크") == [("해운대 I PARK", 3)]
+      and pick_names(_r49, "해운대아이파크", _rt.match_complex(_r49, "해운대아이파크")) == ["해운대 I PARK"])
+_w49 = [dict(_mk45("202601", 1, 90000), excluUseAr="83.012")] * 3 + [dict(_mk45("202602", 1, 120000), excluUseAr="85.949")] * 2
+check("R49 감시는 ±3 안 평형 하나만(83·85.9 안 섞음)", len(_wt.same_size(_w49, 84)) == 3 and len(_wt.same_size(_w49, 86)) == 2
+      and _wt.same_size(_w49, 90) == [] and "(거래 평형 83㎡)" in _wt.summary_line(_it45, _wt.same_size(_w49, 84)))
+check("R49 감시 날짜는 analyze와 같은 꼴", "2026.01.01" in _wt.summary_line(_it45, _wt.same_size(_w49, 84)))
+_c49 = lambda ty, s, q: {"HOUSE_TY": ty, "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": s, "REQ_CNT": str(q)}
+_cr49 = [_c49("059.98", 31, 257), _c49("074.92A", 1, 111)]
+check("R49 청약 공급 적은 주택형 안내", _sb.rank1_rates(_cr49) == {"59": 8.29, "74A": 111.0}
+      and "74A 1세대" in _sb.small_supply_note(_cr49) and _sb.small_supply_note(_cr49[:1]) is None)
+_rr49 = [{"ym": _ms33[0], "aptNm": "데시앙", "umdNm": "송천동", "excluUseAr": "84.9", "deposit": "30,000", "monthlyRent": "0"}] * 2
+_j49 = _an.jeonse_block(_rr49, ["데시앙"], 59, 50000, _ms33, "송천동")
+check("R49 전세 0건이면 이유와 다른 평형 건수", _j49["n"] == 0 and "84㎡ 2건" in _j49.get("note", "")
+      and "note" not in _an.jeonse_block(_rr49, ["데시앙"], 84, 50000, _ms33, "송천동") and "note" not in _an.jeonse_block([], ["데시앙"], 59, 50000, _ms33))
+check("R49 SKILL small_supply_note·jeonse.note", all(w in (_root / "SKILL.md").read_text(encoding="utf-8") for w in ("small_supply_note", "jeonse.note")))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

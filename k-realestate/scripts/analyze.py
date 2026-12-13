@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import json, sys, statistics, datetime, re
 from common import int_opt, unknown_opts, positionals
-from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (collect, match_complex, name_key, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual)
 
@@ -98,11 +98,18 @@ def region_block(all_rows, ms):
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금. 전월세 자료는 단지 이름이 매매와 다를 수 있어
     (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
-    rs = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
-          and (not dong or dong_name(r) == dong)
-          and area_type(r) == area and _num(r.get("monthlyRent", 0)) == 0]
+    same = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
+            and (not dong or dong_name(r) == dong) and _num(r.get("monthlyRent", 0)) == 0]
+    rs = [r for r in same if area_type(r) == area]
     dep = med_won([_num(r["deposit"]) for r in rs])
-    return {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+    out = {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+    if not rs and rent_rows:   # 전세가율이 왜 비었는지 + 같은 단지 다른 평형 전세는 있는지
+        other = {}
+        for r in same: other[area_type(r)] = other.get(area_type(r), 0) + 1
+        out["note"] = (f"최근 6개월 이 단지 전용 {area}㎡ 순수 전세(월세 0) 신고가 없어 전세가율을 비워 뒀어요"
+                       + (". 같은 단지 다른 평형 전세: " + ", ".join(f"{a}㎡ {n}건" for a, n in sorted(other.items(), key=lambda x: -x[1])[:3])
+                          if other else ""))
+    return out
 
 REDEV_LINKS = {"11": "서울 정비사업 정보몽땅 https://cleanup.seoul.go.kr",
                "41": "경기도 부동산포털 정비사업 https://gris.gg.go.kr",
@@ -121,14 +128,14 @@ def pick_names(trades, q, cands):
     '현대'처럼 흔한 이름의 부분일치(현대백조·강변현대 …)는 합치지 않는다."""
     hit = [c for c, n in cands if n]
     if not hit: return [cands[0][0]]
-    qn = q.replace(" ", "")
-    exact = [c for c in hit if c.replace(" ", "") == qn]
+    qn = name_key(q)
+    exact = [c for c in hit if name_key(c) == qn]
     if exact: return exact[:1]   # 정확히 같은 이름이 있으면 그 단지만('현대'와 '현대2'는 다른 단지)
     base = hit[0]
     dongs_of = lambda name: {dong_name(r) for r in trades if apt_name(r) == name}
     dong = dongs_of(base)
-    stem = qn if base.replace(" ", "").startswith(qn) else base.replace(" ", "")
-    same = [c for c in hit if c.replace(" ", "").startswith(stem) and SUFFIX.match(c.replace(" ", "")[len(stem):])
+    stem = qn if name_key(base).startswith(qn) else name_key(base)
+    same = [c for c in hit if name_key(c).startswith(stem) and SUFFIX.match(name_key(c)[len(stem):])
             and dongs_of(c) & dong]
     return [base] + [c for c in same if c != base]
 
