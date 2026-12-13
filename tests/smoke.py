@@ -1430,5 +1430,13 @@ import report as _rp93
 check("R93 리포트 거래량 칸에 신고 끝난 달 기준", "신고 끝난 달 기준 -50.0%" in _rp93.vol_sub(_v93) and "신고 끝난" not in _rp93.vol_sub({"prev6m": 3}))
 check("R93 SKILL에 volume.settled 안내", "volume.settled" in skill)
 
+# R94: SKILL.md 다듬기 - 빈 태그도 금지, 고르는 보기에 기본 선택 금지, 트리거(고점 대비·복비·외국인)
+_s94 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_d94 = re.search(r"^description: (.*)$", _s94, re.M).group(1)
+check("R94 답장 HTML 빈 태그도 금지·출처 줄 평문", "빈 태그도" in _s94 and "출처 줄도 평문" in _s94)
+check("R94 단지 고르는 보기에 기본 선택 금지", "기본 선택(「1번으로 볼게요」)을 달지 않는다" in _s94)
+check("R94 트리거 고점 대비·복비·외국인", all(w in _d94 for w in ("고점 대비", "복비", "외국인")))
+check("R94 지역 이름 안내가 regions.md 항목과 맞음", "여러 도시에 있는 구 이름" in _s94 and "구가 있는 시" in _s94)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
