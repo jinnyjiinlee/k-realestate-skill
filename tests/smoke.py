@@ -1056,7 +1056,7 @@ check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가�
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
       and "--years" not in (budget.cap_term(ns(years=40, region="11440")) or "--years"))
 # R64 README·설치 경험: --help는 모든 스크립트에서 정상 종료(0, stdout), 잘못 넣으면 오류(1) / watch 추가·중복 안내에 지역·평형 / README 사전 조건·출력 예시
-_bad64 = [_sc for _sc in ("analyze.py", "subscription.py", "watch.py", "report.py", "rt.py", "doctor.py", "rates.py", "build_sgg.py", "budget.py", "find.py")
+_bad64 = [_sc for _sc in ("analyze.py", "subscription.py", "watch.py", "report.py", "rt.py", "doctor.py", "rates.py", "build_sgg.py", "budget.py", "find.py", "score.py")
           if (lambda r: r.returncode != 0 or "사용법" not in r.stdout or r.stderr.strip())(_run(_sc, "--help"))]
 check("R64 --help 전부 exit 0·stdout" + (f" ({', '.join(_bad64)})" if _bad64 else ""), not _bad64)
 check("R64 잘못된 사용은 여전히 오류", all(_run(*a).returncode != 0 for a in (("analyze.py",), ("rates.py", "x"), ("doctor.py", "--x"), ("report.py",))))
@@ -1271,5 +1271,36 @@ check("R80 analyze.narrow 없는 동 → None", _an.narrow(_tr80, "현대", [("�
 check("R80 analyze --size 단지명 없으면 사용법", _an.size_to_positional(["마포구", "--size", "84"]) == ["--help"]
       and _an.size_to_positional(["마포구", "래미안", "--size", "84"]) == ["마포구", "래미안", "84"])
 check("R80 watch 얇은 래퍼 정리", not hasattr(_wt, "complex_rows") and not hasattr(_wt, "complex_rows_at") and hasattr(_wt, "complex_pick"))
+# R81 새 기능: 청약 가점(주택공급에 관한 규칙 별표 1) - 항목별 점수표 경계, 기산일, 배우자 통장, 유주택, 입력 오류
+import score as _sc81
+from datetime import date as _d81
+check("R81 무주택 점수표", [_sc81.homeless_score(y) for y in (0, 1, 7, 14, 15, 30)] == [2, 4, 16, 30, 32, 32] and _sc81.homeless_score(None) == 0)
+check("R81 부양가족 점수표", [_sc81.dependents_score(n) for n in (0, 1, 3, 6, 9)] == [5, 10, 20, 35, 35])
+check("R81 통장 점수표", [_sc81.account_score(m) for m in (0, 5, 6, 11, 12, 23, 24, 96, 179, 180, 300)] == [1, 1, 2, 2, 3, 3, 4, 10, 16, 17, 17])
+check("R81 개월 수 경계", _sc81.months_between(_d81(2016, 3, 15), _d81(2017, 3, 14)) == 11 and _sc81.months_between(_d81(2016, 3, 15), _d81(2017, 3, 15)) == 12
+      and _sc81.months_between(_d81(2020, 1, 1), _d81(2019, 1, 1)) == 0)
+check("R81 기산일: 30세 전 혼인은 혼인일, 30세 뒤 혼인은 30세, 집 판 날이 더 늦으면 그날",
+      _sc81.homeless_start(_d81(1990, 5, 1), _d81(2019, 10, 1)) == _d81(2019, 10, 1)
+      and _sc81.homeless_start(_d81(1990, 5, 1), _d81(2022, 1, 1)) == _d81(2020, 5, 1)
+      and _sc81.homeless_start(_d81(1990, 5, 1), None, _d81(2023, 2, 1)) == _d81(2023, 2, 1)
+      and _sc81.add_years(_d81(1996, 2, 29), 30) == _d81(2026, 2, 28))
+_c81 = _sc81.calc(_d81(1990, 5, 1), 2, _d81(2016, 3, 1), married=_d81(2019, 10, 1), on=_d81(2026, 12, 13))
+check("R81 예시 43점(16+15+12)", _c81["total"] == 43 and [v["score"] for v in _c81["items"].values()] == [16, 15, 12] and "43점" in _c81["summary"])
+_c81 = _sc81.calc(_d81(1998, 5, 1), 0, _d81(2025, 9, 1), on=_d81(2026, 12, 13))
+check("R81 30세 전 미혼은 무주택 0점", _c81["items"]["무주택기간"]["score"] == 0 and _c81["total"] == 8 and any("30세" in n for n in _c81["notes"]))
+_c81 = _sc81.calc(_d81(1985, 1, 1), 0, _d81(2016, 1, 1), spouse_since=_d81(2008, 1, 1), on=_d81(2026, 12, 13))
+check("R81 배우자 통장 절반·3점까지·합계 17점까지", _c81["items"]["청약통장"]["spouse_bonus"] == 3 and _c81["items"]["청약통장"]["score"] == 15)
+_c81 = _sc81.calc(_d81(1980, 1, 1), 3, _d81(2005, 1, 1), spouse_since=_d81(2005, 1, 1), on=_d81(2026, 12, 13))
+check("R81 만점 84 넘지 않음", _c81["items"]["청약통장"]["score"] == 17 and _c81["total"] == 32 + 20 + 17)
+_c81 = _sc81.calc(_d81(1980, 1, 1), 3, _d81(2005, 1, 1), own_home=True)
+check("R81 유주택 → 가점제 아님", _c81["total"] is None and "추첨제" in _c81["note"])
+_r = _run("score.py", "--birth", "1990-05", "--married", "2019-10", "--dependents", "2", "--account-since", "2016-03", "--date", "2026-12-13")
+check("R81 score CLI 예시", _r.returncode == 0 and '"total": 43' in _r.stdout)
+_r = _run("score.py", "--birth", "1990-13", "--dependents", "1", "--account-since", "2016-03")
+check("R81 score 날짜 오류 한 줄", _r.returncode == 2 and "날짜를 못 읽었어요" in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("score.py", "--birth", "1990-05", "--dependents", "1", "--account-since", "2099-01")
+check("R81 score 미래 날짜 거절", _r.returncode == 2 and "뒤 날짜예요" in _r.stderr)
+check("R81 SKILL·README에 score.py", "score.py" in skill and "score.py" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+      and "청약 가점 몇 점이야" in skill.split("---")[1])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -1,0 +1,108 @@
+"""청약 가점 계산(민영주택 일반공급 1순위 가점제, 84점 만점).
+기준: 주택공급에 관한 규칙 [별표 1] 가점제 적용기준(2024.12.18 개정) - 무주택기간 32 · 부양가족 35 · 청약통장 가입기간 17.
+usage: python3 score.py --birth 1990-05 --dependents 2 --account-since 2016-03 [--married 2019-10] [--homeless-since 2021-03]
+                        [--spouse-account-since 2018-06] [--own-home] [--date 2026-12-13]
+날짜는 2016-03, 2016-03-15, 2016.03, 201603 모두 돼요(일을 빼면 그 달 1일로 셉니다)."""
+import datetime, json, re
+from common import KoParser
+
+SOURCE = "https://www.law.go.kr/법령/주택공급에관한규칙"
+EXAMPLE = "python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03"
+
+def day(s):
+    """'2016-03' · '2016-03-15' · '2016.03' · '201603' → date. 일이 없으면 1일."""
+    t = str(s).strip()
+    m = re.fullmatch(r"(\d{4})[-./]?(\d{1,2})(?:[-./]?(\d{1,2}))?\.?", t)
+    try:
+        if not m: raise ValueError
+        return datetime.date(int(m[1]), int(m[2]), int(m[3] or 1))
+    except ValueError:
+        import argparse
+        raise argparse.ArgumentTypeError(f"날짜를 못 읽었어요('{s}'). 2016-03 또는 2016-03-15처럼 넣어 주세요")
+
+def add_years(d, n):
+    """d에서 n년 뒤(2월 29일은 2월 28일로)."""
+    try: return d.replace(year=d.year + n)
+    except ValueError: return d.replace(year=d.year + n, day=28)
+
+def months_between(a, b):
+    """a부터 b까지 다 채운 개월 수(b가 앞이면 음수가 아니라 0)."""
+    if b < a: return 0
+    m = (b.year - a.year) * 12 + b.month - a.month
+    return m - (b.day < a.day)
+
+def homeless_score(years):
+    """무주택기간: 1년 미만 2점, 1년마다 2점씩, 15년 이상 32점. 기산일 전이면 None(0점)."""
+    return 0 if years is None else min(32, 2 + 2 * years)
+
+def dependents_score(n):
+    """부양가족: 0명 5점, 1명마다 5점, 6명 이상 35점."""
+    return min(35, 5 + 5 * n)
+
+def account_score(months):
+    """청약통장 가입기간: 6개월 미만 1점, 1년 미만 2점, 1년 이상은 2+햇수, 15년 이상 17점."""
+    if months < 6: return 1
+    if months < 12: return 2
+    return min(17, 2 + months // 12)
+
+def homeless_start(birth, married=None, since=None):
+    """무주택기간 기산일: 30세가 되는 날, 30세 전에 혼인했으면 혼인신고일. 집을 가졌다 판 적이 있으면 그 뒤 무주택이 된 날 중 늦은 날."""
+    start = add_years(birth, 30)
+    if married and married < start: start = married
+    if since and since > start: start = since
+    return start
+
+def calc(birth, dependents, account_since, married=None, homeless_since=None, spouse_since=None, own_home=False, on=None):
+    on = on or datetime.date.today()
+    notes = []
+    if own_home:
+        return {"as_of": on.isoformat(), "total": None, "max": 84,
+                "note": "세대에 집이 한 채라도 있으면 민영주택 1순위 가점제 대상이 아니에요. 추첨제로만 넣을 수 있어요",
+                "source": SOURCE}
+    start = homeless_start(birth, married, homeless_since)
+    if start > on:
+        h_years, h_score = None, 0
+        notes.append(f"무주택기간은 30세가 되는 날({add_years(birth, 30).isoformat()}) 또는 혼인신고일부터 세요. 아직 시작 전이라 0점이에요")
+    else:
+        h_years = months_between(start, on) // 12
+        h_score = homeless_score(h_years)
+    acc_m = months_between(account_since, on)
+    acc = account_score(acc_m)
+    sp = 0
+    if spouse_since:
+        sp = min(3, account_score(months_between(spouse_since, on) // 2))   # 배우자 가입기간의 50%로 센 점수, 3점까지
+    acc_total = min(17, acc + sp)
+    total = h_score + dependents_score(dependents) + acc_total
+    notes.append("부양가족은 같은 주민등록표의 배우자·미혼 자녀, 3년 넘게 같이 올라 있는 부모(부모 중 한 분이라도 집이 있으면 제외)예요. 본인은 세지 않아요")
+    if spouse_since: notes.append("배우자 통장 점수는 배우자 가입기간의 절반으로 센 점수를 3점까지 더해요(특별공급에는 안 써요)")
+    if any(x.day == 1 for x in (birth, account_since)): notes.append("일을 빼고 넣었다면 그 달 1일로 셌어요. 기간 경계에 걸리면 정확한 날짜로 다시 계산하세요")
+    notes.append("모집공고일 기준이라 공고일을 --date로 넣으면 그날 점수가 나와요. 최종 확인은 청약홈 가점 계산기로 하세요")
+    summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dependents_score(dependents)} + 청약통장 {acc_total})"
+    return {"as_of": on.isoformat(), "total": total, "max": 84, "summary": summary,
+            "items": {"무주택기간": {"score": h_score, "max": 32, "start": start.isoformat() if h_years is not None else None, "years": h_years},
+                      "부양가족": {"score": dependents_score(dependents), "max": 35, "count": dependents},
+                      "청약통장": {"score": acc_total, "max": 17, "months": acc_m, "own": acc, "spouse_bonus": sp}},
+            "notes": notes, "source": SOURCE}
+
+def main():
+    p = KoParser(description="청약 가점 계산(민영주택 일반공급 가점제, 84점 만점)", example=EXAMPLE)
+    p.add_argument("--birth", type=day, required=True, help="본인 생년월(예: 1990-05)")
+    p.add_argument("--dependents", type=int, required=True, help="부양가족 수(본인 제외: 배우자·미혼 자녀·3년 이상 같은 세대 부모)")
+    p.add_argument("--account-since", type=day, required=True, help="청약통장 처음 가입한 날(예: 2016-03)")
+    p.add_argument("--married", type=day, help="혼인신고일(30세 전에 했으면 그날부터 무주택기간을 세요)")
+    p.add_argument("--homeless-since", type=day, help="집을 가졌다 판 적이 있으면 마지막으로 무주택이 된 날")
+    p.add_argument("--spouse-account-since", type=day, help="배우자 청약통장 가입일(있으면 최대 3점 더해요)")
+    p.add_argument("--own-home", action="store_true", help="지금 세대에 집이 있으면(가점제 대상 아님)")
+    p.add_argument("--date", type=day, help="모집공고일(기본: 오늘)")
+    a = p.parse_args()
+    on = a.date or datetime.date.today()
+    if a.dependents < 0: p.error("argument --dependents: 0명 이상으로 넣어 주세요")
+    for name, d in (("--birth", a.birth), ("--account-since", a.account_since), ("--married", a.married),
+                    ("--homeless-since", a.homeless_since), ("--spouse-account-since", a.spouse_account_since)):
+        if d and d > on: p.error(f"argument {name}: 기준일({on.isoformat()})보다 뒤 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
+    if a.married and a.married < a.birth: p.error("argument --married: 혼인신고일이 생년월보다 앞이에요")
+    print(json.dumps(calc(a.birth, a.dependents, a.account_since, a.married, a.homeless_since,
+                          a.spouse_account_since, a.own_home, on), ensure_ascii=False, indent=1))
+
+if __name__ == "__main__":
+    main()
