@@ -23,6 +23,25 @@ def jeonse_pts(monthly, jeonse):
     pts = [(at[m["ym"]], m["median"]) for m in (jeonse or []) if m.get("median") and m.get("ym") in at]
     return pts if len(pts) >= 2 else []
 
+STALE_MONTHS = 3   # 마지막 중개거래 뒤로 빈 달이 이만큼이면 「최근 시세」가 아니라 「마지막 시세」
+
+def idle_months(monthly):
+    """마지막 중개거래 달 뒤로 거래 없는 달 수(이번 달 포함). 월별 자료가 없으면 0."""
+    xs = [i for i, m in enumerate(monthly or []) if m.get("median")]
+    return len(monthly) - 1 - xs[-1] if xs else 0
+
+def last_ym(monthly):
+    """마지막 중개거래 달 → '2026.06'"""
+    m = [m["ym"] for m in (monthly or []) if m.get("median")][-1]
+    return f"{m[:4]}.{m[4:]}"
+
+def price_cell(a):
+    """비교표 시세 칸. 몇 달째 거래가 끊겼으면 그 시세가 언제 것인지 같이 보여요."""
+    v = eok(a["price"].get("recent_median"))
+    if idle_months(a.get("monthly")) >= STALE_MONTHS:
+        v += f' <span class="sub nw">({last_ym(a["monthly"])} 거래)</span>'
+    return v
+
 def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None):
     """월별 중위가 선. 가로축은 조회 기간 전체(거래 없는 끝 달도 빈칸으로 보여요),
     거래 없는 달을 건너뛴 구간은 점선. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
@@ -49,9 +68,9 @@ def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None):
     dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in pts)
     ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
     gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed or any(b[0] - a[0] > 1 for a, b in zip(jpts, jpts[1:])) else ""
-    idle = len(monthly) - 1 - xs[-1]  # 마지막 거래 달 뒤로 빈 달 수(이번 달 포함)
+    idle = idle_months(monthly)
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
-             if idle >= 3 else "")
+             if idle >= STALE_MONTHS else "")
     when = lambda v: ym(xs[ys.index(v)])
     sep = '<i class="sep"> · </i>'
     same = (f'{sep}<span class="nw">가격대가 달라 단지마다 눈금이 달라요</span>' if own
@@ -123,7 +142,7 @@ def vol_cell(a):
 def compare(cands):
     """후보 2개 이상일 때 맨 위 한눈에 비교 표. 숫자는 analysis 그대로."""
     if len(cands) < 2: return ""
-    rows = [("최근 시세", lambda a: eok(a["price"].get("recent_median"))),
+    rows = [("최근 시세", price_cell),
             ("1년 전 대비", lambda a: sgn(a["price"].get("yoy_pct"))),
             ("최고가 대비", lambda a: sgn(a["price"].get("from_peak_pct"))),
             ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
@@ -174,7 +193,7 @@ def candidate(c, rng=None):
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
-    <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
+    <div><span>{"마지막 시세" if idle_months(a.get("monthly")) >= STALE_MONTHS else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
@@ -252,7 +271,7 @@ def budget_block(b, over85=True):
     return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
-    <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
+    <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {f'<span class="nw">{E(bind)}</span>' if bind else "-"}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{borrow_text(b)}{rate}</em></div>
     <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
@@ -273,12 +292,14 @@ def render(spec):
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
-<section class="rec"><p class="eyebrow">결론</p><p class="pick">{E(rec.get("pick", ""))}</p><ol>{reasons}</ol>{compare(spec["candidates"])}</section>
+<section class="rec"><p class="eyebrow">결론</p>{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}<ol>{reasons}</ol>{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
 <footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(date_dot(spec.get("rules_as_of", "")))}</span><br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
+
+PICK_ALIASES = ("headline", "conclusion", "summary", "title", "text", "결론")
 
 def written_problem(spec):
     """스크립트 결과가 아니라 직접 써 넣는 칸(title·date·recommendation·checklist·subscription·checks·verdict·summary)의
@@ -293,6 +314,9 @@ def written_problem(spec):
     elif is_text(rec): spec["recommendation"] = {"pick": str(rec)}
     elif not isinstance(rec, dict): return 'spec의 recommendation은 {"pick": "결론 한 줄", "reasons": ["이유", ...]} 모양이어야 해요'
     rec = spec["recommendation"]
+    if not rec.get("pick"):   # headline·conclusion처럼 다른 이름으로 쓴 결론도 받아요(그냥 두면 결론 칸이 빈 채로 나가요)
+        alias = next((k for k in PICK_ALIASES if is_text(rec.get(k)) and str(rec[k]).strip()), None)
+        if alias: rec["pick"] = str(rec.pop(alias))
     if rec.get("pick") is None: rec["pick"] = ""
     elif not is_text(rec["pick"]): return "spec의 recommendation.pick은 결론 한 줄(글자)이어야 해요"
     for owner, k in ((rec, "reasons"), (spec, "checklist")):

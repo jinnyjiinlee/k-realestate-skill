@@ -2251,4 +2251,16 @@ _sit158 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split(
 check("R158 동네 흐름 문서: 평형 붙이지 않기·최고가 열 분리·84㎡ 가정", "단지·평형 묶음 수" in _sit158 and "84㎡는 1년" not in _sit158
       and "쉼표로 붙이지 않는다" in _sit158 and "84㎡(34평형) 기준이에요" in _sit158 and "`basis`" in skill)
 
+# R159 리포트 디자인: 거래 끊긴 단지는 「마지막 시세」·비교표에 그 달, 결론을 다른 이름(headline)으로 써도 받기, 막히는 곳 안 끊기
+import json as _j159, report as _rp159
+_spec159 = _j159.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_spec159["recommendation"] = {"headline": "결론 다른 이름", "reasons": ["이유"]}
+check("R159 recommendation.headline → 결론", _rp159.written_problem(_spec159) is None and _spec159["recommendation"]["pick"] == "결론 다른 이름")
+_h159 = _rp159.render(_spec159)
+check("R159 거래 끊긴 단지 「마지막 시세」·비교표 달", _h159.count("마지막 시세") == 1 and "(2026.06 거래)" in _h159
+      and _rp159.idle_months(_spec159["candidates"][0]["analysis"]["monthly"]) < _rp159.STALE_MONTHS)
+check("R159 막히는 곳 한 덩어리", '막히는 곳: <span class="nw">' in _h159)
+_spec159["recommendation"] = {"reasons": ["이유"]}; _rp159.written_problem(_spec159)
+check("R159 결론 없으면 빈 칸 X", 'class="pick"' not in _rp159.render(_spec159))
+
 sys.exit(1 if fails else 0)
