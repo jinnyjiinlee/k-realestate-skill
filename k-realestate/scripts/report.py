@@ -330,7 +330,7 @@ def render(spec):
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
-<footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(date_dot(spec.get("rules_as_of", "")))}</span><br>
+<footer><span class="nw">실거래가·전월세: 국토교통부</span>{" <span class=nw>· 금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" <span class=nw>· 청약: 한국부동산원 청약홈</span>" if subs else ""} <span class="nw">· 대출 규제 기준일 {E(date_dot(spec.get("rules_as_of", "")))}</span><br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 PICK_ALIASES = ("headline", "conclusion", "summary", "title", "text", "결론")

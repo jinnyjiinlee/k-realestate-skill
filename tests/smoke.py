@@ -1273,7 +1273,7 @@ _m75 = _j.loads(_j.dumps(_spec)); _m75["candidates"][0]["analysis"]["area_m2"] =
 _h75 = render(_m75); check("R75 평형 없으면 생략·소수 면적", "전용 114.98㎡ · " in _h75 and "None" not in _h75)
 _css75 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R75 모바일 비교표 판단 배지 줄바꿈", ".cmp .verdict{white-space:normal" in _css75)
-check("R75 꼬리말 출처 묶음", '<span class=nw>청약: 한국부동산원 청약홈</span>' in _html)
+check("R75 꼬리말 출처 묶음", '<span class=nw>· 청약: 한국부동산원 청약홈</span>' in _html)
 # R76 README·설치: 1~4단지 공통 이름은 이름을 바꾸지 않고 합쳐 봄(기준 건수와 이후 확인이 같은 단지들) · 일부 이름으로 remove · 업데이트는 폴더 바깥에서
 _it76 = {"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}
 _n76 = _wt.resolve_name(_it76, ["마포래미안푸르지오4단지", "마포래미안푸르지오1단지"], [("마포래미안푸르지오4단지", 50), ("마포래미안푸르지오1단지", 40)])
@@ -3047,6 +3047,9 @@ _lr278 = _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-
 check("R278 머리말 금지 예시", "「아래가 답장이에요」" in skill)
 check("R278 multi_home_note 수도권 한 채라도", "집이 한 채라도" in _lr278["multi_home_note"] and "2주택 이상이면 안 나와요" not in _lr278["multi_home_note"])
 
+# R279 모바일 꼬리말 줄끝에 「·」가 남지 않게 구분점은 뒤 출처 쪽에 붙임 · 청약 마지막 줄 밑줄과 섹션 선이 겹쳐 두 줄 X
+check("R279 꼬리말 구분점이 줄끝에 안 남음", '</span> · <span' not in _html.split("<footer>")[1] and '<span class="nw">· 대출 규제 기준일' in _html)
+check("R279 청약 목록 마지막 줄 밑줄 없음", ".plain li:last-child{border-bottom:0}" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/templates/report.css").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
-
