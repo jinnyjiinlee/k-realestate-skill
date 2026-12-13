@@ -8,11 +8,11 @@ from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, load_sgg, suggest_sgg
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
 
-def _all(url, cond, cache_days, per=500):
-    """odcloud 페이지를 끝까지 넘겨 data를 모은다(한 페이지에 다 안 들어오는 경우 대비)."""
+def _all(url, cond, cache_days, per=500, check=None):
+    """odcloud 페이지를 끝까지 넘겨 data를 모은다(한 페이지에 다 안 들어오는 경우 대비). check는 첫 페이지만 본다."""
     rows, page = [], 1
     while True:
-        j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days)
+        j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days, check=check if page == 1 else None)
         got = j.get("data", [])
         rows += got
         if not got or len(rows) >= int(j.get("matchCount", 0)): return rows
@@ -58,9 +58,16 @@ def house_type(t):
     m = re.match(r"^0*(\d+)(?:\.\d+)?([A-Z가-힣]*)", str(t).strip())
     return f"{m.group(1)}{m.group(2)}" if m else str(t)
 
+NO_NOTICES_MSG = ("청약홈이 지금 분양 공고를 한 건도 돌려주지 않아요(전국 0건이라 점검 중이거나 일시 오류로 보여요). "
+                  "잠시 뒤 다시 해 주세요. 급하면 청약홈(applyhome.co.kr) 분양정보에서 직접 볼 수 있어요")
+
+def nationwide_empty(j):
+    """전국 공고 첫 페이지가 비었으면 안내 한 줄. 전국에 한 달 공고가 0건인 일은 없어서 점검 중 빈 응답으로 본다."""
+    return NO_NOTICES_MSG if isinstance(j, dict) and not j.get("data") else None
+
 def notices(region_word, months=6):
     since = (datetime.date.today() - datetime.timedelta(days=30 * months)).isoformat()
-    rows = _all(DETAIL, {"cond[RCRIT_PBLANC_DE::GTE]": since}, 0.5)
+    rows = _all(DETAIL, {"cond[RCRIT_PBLANC_DE::GTE]": since}, 0.5, check=nationwide_empty)
     rows = [r for r in rows if addr_match(region_word, r.get("HSSPLY_ADRES") or "")]
     rows.sort(key=lambda r: r.get("RCRIT_PBLANC_DE") or "", reverse=True)
     return [{"name": str(r["HOUSE_NM"]).strip(), "addr": str(r["HSSPLY_ADRES"]).strip(), "notice": r["RCRIT_PBLANC_DE"],
@@ -121,9 +128,16 @@ def undersubscribed_note(rates, sup=None):
     return (f"{who} 1순위 해당지역에서 미달이에요(경쟁률 1 미만 = 신청이 공급보다 적음). "
             f"남은 물량은 기타지역·2순위·무순위로 넘어가요. {tail}")
 
-def competition(pblanc_no):
+def competition_cache_days(rank1, today):
+    """경쟁률 캐시 기간(일). 접수 직후 일주일은 집계가 채워지는 중이라 6시간(접수 당일 빈 응답을 하루 내내 쓰지 않게),
+    접수 한 달이 지난 공고는 경쟁률이 더 안 바뀌니 30일(매번 공고 10곳을 다시 부르지 않게), 그 사이는 하루."""
+    try: age = (datetime.date.fromisoformat(today) - datetime.date.fromisoformat(str(rank1)[:10])).days
+    except ValueError: return 1
+    return 0.25 if age <= 7 else 30 if age > 30 else 1
+
+def competition(pblanc_no, cache_days=1):
     """→ (주택형별 1순위 경쟁률, 공급이 아주 적은 주택형 안내 또는 None, 미달 안내 또는 None)"""
-    rows = _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1)
+    rows = _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, cache_days)
     counts = rank1_counts(rows)   # 경쟁률·공급·미달 안내가 같은 집계를 쓴다(두 번 세지 않게)
     rates = rank1_rates(rows, counts)
     return rates, small_supply_note(rows, counts), undersubscribed_note(rates, counts[1])
@@ -132,7 +146,7 @@ def attach_competition(n, today):
     """공고 하나에 1순위 경쟁률·안내를 붙인다. 1순위 접수일이 아직 안 왔으면 경쟁률이 있을 수 없으니 API를 부르지 않는다."""
     rank1 = n.get("rank1")
     if rank1 and str(rank1) > today: rates, small, under = {}, None, None
-    else: rates, small, under = competition(n["no"])
+    else: rates, small, under = competition(n["no"], competition_cache_days(rank1, today))
     n["competition_rank1"] = rates
     if small: n["small_supply_note"] = small
     if under: n["undersubscribed_note"] = under
@@ -142,21 +156,23 @@ MAX_COMPETITION = 10   # 경쟁률을 붙이는 최근 공고 수(공고마다 A
 
 def empty_note(word, months):
     """공고 0건일 때 한 줄. 지역 이름 오타면 결과 0건 대신 짐작을 같이."""
-    guess = suggest_sgg(word.split()[-1]) if not find_sgg(word) else []
+    hits = find_sgg(word)
+    guess = suggest_sgg(word.split()[-1]) if not hits else []
     if guess: return f"'{word}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
-    if not find_sgg(word):   # 위례·광교처럼 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
+    if not hits:   # 위례·광교처럼 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
         toks = word.split()
         if len(toks) > 1 and find_sgg(toks[0]):
             return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'로 넓혀 보세요"
         return (f"'{word}' 이름으로는 시·군·구를 못 찾았고, 이 이름이 들어간 공고 주소도 최근 {months}개월에 없어요. "
                 "신도시·동 이름은 공고 주소에 안 들어갈 수 있으니 시·구 이름(예: 성남, 하남, 송파구)으로 다시 넣어 주세요")
     # 넓힐 곳: 찾은 시군구들이 같이 속한 더 큰 지역(유성구 → 대전광역시, 수원 영통 → 경기도 수원시).
-    # 이미 시·도 전체(대전·세종·서울)면 더 넓힐 이름이 없어 기간만 늘리게 한다(「시·도 이름처럼 넓게」는 헛말)
-    hits, sgg = find_sgg(word), load_sgg()
+    # 이미 시·도 전체(대전·세종·서울)면 더 넓힐 이름이 없어 기간만 늘리게 한다(「시·도 이름처럼 넓게」는 헛말).
+    # 셀 때 「경기도 성남시」 같은 상위 이름 자체는 빼야 '성남'(구 3곳 = 성남시 전체)에 같은 범위 '경기도 성남시'를 권하지 않는다
+    sgg = load_sgg()
     names = [n.split() for _, n in hits]
     wider = next((" ".join(names[0][:k]) for k in range(len(names[0]) - 1, 0, -1)
                   if all(n[:k] == names[0][:k] for n in names)
-                  and sum(n.startswith(" ".join(names[0][:k]) + " ") or n == " ".join(names[0][:k]) for n in sgg.values()) > len(hits)), None)
+                  and sum(n.startswith(" ".join(names[0][:k]) + " ") for n in sgg.values()) > len(hits)), None)
     if wider == "전남광주통합특별시":   # 통합시 전체는 너무 넓다: 옛 광주광역시 구면 광주광역시, 아니면 전라남도(addr_parts가 둘 다 찾게 해 둠)
         wider = "광주광역시" if all(n[-1] in OLD_GWANGJU_GU for n in names) else "전라남도"
     more = f"--months {min(36, months * 2)}처럼 기간을 늘려" if months < 36 else ""
@@ -177,7 +193,8 @@ def main(argv):
     for n in out[MAX_COMPETITION:]:   # 11번째부터는 API를 아끼느라 경쟁률을 안 붙인다: 비어 있는 이유를 같이 적는다
         n["competition_note"] = (f"경쟁률은 최근 공고 {MAX_COMPETITION}곳까지만 붙였어요. "
                                  "이 공고는 url의 청약홈 페이지에서 보거나, 지역을 좁히거나 --months를 줄여 다시 찾아 주세요")
-    if mixed_gwangju_note(words[0], out): print(mixed_gwangju_note(words[0], out), file=sys.stderr)
+    mixed = mixed_gwangju_note(words[0], out)
+    if mixed: print(mixed, file=sys.stderr)
     print(json.dumps(out or {"results": [], "note": empty_note(words[0], months)}, ensure_ascii=False, indent=1))
     return 0
 

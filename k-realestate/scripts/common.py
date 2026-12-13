@@ -87,31 +87,38 @@ def _get(url, params, retries=3):
 
 _STALE_TOLD = []   # 지난 저장본으로 넘어간 적이 있으면 그 나이(일)
 
-def call_json(url, params, cache_days=None):
-    """cache_days가 있으면 그 기간 동안 로컬 캐시 사용(지난달 실거래처럼 안 바뀌는 데이터)."""
+def call_json(url, params, cache_days=None, check=None):
+    """cache_days가 있으면 그 기간 동안 로컬 캐시 사용(지난달 실거래처럼 안 바뀌는 데이터).
+    check(data)가 글자를 돌려주면 정상 응답이 아니라고 보고(예: 전국 공고 0건 = 점검 중 빈 응답) 저장하지 않고
+    그 글자로 「지금 못 받음」 처리를 한다(지난 저장본이 있으면 그걸로)."""
     key = hashlib.md5((url + json.dumps(params, sort_keys=True)).encode()).hexdigest()
     cf = CACHE_DIR / f"{key}.json"
     if cache_days and cf.exists() and time.time() - cf.stat().st_mtime < cache_days * 86400:
-        try: return json.loads(cf.read_text(encoding="utf-8"))
+        try:
+            data = json.loads(cf.read_text(encoding="utf-8"))
+            if not (check and check(data)): return data   # 예전에 저장된 빈 응답도 다시 받는다
         except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
     if _STALE_TOLD and cache_days:   # 이번 실행에서 이미 못 받았으면 남은 달도 재시도(한 번에 6초) 없이 저장본으로
-        old = stale_cache(cf)
+        old = stale_cache(cf, check)
         if old is not None: return old
     try:
         text = _get(url, params)
         try: data = json.loads(text)
         except ValueError: raise Unreachable("공공데이터포털 응답을 읽지 못했어요(점검 중일 수 있어요). 잠시 뒤 다시 해 주세요")
+        bad = check(data) if check else None
+        if bad: raise Unreachable(bad)
     except Unreachable:
-        old = stale_cache(cf) if cache_days else None
+        old = stale_cache(cf, check) if cache_days else None
         if old is None: raise
         return old
     if cache_days: save_cache(cf, text)
     return data
 
-def stale_cache(cf):
-    """기간이 지난 캐시라도 읽어 돌려준다(없거나 깨졌으면 None). 처음 쓸 때 한 번 stderr로 알린다."""
+def stale_cache(cf, check=None):
+    """기간이 지난 캐시라도 읽어 돌려준다(없거나 깨졌거나 check에 걸리면 None). 처음 쓸 때 한 번 stderr로 알린다."""
     try: data = json.loads(cf.read_text(encoding="utf-8"))
     except (ValueError, OSError): return None
+    if check and check(data): return None
     if not _STALE_TOLD:
         days = int((time.time() - cf.stat().st_mtime) // 86400)
         print(f"참고: 지금 공공데이터포털에서 새 자료를 받지 못해서 {'오늘' if days == 0 else f'{days}일 전'} 저장해 둔 자료로 보여줘요. "

@@ -1323,7 +1323,7 @@ check("R79 빌라·오피스텔 대출 줄에 은행 사전심사", "사전심�
 check("R79 오피스텔 취득세·주택 수 한 줄(숫자 없이 위택스 확인)", "오피스텔이면" in _sit79 and "주택 수" in _sit79 and "위택스" in _sit79)
 # R80 코드 품질: 함수로 나눈 것이 같은 결과를 내는지
 _calls80 = []
-_ocp80 = _sb.competition; _sb.competition = lambda no: (_calls80.append(no), ({"84A": 2.0}, None, None))[1]
+_ocp80 = _sb.competition; _sb.competition = lambda no, *_: (_calls80.append(no), ({"84A": 2.0}, None, None))[1]
 try:
     _n80a, _n80b = {"no": "1", "rank1": "2099-01-01"}, {"no": "2", "rank1": "2000-01-01"}
     _sb.attach_competition(_n80a, "2026-12-13"); _sb.attach_competition(_n80b, "2026-12-13")
@@ -2165,5 +2165,35 @@ check("R151 multi_home_note 있음·LTV 0%", "LTV 0%" in _lr151.get("multi_home_
 check("R151 집 있는데 하나 더 상황(budget 안 돌림)", "## 집 있는데 하나 더" in _sit151 and "처분조건부 문장까지" in _sit151 and "`budget.py`를 돌리지 않는다" in _sit151 and "multi_home_note" in _sit151)
 check("R151 청약 당첨 뒤 상황(분양가 먼저)", "## 청약 당첨 뒤 중도금·잔금" in _sit151 and "첫 질문은 당첨된 주택형의 분양가" in _sit151)
 check("R151 SKILL에서 두 상황으로 보냄", "「집 있는데 하나 더」" in _sk151 and "「청약 당첨 뒤」" in _sk151 and "`score.py`" in _sk151)
+# R152 코드 품질: 청약 경쟁률 캐시를 접수 뒤 경과일로(지난 공고는 30일, 접수 직후는 6시간), find 최근 6개월 거래 한 곳에서
+import subscription as _sb152, find as _fd152
+check("R152 경쟁률 캐시 기간", [_sb152.competition_cache_days(d, "2026-12-14") for d in ("2026-12-14", "2026-12-07", "2026-12-01", "2026-10-01", "", None)]
+      == [0.25, 0.25, 1, 30, 1, 1])
+_seen152, _oa152 = [], _sb152._all
+_sb152._all = lambda url, cond, cd, per=500: (_seen152.append(cd), [])[1]
+try:
+    _n152 = {"no": "X", "rank1": "2026-09-01"}; _sb152.attach_competition(_n152, "2026-12-14")
+    _f152 = {"no": "Y", "rank1": "2026-12-20"}; _sb152.attach_competition(_f152, "2026-12-14")
+finally: _sb152._all = _oa152
+check("R152 지난 공고 경쟁률은 30일 캐시·접수 전은 호출 없음", _seen152 == [30] and _f152["competition_rank1"] == {})
+_oc152 = _fd152.collect
+_fd152.collect = lambda kind, code, n: (_seen152.append((kind, code, n)), [])[1]
+try: _fd152.scan("11440", "마포구", 84); _fd152.size_counts(["11440"])
+finally: _fd152.collect = _oc152
+check("R152 find scan·size_counts 같은 6개월", _seen152[1:] == [("trade", "11440", 6)] * 2)
+check("R152 성남 0건이면 같은 범위(경기도 성남시) 말고 더 넓게", "'경기도'로 넓히" in _sb152.empty_note("성남", 6)
+      and "'경기도 수원시'로 넓히" in _sb152.empty_note("수원 영통", 6))
+with _tf.TemporaryDirectory() as _d152:
+    _oc152c, _og152 = _cm.CACHE_DIR, _cm._get
+    _cm.CACHE_DIR = pathlib.Path(_d152); _cm._STALE_TOLD.clear()
+    _cm._get = lambda url, params: '{"data": [], "matchCount": 0}'
+    try:
+        try: _sb152.notices("성남", 6); check("R152 청약 전국 0건 → 점검 안내(공고 없음 X)", False)
+        except SystemExit as e: check("R152 청약 전국 0건 → 점검 안내(공고 없음 X)", "한 건도 돌려주지 않아요" in str(e))
+        check("R152 빈 응답은 저장 안 함", not list(pathlib.Path(_d152).glob("*.json")))
+        _cm._get = lambda url, params: '{"data": [{"HOUSE_NM": "A", "HSSPLY_ADRES": "경기도 성남시 분당구 정자동", "RCRIT_PBLANC_DE": "2026-12-01", "PBLANC_NO": "1"}], "matchCount": 1}'
+        check("R152 정상 응답은 그대로", [n["name"] for n in _sb152.notices("성남", 6)] == ["A"])
+    finally: _cm.CACHE_DIR, _cm._get = _oc152c, _og152; _cm._STALE_TOLD.clear()
+check("R152 README에 청약 0건 안내", "청약홈이 지금 분양 공고를 한 건도 돌려주지 않아요" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -11,10 +11,16 @@ from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, a
 def age_flag(build_year):
     return AGE_LABEL.get(age_stage(build_year), "")
 
+SCAN_MONTHS = 6   # find가 보는 기간(scan·size_counts 공통, 이번 실행 안에서 같은 달은 다시 안 받는다)
+
+def recent_broker_deals(code):
+    """한 시군구의 최근 6개월 중개거래(해제 뺌)."""
+    return broker_rows(sale_rows(collect("trade", code, SCAN_MONTHS)))
+
 def scan(code, name, size):
     """한 시군구의 최근 6개월 중개거래 중 전용 size㎡(±5)를 (단지, 동)별로 묶어 중위가를 낸다. 예산 거르기는 부르는 쪽에서."""
     groups = {}
-    for r in broker_rows(sale_rows(collect("trade", code, 6))):
+    for r in recent_broker_deals(code):
         if abs(to_num(r["excluUseAr"]) - size) > SAME_SIZE_M2: continue
         groups.setdefault((apt_name(r), dong_name(r)), []).append(r)   # 같은 이름 다른 동 분리
     out = []
@@ -29,7 +35,7 @@ def scan(code, name, size):
 
 def size_counts(codes, top=4):
     """이 평형 거래가 0건일 때 안내용: 같은 지역 최근 6개월 중개거래가 있던 평형 [(㎡, 건수)] 많은 순(캐시라 API 추가 호출 없음)."""
-    c = collections.Counter(area_type(r) for code in codes for r in broker_rows(sale_rows(collect("trade", code, 6))))
+    c = collections.Counter(area_type(r) for code in codes for r in recent_broker_deals(code))
     return c.most_common(top)
 
 def size_arg(s):
@@ -71,7 +77,8 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
         gap = f"예산의 {x:.1f}배라" if x >= 2 else f"예산보다 {above[0]['over_budget_pct']:g}% 비싸서"
         note += (f". 가장 가까운 단지도 {gap}, 이 지역·평형은 예산과 거리가 멀어요. "
                  + ("평형을 줄이거나(--size 59) 이웃 지역을 넣어 보세요" if size > 64 else "이웃 지역을 넣어 보세요"))
-    if pyeong_big_hint(size_raw): note += ". " + pyeong_big_hint(size_raw)
+    big = pyeong_big_hint(size_raw)
+    if big: note += ". " + big
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
 
