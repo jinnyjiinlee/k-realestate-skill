@@ -1347,5 +1347,17 @@ _rp87 = (_root / "scripts" / "report.py").read_text(encoding="utf-8")
 check("R87 청약 메모는 이름과 따로 흐리게", 'E(s["name"])}</b><span>' in _rp87)
 check("R87 예시 청약 경쟁률 표기", "경쟁률 10:1" in (_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
 
+# R88 README·설치 경험: 목차 링크·한계/판단 목록 모양·지역 수·score 도움말 한국어
+import re as _r88, json as _j88, subprocess as _sp88
+_rm = (_root.parent / "README.md").read_text(encoding="utf-8")
+_heads = {h.strip().lower().replace(" ", "-").translate(str.maketrans("", "", "().,·")) for h in _r88.findall(r"^#{2,3} (.+)$", _rm, _r88.M)}
+_toc = _r88.findall(r"\]\(#([^)]+)\)", _rm.split("## 빠른 시작")[0])
+check("R88 README 목차 링크가 실제 제목", _toc and all(a.replace("(", "").replace(")", "") in _heads for a in _toc))
+def _sec(name): return _rm.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+check("R88 README 한계·판단 목록 모두 글머리표", all(l.startswith("- ") for n in ("한계", "어떻게 판단하나요") for l in _sec(n).splitlines() if l.strip()))
+check("R88 README 지역 수", f"{len(_j88.loads((_root / 'data' / 'sgg.json').read_text(encoding='utf-8')))}곳" in _rm)
+_sh = _sp88.run([sys.executable, str(_root / "scripts" / "score.py"), "--help"], capture_output=True, text=True).stdout
+check("R88 score 도움말 영어 대문자 없음", "--birth 년-월" in _sh and not _r88.search(r"--[a-z-]+ [A-Z_]{3,}", _sh))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
