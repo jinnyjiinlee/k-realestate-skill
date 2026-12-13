@@ -1,11 +1,11 @@
-"""예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
+"""예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능, 시·도 이름만(부산)이면 그 안 전부(30곳까지).
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12] [--since 2016]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, collections, datetime, itertools, json, statistics, sys
 from common import KoParser, count, man, num, josa
 from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
-from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
+from rt import (resolve_sgg, province_name, province_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
@@ -122,13 +122,29 @@ def split_area_words(areas):
         out.append(q)
     return out
 
+PROVINCE_MAX = 30   # 시·도 통째로 훑는 건 시군구 30곳까지(경기 47곳 = API 280번 넘게라 시 이름으로 좁혀 달라고 한다)
+
+def province_hits(q):
+    """'부산'·'경남'처럼 시·도 이름만 넣었으면 그 안 시군구 전부. 시·도가 아니면 None(원래 「여러 곳」 안내로).
+    너무 넓으면(경기) 시 이름으로 좁혀 달라는 한 줄로 멈춘다. 처음엔 호출이 많아 오래 걸린다고 미리 알린다."""
+    prov = province_name(q)
+    if not prov: return None
+    hits = province_sgg(prov)
+    cities = list(dict.fromkeys(n.split()[1] for _, n in hits))
+    if len(hits) > PROVINCE_MAX:
+        raise SystemExit(f"{prov}{josa(prov, '은', '는')} 시·군·구가 {len(hits)}곳이라 한 번에 다 훑기엔 너무 넓어요. "
+                         f'시 이름 몇 개로 좁혀 주세요. 예: --areas "{",".join(c[:-1] for c in cities[:3])}"')
+    print(f"{prov} {len(hits)}개 시·군·구를 모두 훑어요. 처음 한 번은 실거래 API를 {len(hits) * SCAN_MONTHS}번까지 불러 "
+          "1~2분 걸릴 수 있어요(다음부턴 저장해 둔 자료로 빨라요)", file=sys.stderr)
+    return hits
+
 def area_hits(areas):
     """--areas 낱말마다 시군구 목록 → [[(코드, 이름)], …]. 앞에서 이미 넣은 구는 다시 넣지 않는다
     ('마포구,마포구'·'수원,수원 영통'이 같은 단지를 두 번 보여 주고 API도 두 번 부르지 않게). 다 겹친 낱말은 뺀다."""
     seen, out = set(), []
     for q in areas:
         try: hits = resolve_sgg(q)
-        except AmbiguousRegion as e: exit_ambiguous(e)
+        except AmbiguousRegion as e: hits = province_hits(q) or exit_ambiguous(e)
         hits = [h for h in hits if h[0] not in seen]
         seen.update(c for c, _ in hits)
         if hits: out.append(hits)
@@ -137,7 +153,8 @@ def area_hits(areas):
 def area_label(hits):
     """[(코드, '경상북도 울릉군')] → '울릉군'. 여러 구로 펼쳐진 시는 시 이름([…, '경기도 수원시 장안구', …] → '수원시')."""
     words = hits[0][1].split()
-    return words[-1] if len(hits) == 1 else words[:2][-1]
+    if len(hits) == 1: return words[-1]
+    return words[1] if all(n.split()[:2] == words[:2] for _, n in hits) else words[0]   # 시·도 통째면 시·도 이름
 
 def empty_area_notice(hit_groups, per_area, size):
     """여러 지역 중 일부만 이 평형 거래 0건이면 그 지역을 알리는 한 줄(결과 JSON엔 안 보이니 stderr로). 없으면 None."""
@@ -170,7 +187,7 @@ def main():
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
                   example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
     ap.add_argument("--max", type=man, required=True, metavar="만원", help="예산(살 수 있는 최대 가격). 9억처럼 써도 돼요")
-    ap.add_argument("--areas", required=True, metavar="지역들", help='찾을 시군구, 쉼표로 구분. 예: "은평구,서대문구"')
+    ap.add_argument("--areas", required=True, metavar="지역들", help='찾을 시군구, 쉼표로 구분. 예: "은평구,서대문구". 시·도 이름만(부산·경남) 넣으면 그 안 전부')
     ap.add_argument("--size", type=size_arg, default=84, metavar="㎡", help="전용면적(기본 84, 34평처럼 써도 돼요. ±5㎡까지 같은 평형)")
     ap.add_argument("--min-ratio", type=ratio_arg, default=0.75, metavar="비율", help="예산의 몇 %% 이상 단지만 볼지(기본 0.75 = 75~100%%, 75%%처럼 써도 돼요)")
     ap.add_argument("--top", type=count, default=12, metavar="개", help="최대 몇 곳 보여줄지(기본 12)")

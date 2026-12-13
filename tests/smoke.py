@@ -2998,6 +2998,18 @@ _s272 = _sc81.calc(_d93.date(1985, 1, 1), 3, _d93.date(2005, 1, 1), spouse_since
 check("R272 score 배우자 점수 17점 상한", _s272["items"]["청약통장"]["score"] == 17 and _s272["items"]["청약통장"]["spouse_bonus"] == 0
       and "배우자 점수 중 3점은" in " ".join(_s272["notes"]))
 
+# R273 새 기능: find --areas에 시·도 이름만(부산·경남) 넣으면 그 안 시군구 전부, 경기(47곳)는 좁혀 달라는 한 줄
+check("R273 시·도 이름 알아봄", [_rt.province_name(q) for q in ("부산", "부산광역시", "경남", "제주도", "서울")]
+      == ["부산광역시", "부산광역시", "경상남도", "제주특별자치도", "서울특별시"])
+check("R273 시·도 아님", [_rt.province_name(q) for q in ("광주", "세종", "마포구", "중구", "충청", "부산 해운대구")] == [None] * 6)
+_p273 = _rt.province_sgg("경상남도")
+check("R273 구 있는 시는 구로만(창원시 코드 뺌)", len(_p273) == 22 and not any(n == "경상남도 창원시" for _, n in _p273)
+      and any(n.startswith("경상남도 창원시 ") for _, n in _p273))
+check("R273 시·도 통째 이름표", _fd42.area_label(_rt.province_sgg("부산광역시")) == "부산광역시")
+_r = _run("find.py", "--max", "9억", "--areas", "경기")
+check("R273 경기는 좁혀 달라는 한 줄", _r.returncode != 0 and "47곳" in _r.stderr and "--areas" in _r.stderr and "Traceback" not in _r.stderr)
+check("R273 situations·README에 시·도 전체 안내", "--areas 부산" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "--areas 부산" in _readme)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

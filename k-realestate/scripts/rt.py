@@ -165,6 +165,22 @@ def resolve_sgg(query):
     if len(hits) > 1 and len(parents) > 1: raise AmbiguousRegion(query, hits)
     return hits
 
+def province_name(query):
+    """시·도 이름만 넣었으면('부산'·'부산광역시'·'경남'·'제주도') 정식 시·도 이름, 아니면 None.
+    '광주'는 옛 광주광역시 안내가 따로 있어서, 시군구 하나뿐인 세종은 그냥 찾아져서 여기서 다루지 않는다."""
+    toks = _tokens(query)
+    if len(toks) != 1 or toks[0] == "광주": return None
+    t = toks[0]
+    provs = sorted({n.split()[0] for n in load_sgg().values()})
+    hit = [p for p in provs if p == t] or [p for p in provs if len(t) >= 2 and p.startswith(t)]
+    return hit[0] if len(hit) == 1 and len(province_sgg(hit[0])) > 1 else None
+
+def province_sgg(prov):
+    """시·도 안 시군구 전부 → [(코드, 이름)]. 구가 있는 시는 구로 펼치고 시 코드는 뺀다(시 코드로는 실거래가 0건)."""
+    sgg = load_sgg()
+    inside = [(c, n) for c, n in sgg.items() if n.startswith(prov + " ")]
+    return [(c, n) for c, n in inside if not any(m.startswith(n + " ") for _, m in inside)]
+
 REPORT_DAYS = 30   # 실거래 신고 기한: 계약일부터 30일(부동산 거래신고법 제3조)
 
 def pending_months(today=None):
