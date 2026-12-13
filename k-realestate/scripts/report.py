@@ -1,6 +1,6 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
-import json, sys, html, pathlib
+import json, sys, html, pathlib, re
 
 def eok(man):
     """만원 → '15억 3,800만'. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""
@@ -14,15 +14,19 @@ def sgn(v, unit="%"):
     if v is None: return "-"
     return f"{'+' if v > 0 else ''}{v}{unit}"
 
-def spark(monthly, w=600, h=140):
-    """월별 중위가 선. 거래 없는 달을 건너뛴 구간은 점선으로 그려 추세로 오해하지 않게 해요.
+def spark(monthly, w=600, h=140, rng=None):
+    """월별 중위가 선. 가로축은 조회 기간 전체(거래 없는 끝 달도 빈칸으로 보여요),
+    거래 없는 달을 건너뛴 구간은 점선. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
     글자는 SVG 밖 HTML에 둬서 화면 폭과 상관없이 같은 크기로 보여요."""
     pts = [(i, m["median"]) for i, m in enumerate(monthly) if m.get("median")]
     if len(pts) < 2: return '<p class="muted">거래가 적어 그래프를 그리지 않았어요</p>'
     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
-    lo, hi = min(ys), max(ys); span = (hi - lo) or 1
-    X = lambda i: 6 + (i - xs[0]) / ((xs[-1] - xs[0]) or 1) * (w - 12)
-    Y = lambda v: h - 8 - (v - lo) / span * (h - 16)
+    lo, hi = min(ys), max(ys)
+    glo, ghi = rng if rng else (lo, hi)
+    span = (ghi - glo) or 1
+    last = (len(monthly) - 1) or 1
+    X = lambda i: 6 + i / last * (w - 12)
+    Y = lambda v: h - 8 - (v - glo) / span * (h - 16)
     solid, dashed = [], []
     for (i0, v0), (i1, v1) in zip(pts, pts[1:]):
         (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
@@ -30,12 +34,42 @@ def spark(monthly, w=600, h=140):
     ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
     gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed else ""
     idle = len(monthly) - 1 - xs[-1]  # 마지막 거래 달 뒤로 빈 달 수(이번 달 포함)
-    stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 그래프 끝은 최근 시세가 아니에요</p>'
+    stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
              if idle >= 3 else "")
-    return (f'<figure class="spark"><figcaption><b>월별 중위가</b><span>가장 높은 달 {eok(hi)} · 가장 낮은 달 {eok(lo)}</span></figcaption>'
+    same = " · 후보끼리 같은 눈금" if rng else ""
+    return (f'<figure class="spark"><figcaption><b>월별 중위가</b><span>가장 높은 달 {eok(hi)} · 가장 낮은 달 {eok(lo)}{same}</span></figcaption>'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
             f'<path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg>'
-            f'<div class="axis"><span>{ym(xs[0])}</span>{gap}<span>{ym(xs[-1])}</span></div>{stale}</figure>')
+            f'<div class="axis"><span>{ym(0)}</span>{gap}<span>{ym(len(monthly) - 1)}</span></div>{stale}</figure>')
+
+def ym_dot(text):
+    """'한국은행 주담대 평균금리 202610' → '... 2026.10'(6자리 연월만 바꿔요)"""
+    return re.sub(r"(?<!\d)(20\d\d)(0[1-9]|1[0-2])(?!\d)", r"\1.\2", text or "")
+
+def shared_range(cands):
+    """후보 2개 이상이면 모든 후보 월별 중위가의 최저·최고(같은 세로 눈금용). 아니면 None."""
+    if len(cands) < 2: return None
+    ys = [m["median"] for c in cands for m in (c["analysis"].get("monthly") or []) if m.get("median")]
+    return (min(ys), max(ys)) if ys else None
+
+def short_name(apt):
+    """'마포래미안푸르지오 (4개 단지 합산)' → '마포래미안푸르지오'"""
+    return re.sub(r"\s*\([^)]*합산\)$", "", apt)
+
+def compare(cands):
+    """후보 2개 이상일 때 맨 위 한눈에 비교 표. 숫자는 analysis 그대로."""
+    if len(cands) < 2: return ""
+    rows = [("최근 시세", lambda a: eok(a["price"].get("recent_median"))),
+            ("1년 전 대비", lambda a: sgn(a["price"].get("yoy_pct"))),
+            ("최고가 대비", lambda a: sgn(a["price"].get("from_peak_pct"))),
+            ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
+            ("최근 6개월 거래", lambda a: "-" if (a.get("volume") or {}).get("last6m") is None else f'{a["volume"]["last6m"]}건'),
+            ("준공", lambda a: f'{a["build_year"]}년' if a.get("build_year") else "-")]
+    head = "".join(f'<th>{E(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
+    body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
+    body += '<tr class="vd"><td>판단</td>' + "".join(
+        f'<td><span class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
+    return f'<table class="cmp"><caption>한눈에 비교</caption><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 E = html.escape
 
@@ -58,7 +92,7 @@ def deals(rows, n=5):
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
 
-def candidate(c):
+def candidate(c, rng=None):
     a = c["analysis"]; p = a["price"]
     j, v, rg = a.get("jeonse") or {}, a.get("volume") or {}, a.get("region_trend") or {}
     checks = "".join(f'<li><span class="tag {TONE.get(k["result"], "")}">{E(k["result"])}</span>'
@@ -76,7 +110,7 @@ def candidate(c):
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>전세 {eok(j.get("jeonse_median"))} · {j.get("n", 0)}건</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
-  {spark(a.get("monthly") or [])}
+  {spark(a.get("monthly") or [], rng=rng)}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
@@ -89,7 +123,7 @@ def budget_block(b):
     table = f'<table><caption>대출 한도 계산 - 셋 중 가장 낮은 값이 적용돼요</caption>{rows}</table>' if rows else ""
     extra = "".join(f'<p class="note">{E(b[k])}</p>' for k in ("dsr_note", "land_permit") if b.get(k))
     pay = b.get("monthly_payment")
-    rate = f'금리 {b["rate_pct"]}% · {E(b.get("rate_source", ""))}' if b.get("rate_pct") is not None else "금리 정보 없음"
+    rate = f'금리 {b["rate_pct"]}% · {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
     return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
@@ -100,7 +134,8 @@ def budget_block(b):
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text()
-    cands = "".join(candidate(c) for c in spec["candidates"])
+    rng = shared_range(spec["candidates"])
+    cands = "".join(candidate(c, rng) for c in spec["candidates"])
     rec = spec.get("recommendation", {})
     reasons = "".join(f"<li>{E(r)}</li>" for r in rec.get("reasons", []))
     todo = "".join(f"<li>{E(t)}</li>" for t in spec.get("checklist", []))
@@ -108,11 +143,11 @@ def render(spec):
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(spec["date"])}</p><h1>{E(spec["title"])}</h1>
-<section class="rec"><p class="eyebrow">결론</p><p class="pick">{E(rec.get("pick", ""))}</p><ol>{reasons}</ol></section>
+<section class="rec"><p class="eyebrow">결론</p><p class="pick">{E(rec.get("pick", ""))}</p><ol>{reasons}</ol>{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
-<footer>실거래가·전월세: 국토교통부 · 금리: 한국은행 · 청약: 한국부동산원 청약홈 · 대출 규제 기준일 {E(spec.get("rules_as_of", ""))}<br>
+<footer>실거래가·전월세: 국토교통부{" · 금리: 한국은행" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · 청약: 한국부동산원 청약홈" if subs else ""} · 대출 규제 기준일 {E(spec.get("rules_as_of", ""))}<br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 if __name__ == "__main__":

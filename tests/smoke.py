@@ -120,6 +120,20 @@ check("R15 모자란 돈 기준 가격", "25억 5,000만에 살 때" in _html)
 _m3 = _j.loads(_j.dumps(_spec)); _m3["budget"]["dsr_note"] = "소득이 0이라 DSR 대출이 안 나와요"; _m3["candidates"][0]["analysis"]["price"].pop("last_deals")
 _h3 = render(_m3); check("R15 dsr_note 표시·거래 없으면 표 생략", "소득이 0이라" in _h3 and _h3.count('class="deals"') == 1)
 
+# R27 결정 리포트 디자인: 한눈에 비교 표·같은 눈금·조회 기간 전체 가로축·금리 연월·꼬리말 출처
+from report import spark, ym_dot, short_name
+check("R27 후보 2개면 한눈에 비교 표", _html.count('class="cmp"') == 1 and "<th>마포래미안푸르지오</th>" in _html and "<th>파크뷰</th>" in _html)
+_one = _j.loads(_j.dumps(_spec)); _one["candidates"] = _one["candidates"][:1]; _h1 = render(_one)
+check("R27 후보 1개면 비교 표·같은 눈금 문구 없음", 'class="cmp"' not in _h1 and "같은 눈금" not in _h1)
+check("R27 후보끼리 같은 눈금", _html.count("후보끼리 같은 눈금") == 2)
+check("R27 금리 연월 점 표기", "평균금리 2026.10" in _html and "202610" not in _html and ym_dot("2026.10 기준") == "2026.10 기준")
+check("R27 합산 꼬리 뺀 짧은 이름", short_name("마포래미안푸르지오 (4개 단지 합산)") == "마포래미안푸르지오")
+_mm = [{"ym": f"2026{k:02d}", "median": (100000 if k in (1, 2) else None), "n": 1} for k in range(1, 13)]
+_sv = spark(_mm)
+check("R27 가로축은 조회 기간 전체", "2026.01</span>" in _sv and "2026.12</span>" in _sv and "M594.0" not in _sv)
+check("R27 거래 끊김 문구 마지막 점", "마지막 점은 최근 시세가 아니에요" in _html)
+check("R27 청약 없으면 꼬리말에 청약홈 없음", "청약홈" in _html and "청약홈" not in render({**_one, "subscription": []}))
+
 # R4 설치 경험: README 숫자·명령이 실제와 맞는지, 첫 실행 오류가 친절한지
 import re as _re, subprocess as _sp, tempfile as _tf, os as _os, urllib.error as _ue
 _repo = _root.parent; _readme = (_repo / "README.md").read_text(encoding="utf-8")
