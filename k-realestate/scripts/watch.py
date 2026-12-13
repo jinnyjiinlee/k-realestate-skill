@@ -8,6 +8,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, json, sys, pathlib
+from common import usage
 from rt import (collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2)
 from analyze import pick_names, pick_dong, parse_area, pick_area, med_won
@@ -16,6 +17,7 @@ CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
 CHEAP = 0.95        # 최근 시세의 95% 미만이면 급매
 SIZE_TOL_M2 = 3     # 등록한 전용㎡에서 ±3㎡까지 같은 평형(감시는 analyze의 ±5보다 좁게)
+def label(x): return f'{x["area"]} {x["apt"]} {x["size"]:g}㎡'   # 목록·추가·중복 안내에 같은 꼴로
 EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요"
 
 def state_key(it):
@@ -160,9 +162,9 @@ if __name__ == "__main__":
              "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
     items = load_items()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("", "add", "list", "remove", "summary"): raise SystemExit(USAGE)
+    if cmd not in ("", "add", "list", "remove", "summary"): usage(USAGE)
     if cmd == "list":
-        print("\n".join(f'- {x["area"]} {x["apt"]} {x["size"]:g}㎡' for x in items) or "감시 중인 단지가 없어요"); sys.exit()
+        print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); sys.exit()
     if cmd == "summary":   # 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게
         if not items: raise SystemExit(EMPTY_MSG)
         for i, it in enumerate(items):
@@ -185,7 +187,7 @@ if __name__ == "__main__":
         if not sys.argv[2].strip() or not sys.argv[3].strip():
             raise SystemExit("지역과 단지 이름을 비우지 말고 넣어 주세요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84")
         it = {"area": sys.argv[2].strip(), "apt": sys.argv[3].strip(), "size": parse_area(sys.argv[4])}
-        if already_watching(items, it): print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
+        if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); sys.exit()
         try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
         except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
         note = ""
@@ -202,10 +204,10 @@ if __name__ == "__main__":
         except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
         except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
         if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
-            print("이미 감시 중인 단지예요:", it["apt"]); sys.exit()
+            print(f"이미 감시 중인 단지예요: {label(it)}"); sys.exit()
         items.append(it)
         save_items(items)
-        print("관심 단지 추가:", it["apt"]); print(note); sys.exit()
+        print(f"관심 단지 추가: {label(it)}"); print(note); sys.exit()
     if not items: raise SystemExit(EMPTY_MSG)
     state = load_state()
     out, baselined, stopped = [], [], None

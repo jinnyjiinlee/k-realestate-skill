@@ -1,6 +1,7 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib, re
+from common import usage
 
 E = html.escape
 
@@ -190,7 +191,7 @@ def render(spec):
 
 if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
-        raise SystemExit("사용법: python3 report.py <spec.json> <출력.html>\n"
+        usage("사용법: python3 report.py <spec.json> <출력.html>\n"
                          "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
     src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
     if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}. 형식은 templates/spec_example.json을 보세요")

@@ -71,7 +71,7 @@ def try_api(url, params):
 def main(argv):
     offline = "--offline" in argv
     if any(a not in ("--offline",) for a in argv):
-        raise SystemExit("사용법: python3 doctor.py [--offline]")
+        common.usage("사용법: python3 doctor.py [--offline]")
     rows = local_checks()
     for ok, msg in rows: print(("통과  " if ok else "안 됨 ") + msg)
     key_ok, blocked = rows[KEY_ROW][0], None   # blocked: 인터넷 끊김·한도처럼 나머지 API도 못 보는 이유

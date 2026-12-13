@@ -3,7 +3,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
-from common import int_opt, unknown_opts, positionals
+from common import usage, int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal)
@@ -233,7 +233,7 @@ if __name__ == "__main__":
         else: argv.append(size)   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, ("--dong", "--months"))
-    if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
+    if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): usage('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))

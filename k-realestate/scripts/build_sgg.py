@@ -2,7 +2,7 @@
 usage: python3 build_sgg.py   → data/sgg.json"""
 import json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from common import call_json, DATA_DIR
+from common import call_json, DATA_DIR, usage
 
 URL = "https://apis.data.go.kr/1741000/StanReginCd/getStanReginCdList"
 SIDO = ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충청북도", "충청남도",
@@ -18,7 +18,7 @@ def fetch_sido(name):
         page += 1
 
 if sys.argv[1:]:
-    raise SystemExit("사용법: python3 build_sgg.py   → 지역 코드(data/sgg.json)를 법정동코드 API로 최신화해요(옵션 없음, 「법정동코드」 활용신청 필요)")
+    usage("사용법: python3 build_sgg.py   → 지역 코드(data/sgg.json)를 법정동코드 API로 최신화해요(옵션 없음, 「법정동코드」 활용신청 필요)")
 
 out = {}
 for s in SIDO:

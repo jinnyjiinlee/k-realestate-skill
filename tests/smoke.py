@@ -162,7 +162,7 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "list", home=_h); check("watch list 빈 목록", "없어요" in _r.stdout)
     _run("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
     _r = _run("watch.py", "remove", "마포래미안푸르지오", home=_h); check("watch remove", "해제" in _r.stdout)
-    _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", "사용법" in _r.stderr)
+    _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", _r.returncode == 0 and "사용법" in _r.stdout)
 # R57 watch remove <단지명> [전용㎡]: 같은 단지 다른 평형은 남기고, 지운 단지의 기준도 같이 지운다
 import watch as _wt
 _wl = [{"area": "성남시 분당구", "apt": "현대", "size": 84.9}, {"area": "성남시 분당구", "apt": "현대", "size": 59.8}, {"area": "마포구", "apt": "마포", "size": 84.5}]
@@ -525,7 +525,7 @@ for _sc in ("budget.py", "find.py"):
           and "usage:" not in _r.stdout and "show this help" not in _r.stdout and "예: python3 " + _sc in _r.stdout)
 _r = _run("budget.py", "--cash", "x", "--income", "1")
 check("R28 help 바꾼 뒤에도 오류는 한 줄", _r.returncode == 2 and "금액을 못 읽었어요" in _r.stderr and "usage" not in _r.stderr)
-check("R28 rates --help → 사용법(호출 안 함)", "사용법: python3 rates.py" in _run("rates.py", "--help").stderr)
+check("R28 rates --help → 사용법(호출 안 함)", "사용법: python3 rates.py" in _run("rates.py", "--help").stdout)
 check("R28 doctor 금리 연월 사람 말로", "년 {int(r['mortgage']['month'][4:])}월" in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
 _b28 = budget.report(ns(cash=30000, income=9000, region="11380", first=True))
 check("R28 README 확인 예시 출력 순서 = budget 실제 키 순서", list(_b28)[:2] == ["as_of_rules", "max_price"] and '{ "as_of_rules": "' in _readme)
@@ -535,7 +535,7 @@ check("R28 README --help·--months·--offline·rt 원자료·ZIP 업데이트 �
 # R30 에러·예외: 모르는 옵션 거절, report 깨진/손댄 spec·저장 실패, doctor·watch 인터넷 끊김
 _r = _run("analyze.py", "마포구", "래미안", "--area", "84")
 check("R30 analyze 모르는 옵션 거절", _r.returncode != 0 and "모르는 옵션이에요: --area" in _r.stderr and "Traceback" not in _r.stderr)
-_r = _run("analyze.py", "--help"); check("R30 analyze --help → 사용법", "사용법" in _r.stderr)
+_r = _run("analyze.py", "--help"); check("R30 analyze --help → 사용법", "사용법" in _r.stdout)
 _r = _run("subscription.py", "마포", "--month", "3")
 check("R30 subscription --month 오타 거절", _r.returncode != 0 and "쓸 수 있는 옵션: --months" in _r.stderr)
 with _tf.TemporaryDirectory() as _d:
@@ -704,9 +704,9 @@ _css39 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R39 인쇄 시 원칙 줄·그래프 안 잘림", ".checks li,.spark" in _css39 and "repeat(5,1fr)" in _css39)
 
 # R40 README·설치 경험: --help가 실제 작업(API 호출·파일 덮어쓰기)을 돌리지 않음, 오프라인 doctor는 「다 됐어요」로 끝내지 않음
-_r = _run("build_sgg.py", "--help"); check("R40 build_sgg --help → 사용법만", _r.returncode != 0 and "사용법" in _r.stderr and "저장" not in _r.stdout)
+_r = _run("build_sgg.py", "--help"); check("R40 build_sgg --help → 사용법만", _r.returncode == 0 and "사용법" in _r.stdout and "저장" not in _r.stdout)
 _r = _sp.run([sys.executable, "tests/run50.py", "--help"], cwd=_scripts.parent.parent, capture_output=True, text=True)
-check("R40 run50 --help → 사용법만", _r.returncode != 0 and "사용법" in _r.stderr and not _r.stdout.strip())
+check("R40 run50 --help → 사용법만", _r.returncode == 0 and _r.stdout.startswith("사용법") and "시나리오" not in _r.stdout)
 with _tf.TemporaryDirectory() as _h:
     (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
     (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("a" * 40 + "%2B%3D%3D\n")
@@ -816,7 +816,7 @@ check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summar
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "summary", home=_h); check("R45 summary 빈 목록 안내", _r.returncode != 0 and "없어요" in _r.stderr)
-    _r = _run("watch.py", "--help", home=_h); check("R45 사용법에 summary", "summary" in _r.stderr)
+    _r = _run("watch.py", "--help", home=_h); check("R45 사용법에 summary", "summary" in _r.stdout)
 _rd45 = (_repo / "README.md").read_text(encoding="utf-8")
 check("R45 README summary·예약 실행", "watch.py summary" in _rd45 and "crontab -e" in _rd45 and "data_go_kr.key" in _rd45)
 check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").read_text(encoding="utf-8"))
@@ -1024,5 +1024,16 @@ check("R63 만기·단위 안내 표시", "<b>만기</b>" in _h63 and "<b>단위
 check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가까운 84㎡" in _h63 and "12개월만 조회해서" in _h63 and "--months" not in _h63)
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
       and "--years" not in (budget.cap_term(ns(years=40, region="11440")) or "--years"))
+# R64 README·설치 경험: --help는 모든 스크립트에서 정상 종료(0, stdout), 잘못 넣으면 오류(1) / watch 추가·중복 안내에 지역·평형 / README 사전 조건·출력 예시
+_bad64 = [_sc for _sc in ("analyze.py", "subscription.py", "watch.py", "report.py", "rt.py", "doctor.py", "rates.py", "build_sgg.py", "budget.py", "find.py")
+          if (lambda r: r.returncode != 0 or "사용법" not in r.stdout or r.stderr.strip())(_run(_sc, "--help"))]
+check("R64 --help 전부 exit 0·stdout" + (f" ({', '.join(_bad64)})" if _bad64 else ""), not _bad64)
+check("R64 잘못된 사용은 여전히 오류", all(_run(*a).returncode != 0 for a in (("analyze.py",), ("rates.py", "x"), ("doctor.py", "--x"), ("report.py",))))
+with _tf.TemporaryDirectory() as _h:
+    _r = _run_nokey("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
+    _r2 = _run_nokey("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
+    check("R64 watch 추가·중복 안내에 지역·평형", "관심 단지 추가: 마포구 마포래미안푸르지오 84㎡" in _r.stdout
+          and "이미 감시 중인 단지예요: 마포구 마포래미안푸르지오 84㎡" in _r2.stdout)
+check("R64 README Claude Code 사전 조건·budget 출력 예시에 years", "claude.com/claude-code" in _readme and '"max_price": 69400, "years": 30' in _readme)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

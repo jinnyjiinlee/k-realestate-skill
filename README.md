@@ -62,7 +62,7 @@
 
 ## 설치 (10분)
 
-Claude Code에서 쓰는 스킬이에요. 맥에서 확인했고, 파이썬 기본 기능만 써서 윈도우·리눅스도 같은 방법으로 돼요. Python 3.9 이상이 필요하고, 따로 설치할 라이브러리는 없어요.
+Claude Code에서 쓰는 스킬이에요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요. 맥에서 확인했고, 파이썬 기본 기능만 써서 윈도우·리눅스도 같은 방법으로 돼요. Python 3.9 이상이 필요하고, 따로 설치할 라이브러리는 없어요.
 
 먼저 터미널에서 파이썬이 있는지 봐요.
 
@@ -142,7 +142,7 @@ Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
 cd ~/.claude/skills/k-realestate/scripts
 python3 doctor.py                                  # 한 번에 점검: 키 파일·API별 활용신청 상태·금리
 python3 rates.py                                   # 한국은행 금리 (키 불필요)
-python3 budget.py --cash 30000 --income 9000 --region 11380 --first
+python3 budget.py --cash 30000 --income 9000 --region 11380 --first   # 예산: 현금 3억·연소득 9천·은평구·생애최초
 python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 확인
 ```
 
@@ -160,7 +160,7 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요
 {"mortgage": {"value": 4.98, "month": "202610"}, "base": {"value": 3.25, "month": "202611"}}
-{ "as_of_rules": "2026-12-13", "max_price": 69400, "region": {"name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
+{ "as_of_rules": "2026-12-13", "max_price": 69400, "years": 30, "region": {"name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
 { "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 84, ... }
 ```
 
@@ -220,7 +220,7 @@ rm -rf ~/.config/k-realestate ~/.cache/k-realestate   # 키 파일·관심 단�
 
 ## 직접 실행하기 (스크립트 사용법)
 
-Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 스크립트는 `k-realestate/scripts/`에서 실행하고(설치했다면 `cd ~/.claude/skills/k-realestate/scripts`), 옵션은 `python3 budget.py --help`처럼 `--help`로 한국어 설명을 볼 수 있어요. **금액 단위는 만원**이에요(30000 = 3억). `budget.py`·`find.py`의 금액은 `3억`, `3억5000`, `9천`처럼 써도 알아들어요.
+Claude가 알아서 부르지만, 터미널에서 직접 써도 돼요. 모든 스크립트는 `k-realestate/scripts/`에서 실행하고(설치했다면 `cd ~/.claude/skills/k-realestate/scripts`), 옵션은 `python3 budget.py --help`처럼 `--help`로 한국어 설명을 볼 수 있어요(모든 스크립트가 돼요). **금액 단위는 만원**이에요(30000 = 3억). `budget.py`·`find.py`의 금액은 `3억`, `3억5000`, `9천`처럼 써도 알아들어요.
 
 ### 예산 — `budget.py`
 
@@ -290,7 +290,7 @@ python3 subscription.py "성남" --months 6          # 근처 청약 공고·1�
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부)
-python3 watch.py summary                           # 단지마다 최근 시세·최고가 대비·마지막 거래를 한 줄씩(알림 기준은 그대로)
+python3 watch.py summary                           # 단지마다 최근 시세(급매 판단처럼 최근 5건 중위라 analyze의 최신 3건과 조금 다를 수 있어요)·최고가 대비·마지막 거래를 한 줄씩
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
 open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)

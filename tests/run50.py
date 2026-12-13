@@ -43,7 +43,9 @@ _known = [a for i, a in enumerate(argv) if a in ("--from", "--only") or (i and a
 _vals = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ("--from", "--only")]
 if len(_known) != len(argv) or any(a in ("--from", "--only") for a in argv[-1:]) \
         or not all(v.replace(",", "").isdigit() and "" not in v.split(",") for v in _vals):   # --only a, --from x
-    raise SystemExit("사용법: python3 tests/run50.py [--from 번호] [--only 1,5,16]   (실제 API를 불러요, 키 필요)")
+    _u = "사용법: python3 tests/run50.py [--from 번호] [--only 1,5,16]   (실제 API를 불러요, 키 필요)"
+    if {"-h", "--help"} & set(argv): print(_u); sys.exit(0)
+    raise SystemExit(_u)
 start = int(argv[argv.index("--from") + 1]) if "--from" in argv else 1
 only = {int(x) for x in argv[argv.index("--only") + 1].split(",")} if "--only" in argv else None
 total = 0
