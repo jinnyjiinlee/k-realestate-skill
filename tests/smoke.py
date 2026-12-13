@@ -2732,5 +2732,8 @@ check("R237 --jeonse-months 12~36 밖이면 한 줄", all(b and "12~36" in b for
 check("R237 --jeonse 오타면 --jeonse-months 짚음", "--jeonse-months" in _typo237)
 check("R237 SKILL·README 사용법", "--jeonse-months 36" in skill and "--jeonse-months 36" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 
+# R238: SKILL 트리거 DSR·오피스텔, 애매한 참조 문장 없음
+check("R238 트리거 DSR·오피스텔", all(w in _desc for w in ("DSR이 뭐야", "오피스텔")))
+check("R238 애매한 참조(「1번과 같이」「뺀 값」) 없음", "1번과 같이" not in skill and "뺀 값도" not in skill and "예산 단계와 같이" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
