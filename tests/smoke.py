@@ -973,5 +973,19 @@ check("R58 인터뷰 질문마다 물음표 하나", _q58 and all(l.count("?") =
 check("R58 질문 순서에 8번 이사 시기", "→ 7 → 8." in _s58 and "8. 언제 이사" in _s58 and "8번 이사 시기" in _s58)
 check("R58 binding 안내가 예산 첫 줄", _s58.split("1. **예산**")[1].split("\n")[1].strip().startswith("- 결과의 `binding`"))
 check("R58 트리거 감시 빼 줘", "감시 빼 줘" in _s58.split("---")[1])
+# R59 스크립트 정확성: 혼자 튄 비싼 거래(꼭대기층 등)는 최고가에서 빼고, 오르는 장의 진짜 신고가는 지킨다 · analyze --size
+_mk59 = lambda ym, d, p: {"ym": ym, "dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": str(d), "dealAmount": f"{p:,}", "dealingGbn": "중개거래", "excluUseAr": "84.97"}
+_flat59 = [_mk59(f"2025{m:02d}", d, 60000 + d * 100) for m in range(1, 12) for d in (5, 20)]
+_top59, _skip59 = _rt.peak_deal(_flat59 + [_mk59("202506", 25, 78000), _mk59("202506", 26, 76000)])
+check("R59 꼭대기층 튀는 거래 2건은 최고가에서 뺌", _rt.deal_price(_top59) == 62000 and len(_skip59) == 2)
+_rise59 = [_mk59(f"2025{m:02d}", 5, 60000 + m * 3000) for m in range(1, 13)] + [_mk59("202512", 20, 100000)]
+check("R59 오르는 장·마지막 거래는 그대로 최고가", _rt.deal_price(_rt.peak_deal(_rise59)[0]) == 100000 and not _rt.peak_deal(_rise59)[1])
+check("R59 거래 적으면 안 뺌", _rt.deal_price(_rt.peak_deal([_mk59("202501", 1, 60000), _mk59("202502", 1, 90000), _mk59("202503", 1, 60000)])[0]) == 90000)
+_pb59 = _an.price_block(_flat59 + [_mk59("202506", 25, 78000)], [f"2025{m:02d}" for m in range(12, 0, -1)])
+check("R59 analyze peak_note·최고가 대비", _pb59["peak"] == 62000 and "7.8억" in _pb59.get("peak_note", "") and _pb59["from_peak_pct"] <= 0)
+_s59 = _wt.summary_line({"area": "마포구", "apt": "A", "size": 84}, _flat59 + [_mk59("202506", 25, 78000)])
+check("R59 watch summary도 같은 최고가", "최고가 6.20억" in _s59 and "1건 뺌" in _s59)
+_r = _run("analyze.py", "수성구", "효성", "84", "--size", "59"); check("R59 analyze 면적 두 번", _r.returncode != 0 and "두 번" in _r.stderr)
+_r = _run("analyze.py", "수성구", "--size", "84"); check("R59 analyze --size 사용법", "--size" in _r.stderr)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

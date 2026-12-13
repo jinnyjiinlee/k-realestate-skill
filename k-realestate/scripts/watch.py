@@ -9,7 +9,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, json, sys, pathlib
 from rt import (collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, SAME_SIZE_M2)
+                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2)
 from analyze import pick_names, pick_dong, parse_area, pick_area, med_won
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -125,11 +125,13 @@ def summary_line(item, mine):
     brk = sorted(broker_rows(mine), key=deal_order)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
-    peak, ref = market(brk)
-    last = brk[-1]
+    _, ref = market(brk)
+    top, lone = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
+    peak, last = deal_price(top), brk[-1]
     gap = (ref / peak - 1) * 100
     return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
+            (f"(앞뒤 시세보다 15% 넘게 비싼 {len(lone)}건 뺌)" if lone else "") +
             f' · 마지막 거래 {deal_date(last)} {eok(deal_price(last))}'
             + ("(시세와 20% 넘게 차이 나는 특이 거래)" if is_unusual(deal_price(last), ref) else "") +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else ""))

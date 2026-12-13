@@ -6,7 +6,7 @@ import collections, json, sys, statistics, datetime, re
 from common import int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -52,7 +52,7 @@ def price_block(rows, ms):
     recent = p(recent_rows)
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
     ago = (p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
-    peak = max(brk, key=deal_price) if brk else None
+    peak, lone = peak_deal(brk)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
     ref = p(brk6) if len(brk6) >= 3 else recent
@@ -61,6 +61,8 @@ def price_block(rows, ms):
             "peak": deal_price(peak) if peak else None,
             "peak_when": deal_ym(peak) if peak else None,
             "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
+            **({"peak_note": f"앞뒤 시세보다 15% 넘게 비싼 거래 {len(lone)}건(가장 비싼 {max(map(deal_price, lone)) / 10000:g}억, "
+                             f"{deal_ym(max(lone, key=deal_price))})은 꼭대기층·특수 평면일 수 있어 최고가에서 뺐어요"} if lone else {}),
             "last_deals": [{"when": deal_date(r),
                             "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
                             **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}
@@ -223,9 +225,15 @@ def parse_area(s):
 
 if __name__ == "__main__":
     argv = sys.argv[1:]
+    if "--size" in argv[:-1]:   # find.py처럼 --size 84로 넣어도 세 번째 자리(전용㎡)로 받는다
+        i = argv.index("--size"); size = argv[i + 1]; argv = argv[:i] + argv[i + 2:]
+        pos = positionals(argv, ("--dong", "--months"))
+        if len(pos) < 2: argv = ["--help"]   # 단지명이 없으면 숫자를 단지명으로 읽지 않게 사용법으로
+        elif len(pos) > 2: raise SystemExit(f"전용면적이 두 번 들어갔어요({pos[2]}, --size {size}). 하나만 넣어 주세요")
+        else: argv.append(size)   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, ("--dong", "--months"))
-    if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡] [--dong <동>] [--months 36]')
+    if len(a) < 2 or not a[1].strip() or {"-h", "--help"} & set(argv): raise SystemExit('사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]')
     unknown_opts(argv, ("--dong", "--months"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))

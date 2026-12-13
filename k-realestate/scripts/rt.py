@@ -1,6 +1,6 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
-import collections, json, sys, datetime, difflib, functools, unicodedata
+import collections, json, sys, datetime, difflib, functools, statistics, unicodedata
 from common import call_json, DATA_DIR
 
 BASE = "https://apis.data.go.kr/1613000"
@@ -154,6 +154,26 @@ UNUSUAL_GAP = 0.2   # 중개거래인데 시세와 20% 넘게 다르면 특이 �
 def is_unusual(price, ref):
     """시세(ref)보다 20% 넘게 싸거나 비싼 거래인가. 시세를 모르면 False."""
     return bool(ref) and abs(price / ref - 1) > UNUSUAL_GAP
+
+PEAK_LONE_GAP = 0.15   # 둘레 시세보다 15% 넘게 비싸면 혼자 튄 거래로 본다(같은 단지 층 차이는 보통 10% 안)
+
+def peak_deal(brk):
+    """중개거래에서 최고가 거래 → (거래, 뺀 거래들). 앞뒤 3개월 다른 거래(4건+)의 중위보다도, 그 뒤 3개월 거래(3건+)의
+    중위보다도 15% 넘게 비싼 거래(꼭대기층·특수 평면 등)는 빼고 고른다. 빼지 않으면 시세가 꾸준히 올라도
+    「최고가 대비 -19%」처럼 보인다(대구 수성효성해링턴 84㎡: 시세 6.3억대인데 29층 7.4~7.8억이 해마다 1~2건).
+    뒤 거래까지 보는 건 오르는 장의 진짜 신고가를 지키려고(성동 신금호파크자이 2025-09~10: 뒤 거래가 따라 오름).
+    마지막 거래처럼 뒤 거래가 적으면 빼지 않는다."""
+    srt = sorted(brk, key=deal_order)
+    mon = lambda r: int(r["dealYear"]) * 12 + int(r["dealMonth"])
+    keep, skipped = [], []
+    for i, r in enumerate(srt):
+        p, m = deal_price(r), mon(r)
+        around = [deal_price(x) for j, x in enumerate(srt) if j != i and abs(mon(x) - m) <= 3]
+        after = [deal_price(x) for x in srt[i + 1:] if mon(x) - m <= 3]
+        lone = (len(around) >= 4 and len(after) >= 3 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
+                and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
+        (skipped if lone else keep).append(r)
+    return (max(keep, key=deal_price) if keep else None), skipped
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 

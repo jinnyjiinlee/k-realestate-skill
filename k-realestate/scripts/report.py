@@ -111,6 +111,7 @@ def candidate(c, rng=None):
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
     thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") else ""
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
+    if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
   <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
