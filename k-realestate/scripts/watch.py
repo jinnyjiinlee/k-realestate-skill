@@ -15,7 +15,7 @@ from common import usage, split_lumped, josa, ro
 from rt import (several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pick_area, med_price, jeonse_block, complex_seqs,
-                     fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
+                     fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -163,10 +163,10 @@ def tag_of(r, peak, ref):
     if ref and p < ref * CHEAP: return "급매"
     return "거래"
 
-def complex_pick(item):
+def complex_pick(item, fix_name=False):
     """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동, 모든 평형)
     → (지역 코드, 거래들, 고른 이름들, 이름 후보[(이름, 거래수)], 같은 이름 단지가 있는 다른 동들). 이름을 못 찾으면 ValueError.
-    item에 dong이 있으면(add 때 고정) 그 동만 본다."""
+    item에 dong이 있으면(add 때 고정) 그 동만 본다. fix_name(add 때)이면 1~4단지를 합쳐 본 짧은 이름을 공통 이름으로 바꿔 둔다."""
     if is_generic_name(item["apt"]):   # 이름이 아닌 말이면 구 전체 거래를 받기 전에 멈춘다(API 호출 아끼기)
         raise ValueError(f"'{item['apt']}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요(예: watch.py add 마포구 마포래미안푸르지오 84)")
     code, _ = locate_complex(item["area"], item["apt"])
@@ -188,15 +188,25 @@ def complex_pick(item):
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
     if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
     if item.get("dong"): item["dong"] = dong   # '사파'로 넣었으면 실제 이름 '사파동'으로
+    if fix_name and len(names) > 1: item["apt"] = merged_name(rows, item, names)
     return code, mine, names, cands, sorted(d for d in counts if d != dong)
 
-def resolve_name(it, names, cands):
+def merged_name(rows, item, names):
+    """'래미안'으로 1~4단지를 합쳐 봤으면 공통 이름('마포래미안푸르지오')으로. 바꾼 이름으로 다시 좁혀도 같은 단지들이 나올 때만 바꾼다
+    (공통 이름이 그대로 한 단지 이름이면 그 단지만 보게 되니까). 안 되면 넣은 이름 그대로."""
+    label = merged_label(names, item["apt"])
+    if label == item["apt"]: return label
+    again = narrow(rows, label, match_complex(rows, label), item.get("dong"))
+    return label if again[2] is not None and set(again[1]) == set(names) else item["apt"]
+
+def resolve_name(it, names, cands, asked=None):
     """'아이파크'처럼 이름 일부나 다른 표기('범어SK뷰')로 넣었으면 실제로 고른 단지 이름으로 바꿔 저장 → 안내 한 줄(바꿀 게 없으면 "").
     일부 이름 그대로 두면 목록·요약에 어느 단지인지 안 보이고, 나중에 같은 지역에 비슷한 이름이 늘면 다른 단지로 바뀐다."""
     if it["apt"] in names: return ""
-    if len(names) > 1:   # 1~4단지처럼 합쳐 보는 이름: 넣은 공통 이름을 그대로 둬야 다음 확인도 analyze처럼 전부 합쳐 본다
-        names = sorted(names)
-        return f"'{it['apt']}'{ro(it['apt'])} {', '.join(names)}{josa(names[-1], '을', '를')} 합쳐서 봐요\n"
+    if len(names) > 1:   # 1~4단지처럼 합쳐 보는 이름: 공통 이름(merged_name)으로 둬야 다음 확인도 analyze처럼 전부 합쳐 본다
+        names, asked = sorted(names), asked or it["apt"]
+        head = f"'{asked}'{ro(asked)} 넣은 단지를 {it['apt']}{ro(it['apt'])} 등록했어요. " if asked != it["apt"] else f"'{asked}'{ro(asked)} "
+        return head + f"{', '.join(names)}{josa(names[-1], '을', '를')} 합쳐서 봐요\n"
     asked, it["apt"] = it["apt"], names[0]
     others = [n for n, c in cands if c and n not in names][:3]
     if not others: return f"실거래 자료에 적힌 이름 {it['apt']}{ro(it['apt'])} 등록했어요('{asked}'{ro(asked)} 찾음)\n"
@@ -395,8 +405,9 @@ def baseline(it):
     면적은 거래 있는 평형으로 맞춰 it["size"]를 바꿀 수 있다. 이름을 못 찾으면 SystemExit(등록 안 함)."""
     note = ""
     try:
-        _, rows, names, cands, other_dongs = complex_pick(it)
-        note = resolve_name(it, names, cands)
+        asked = it["apt"]
+        _, rows, names, cands, other_dongs = complex_pick(it, fix_name=True)
+        note = resolve_name(it, names, cands, asked)
         if other_dongs and rows and not it.get("dong"):   # 같은 이름 단지가 다른 동에도 있으면 고른 동을 고정한다(나중에 거래 수가 바뀌어도 다른 단지로 안 넘어가게)
             it["dong"] = dong_name(rows[0])
             note += (f"같은 이름 단지가 {', '.join(other_dongs)}에도 있어서 거래가 가장 많은 {it['dong']} 단지로 등록했어요. "

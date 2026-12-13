@@ -947,7 +947,7 @@ check("R47 등록 면적 맞추기(±3 없고 ±5 안)", _wt.snap_size([_ex47("5
 _ocr47, _ost47, _ocf47 = _wt.complex_pick, _wt.STATE, _wt.CFG   # 면적을 맞춘 뒤 겹치면 '이미 감시 중'(R68: cmd_add 함수로 직접)
 with _tf.TemporaryDirectory() as _d47:
     _wt.STATE, _wt.CFG = pathlib.Path(_d47) / "s.json", pathlib.Path(_d47) / "w.json"
-    _wt.complex_pick = lambda it: ("11440", [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
+    _wt.complex_pick = lambda it, **_k: ("11440", [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
                                     "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}], ["가"], [("가", 1)], [])
     _items47 = [{"area": "마포구", "apt": "가", "size": 59}]
     _o47 = io.StringIO()
@@ -2786,6 +2786,17 @@ check("R244 으로/로 조사", [w + _ro(w) for w in ("래미안", "센트레빌
 import watch as _w244
 _it244 = {"apt": "래미안"}
 check("R244 watch 합산 안내 조사", _w244.resolve_name(_it244, {"마포래미안푸르지오1단지", "마포래미안푸르지오2단지"}, []).startswith("'래미안'으로 마포래미안푸르지오1단지, 마포래미안푸르지오2단지를"))
+
+# R249 새 기능: watch add에 짧은 이름('래미안')으로 1~4단지를 합치면 공통 이름으로 저장(목록에서 어느 단지인지 보이고 중복 add 막기)
+_rows249 = [{"aptNm": f"마포래미안푸르지오{i}단지", "umdNm": "아현동"} for i in (1, 2, 3, 4)]
+_nm249 = [r["aptNm"] for r in _rows249]
+check("R249 합친 단지는 공통 이름으로", _w244.merged_name(_rows249, {"apt": "래미안"}, _nm249) == "마포래미안푸르지오")
+_rows249b = [{"aptNm": n, "umdNm": "아현동"} for n in ("공덕자이", "공덕자이2단지")]
+check("R249 공통 이름이 한 단지 이름이면 그대로", _w244.merged_name(_rows249b, {"apt": "자이"}, ["공덕자이", "공덕자이2단지"]) == "자이")
+_it249 = {"apt": "마포래미안푸르지오"}
+_n249 = _w244.resolve_name(_it249, set(_nm249), [], "래미안")
+check("R249 바꾼 이름 안내", _n249.startswith("'래미안'으로 넣은 단지를 마포래미안푸르지오로 등록했어요. 마포래미안푸르지오1단지") and "합쳐서 봐요" in _n249)
+check("R249 README·rules 안내", "공통 이름 「마포래미안푸르지오」로 저장" in _readme and "합쳐서 봐요」면" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
 # R245 용어: 오피스텔 주택 수는 2020-08-12 이후 산 것만, 전월세 신고는 경기도 밖 도의 군만 빠짐
 _gl245 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**주택 수")[1].split("\n\n")[0]
