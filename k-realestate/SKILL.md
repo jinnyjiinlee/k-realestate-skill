@@ -62,7 +62,7 @@ description: K-부동산 매매 스킬 — 집을 사려는 사람에게 첫 질
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 크롬으로 띄우기. 형식 `templates/spec_example.json`
    - 저장: 작업 폴더 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 크롬 headless `--print-to-pdf`
-7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 신고가·급매·직거래만 알림. 매주 돌리려면 사용자 동의 후 예약 실행
+7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 신고가·급매·직거래만 알림. 목록 `watch.py list`, 해제 `watch.py remove <단지>`. 매주 돌리려면 사용자 동의 후 예약 실행
 
 ## 지켜야 할 것
 - 숫자는 전부 스크립트 결과에서만. 기억·추측으로 시세를 말하지 않는다

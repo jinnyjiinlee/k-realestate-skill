@@ -15,7 +15,7 @@
 |---|---|
 | **첫 질문 인터뷰** | 바로 매물을 던지지 않고 부동산 경험·현금·소득·대출·살고 싶은 곳·거주 기간을 하나씩, 번호 보기로 물어요. 모르면 「모르겠어요」를 고르면 기본값으로 계산해요 |
 | **수준별 설명** | 초급이면 결론 한 줄과 숫자 3개, 고급이면 지표 전부와 반대 논리까지. 용어는 처음 나올 때 괄호로 풀어줘요 |
-| **용어 사전 25개** | "LTV가 뭐야?" → 한 줄 정의 → 이게 없으면 생기는 일 → 내 숫자로 든 예시 |
+| **용어 사전 24개** | "LTV가 뭐야?" → 한 줄 정의 → 이게 없으면 생기는 일 → 내 숫자로 든 예시 |
 | **예산 역산** | 최신 대출 규제(LTV·스트레스 DSR·가격별 대출 상한·생애최초)와 한국은행 실제 주담대 금리, 취득세·중개보수까지 넣어 **살 수 있는 최대 가격**을 거꾸로 계산해요. 대출을 막는 규제가 무엇인지도 알려줘요 |
 | **단지 찾기** | 예산과 동네를 넣으면 최근 6개월 실거래 기준으로 살 수 있는 단지를 찾아요. 예산 안에 없으면 조금 넘는 곳과 더 싼 대안을 보여줘요 |
 | **단지 진단** | 최근 시세, 1년 전 대비, 최고가 대비, 전세가율, 거래량, 동네 평균과 비교. 가족 간 거래일 수 있는 **직거래는 시세에서 빼고**, 준공 25·30년이 넘으면 **재건축 연한**을 표시해요 |
@@ -59,7 +59,7 @@
 
 ## 설치 (10분)
 
-Claude Code(맥·윈도우·리눅스)에서 동작을 확인했어요. Python 3.9 이상이 필요하고, 외부 라이브러리는 쓰지 않아요.
+Claude Code에서 쓰는 스킬이에요. 맥에서 확인했고, 파이썬 기본 기능만 써서 윈도우·리눅스도 같은 방법으로 돼요. Python 3.9 이상이 필요하고, 따로 설치할 라이브러리는 없어요.
 
 ### 1. 스킬 폴더에 넣기
 
@@ -93,18 +93,33 @@ Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
    | 선택 | 오피스텔 매매 실거래가 자료 / 아파트 분양권전매 실거래가 자료 | 국토교통부 |
    | 선택 | 법정동코드 (지역 코드 갱신용) | 행정안전부 |
 
-3. 마이페이지 → **개인 API 인증키**에서 「일반 인증키(Encoding)」를 복사해요
+3. 마이페이지 → **개인 API 인증키**에서 「일반 인증키(Encoding)」를 복사해요. Decoding 키를 넣어도 돼요
 4. 키를 파일 한 줄로 저장해요(대화창에 붙여넣지 않아도 돼요)
+
+맥 (복사해 둔 키를 바로 저장):
 
 ```bash
 mkdir -p ~/.config/k-realestate
-pbpaste > ~/.config/k-realestate/data_go_kr.key     # 맥: 복사한 키를 바로 저장
+pbpaste > ~/.config/k-realestate/data_go_kr.key
 chmod 600 ~/.config/k-realestate/data_go_kr.key
 ```
 
-윈도우라면 `%USERPROFILE%\.config\k-realestate\data_go_kr.key` 파일을 만들어 키를 한 줄로 넣으면 돼요. 환경변수 `DATA_GO_KR_KEY`로 줘도 돼요.
+리눅스 (명령을 치면 키를 붙여넣고 엔터):
 
-> 활용신청 직후 1~2시간은 `403`이나 `SERVICE_KEY_IS_NOT_REGISTERED`가 나올 수 있어요. 승인이 서버에 반영되는 시간이니 잠시 뒤 다시 해보세요.
+```bash
+mkdir -p ~/.config/k-realestate
+read -rs KEY && printf '%s\n' "$KEY" > ~/.config/k-realestate/data_go_kr.key && unset KEY
+chmod 600 ~/.config/k-realestate/data_go_kr.key
+```
+
+윈도우(PowerShell, 복사해 둔 키를 바로 저장):
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.config\k-realestate" | Out-Null
+Get-Clipboard | Set-Content "$HOME\.config\k-realestate\data_go_kr.key"
+```
+
+파일 대신 환경변수 `DATA_GO_KR_KEY`로 줘도 돼요.
 
 금리(한국은행 ECOS)는 키 없이 동작해요. 자주 쓴다면 [ECOS](https://ecos.bok.or.kr/api/)에서 키를 받아 `ECOS_KEY` 환경변수로 넣어주세요.
 
@@ -117,7 +132,36 @@ python3 budget.py --cash 30000 --income 9000 --region 11380 --first
 python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 확인
 ```
 
-숫자가 나오면 끝이에요. Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요.
+윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
+
+이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
+
+```
+{"mortgage": {"value": 4.98, "month": "202610"}, "base": {"value": 3.25, "month": "202611"}}
+{ "max_price": 69400, "region": {"name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
+{ "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 85, ... }
+```
+
+끝이에요. Claude Code를 새로 열고(스킬은 새 대화부터 잡혀요) "집 사고 싶어"라고 말해 보세요.
+
+### 막히면
+
+| 이런 말이 나오면 | 이렇게 하세요 |
+|---|---|
+| `인증키가 없어요` | 2단계 4번의 키 파일이 없어요. 경로(`~/.config/k-realestate/data_go_kr.key`)와 파일 이름을 확인하세요 |
+| `인증키를 받아주지 않았어요` | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
+| `접속하지 못했어요` | 인터넷 연결을 확인하세요. 회사망에서 data.go.kr이 막혀 있을 수도 있어요 |
+| `여러 곳이에요` + `candidates` | 「중구」처럼 이름이 겹치는 지역이에요. 「서울 중구」처럼 도시를 붙이세요 |
+| Claude가 스킬을 안 쓰는 것 같아요 | `~/.claude/skills/k-realestate/SKILL.md`가 있는지 확인하고 Claude Code를 다시 여세요 |
+
+### 업데이트
+
+```bash
+cd k-realestate-skill && git pull
+cp -r k-realestate ~/.claude/skills/
+```
+
+키 파일과 관심 단지 목록은 `~/.config/k-realestate/`에 따로 있어서 업데이트해도 그대로예요.
 
 ---
 
@@ -142,12 +186,12 @@ python3 budget.py --cash 40000 --income 11000 --region 11380 --first --price 780
 | `--price` | 특정 가격으로 계산 |
 | `--rate` / `--years` | 금리(기본: 한국은행 최신 주담대 평균) / 기간(기본 30년) |
 
-결과의 `binding`이 **대출을 막는 규제**예요(LTV, 가격별 상한, 생애최초 상한, 스트레스 DSR 중 가장 작은 것).
+`--price` 없이 돌리면 `max_price`(살 수 있는 최대 가격)만 나와요. 그 가격을 `--price`로 다시 넣으면 대출 한도(`loan_limit`), 월 상환액(`monthly_payment`), 부족한 돈(`shortfall`), 그리고 **대출을 막는 규제** `binding`(LTV, 가격별 상한, 생애최초 상한, 스트레스 DSR 중 가장 작은 것)이 같이 나와요.
 
 ### 지역 코드
 
 ```bash
-python3 -c "from rt import resolve_sgg; print(resolve_sgg('마포'))"
+python3 rt.py 마포        # → [{"code": "11440", "name": "서울특별시 마포구"}]
 ```
 
 - 단어 단위로 맞춰요. 「남구」를 넣었다고 「강남구」가 잡히지 않아요
@@ -161,7 +205,7 @@ python3 -c "from rt import resolve_sgg; print(resolve_sgg('마포'))"
 python3 find.py --max 70000 --areas "은평구,서대문구" --size 84
 ```
 
-최근 6개월 중개거래 중위가가 예산의 75~100%인 단지를 거래 많은 순으로 보여줘요(`--min-ratio`로 조정). 평형은 ±5㎡까지 같은 평형으로 봐요.
+최근 6개월 중개거래 중위가가 예산의 75~100%인 단지를 거래 많은 순으로 12곳까지 보여줘요(`--min-ratio`로 하한, `--top`으로 개수 조정). 평형은 ±5㎡까지 같은 평형으로 봐요.
 예산 안에 없으면 `closest_above`(조금 넘는 곳, 몇 % 초과)와 `cheaper_options`를 줘요.
 
 ### 단지 진단 — `analyze.py`
@@ -183,7 +227,8 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록
 python3 watch.py                                   # 새 신고가·급매·직거래만 알림
-python3 report.py spec.json out.html               # 결정 리포트 (형식: templates/spec_example.json)
+python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명>)
+python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
 python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)
 ```
 
@@ -216,8 +261,12 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 
 `tests/run50.py`는 전국 50개 상황(서울·경기·인천, 부산·대구·대전·광주·울산·세종, 창원·청주·천안·전주·제주·원주·포항, 그리고 현금 0·소득 0·기존 대출 많음·오타·없는 지역·모호한 지역 같은 예외)을 예산 → 단지 찾기 → 단지 진단까지 끝까지 돌리고 이상한 값을 잡아요.
 
+저장소 폴더(`k-realestate-skill`)에서 실행해요.
+
 ```bash
-python3 tests/run50.py
+python3 tests/smoke.py              # 인터넷·키 없이 1초: 지역 매칭·대출 계산·리포트 규칙 점검
+python3 tests/run50.py              # 실제 API로 50개 상황 (키 필요, 몇 분 걸려요)
+python3 tests/run50.py --only 1,5,16   # 일부만
 ```
 
 이 테스트로 찾아서 고친 것들이에요.

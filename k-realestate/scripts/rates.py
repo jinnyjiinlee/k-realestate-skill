@@ -25,4 +25,7 @@ def get_rates():
     return out
 
 if __name__ == "__main__":
-    print(json.dumps(get_rates(), ensure_ascii=False))
+    try: print(json.dumps(get_rates(), ensure_ascii=False))
+    except Exception as e:
+        raise SystemExit(f"한국은행 금리를 못 가져왔어요({type(e).__name__}). 인터넷 연결과 ECOS_KEY(넣었다면)를 확인하거나 잠시 뒤 다시 해 주세요. "
+                         "예산 계산은 금리를 못 받아도 기본값으로 돌아가요")

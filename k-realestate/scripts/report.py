@@ -102,6 +102,13 @@ def render(spec):
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 if __name__ == "__main__":
-    spec = json.loads(pathlib.Path(sys.argv[1]).read_text())
-    pathlib.Path(sys.argv[2]).write_text(render(spec))
-    print("saved", sys.argv[2])
+    if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
+        raise SystemExit("사용법: python3 report.py <spec.json> <출력.html>\n"
+                         "  예: python3 report.py ../templates/spec_example.json ~/k-realestate-예시.html")
+    src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
+    if not src.exists(): raise SystemExit(f"spec 파일이 없어요: {src}. 형식은 templates/spec_example.json을 보세요")
+    try: spec = json.loads(src.read_text())
+    except json.JSONDecodeError as e: raise SystemExit(f"spec 파일이 올바른 JSON이 아니에요({e.lineno}번째 줄): {e.msg}")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(render(spec))
+    print("saved", dst)

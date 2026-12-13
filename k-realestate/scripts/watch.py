@@ -2,6 +2,7 @@
 관심 목록: ~/.config/k-realestate/watch.json  [{"area":"마포구","apt":"마포래미안푸르지오","size":84}]
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
+       python3 watch.py list | remove <단지명>
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 새로 추가한 단지는 처음 한 번 기준만 저장하고 알림을 보내지 않는다."""
 import json, sys, pathlib
@@ -50,8 +51,23 @@ def check(item, seen):
     return msgs, [key(r) for r in mine]
 
 if __name__ == "__main__":
+    USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·직거래 확인\n"
+             "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
+             "        python3 watch.py list                  → 감시 중인 단지 보기\n"
+             "        python3 watch.py remove <단지명>       → 감시 그만하기")
     items = json.loads(CFG.read_text()) if CFG.exists() else []
-    if sys.argv[1:2] == ["add"]:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd not in ("", "add", "list", "remove"): raise SystemExit(USAGE)
+    if cmd == "list":
+        print("\n".join(f'- {x["area"]} {x["apt"]} {x["size"]:g}㎡' for x in items) or "감시 중인 단지가 없어요"); sys.exit()
+    if cmd == "remove":
+        if len(sys.argv) < 3: raise SystemExit("사용법: python3 watch.py remove <단지명>  (목록은 python3 watch.py list)")
+        keep = [x for x in items if x["apt"] != sys.argv[2]]
+        if len(keep) == len(items):
+            raise SystemExit(f"감시 목록에 없는 단지예요: {sys.argv[2]}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
+        CFG.write_text(json.dumps(keep, ensure_ascii=False, indent=1))
+        print("감시 해제:", sys.argv[2]); sys.exit()
+    if cmd == "add":
         if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
         it = {"area": sys.argv[2], "apt": sys.argv[3], "size": parse_area(sys.argv[4])}
         if any((x["area"], x["apt"], x["size"]) == (it["area"], it["apt"], it["size"]) for x in items):

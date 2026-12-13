@@ -124,6 +124,15 @@ def match_complex(rows, name):
     return sorted(names.items(), key=lambda x: -x[1])
 
 if __name__ == "__main__":
+    USAGE = ('사용법: python3 rt.py <지역>                 → 시군구 코드 찾기  예: python3 rt.py 마포\n'
+             '        python3 rt.py <지역> <단지명> [개월]  → 실거래 원자료 훑어보기')
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"): raise SystemExit(USAGE)
+    if len(sys.argv) == 2:
+        try: print(json.dumps([{"code": c, "name": n} for c, n in resolve_sgg(sys.argv[1])], ensure_ascii=False, indent=1))
+        except AmbiguousRegion as e:
+            print(json.dumps({"error": str(e), "candidates": [n for _, n in e.cands]}, ensure_ascii=False, indent=1)); raise SystemExit(2)
+        except ValueError as e: raise SystemExit(str(e))
+        sys.exit()
     area, apt = sys.argv[1], sys.argv[2]
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 36
     cands = find_sgg(area)

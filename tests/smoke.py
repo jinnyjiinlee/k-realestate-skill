@@ -104,5 +104,35 @@ _c = _m["candidates"][0]; _c["analysis"].pop("jeonse"); _c["analysis"]["monthly"
 _h2 = render(_m)
 check("리포트 빈 값 안전", "None" not in _h2 and "금리 정보 없음" in _h2 and "그래프를 그리지 않았어요" in _h2)
 
+# R4 설치 경험: README 숫자·명령이 실제와 맞는지, 첫 실행 오류가 친절한지
+import re as _re, subprocess as _sp, tempfile as _tf, os as _os, urllib.error as _ue
+_repo = _root.parent; _readme = (_repo / "README.md").read_text(encoding="utf-8")
+_scripts = _root / "scripts"
+_gl = len(_re.findall(r"^\*\*[^*]+\*\*$", (_root / "rules" / "glossary.md").read_text(encoding="utf-8"), _re.M))
+_pr = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("README 용어 수", f"용어 사전 {_gl}개" in _readme)
+check("README 원칙 수", f"원칙 {len(_re.findall(r'^[*][*][0-9]+[.] ', _pr, _re.M))}개" in _readme
+      and f"쟁점 {len(_re.findall(r'^[*][*][A-Z][.] ', _pr, _re.M))}개" in _readme)
+check("README 스크립트 존재", all((_scripts / f).exists() for f in set(_re.findall(r"python3 (\w+\.py)", _readme))))
+check("README 이미지 추적", not any(l.strip() and l.strip() in _readme for l in (_repo / ".gitignore").read_text().splitlines() if "/" in l and "." in l.split("/")[-1]))
+import common as _cm
+check("키 오류 API 이름", "아파트 매매 실거래가 상세 자료" in _cm.key_error("https://x/RTMSDataSvcAptTradeDev/get"))
+def _deny(*a, **k): raise _ue.HTTPError("u", 403, "Forbidden", {}, None)
+_orig = _cm.urllib.request.urlopen; _cm.urllib.request.urlopen = _deny; _os.environ.setdefault("DATA_GO_KR_KEY", "x")
+try: _cm._get("https://x/ApplyhomeInfoDetailSvc/v1", {}); check("403은 친절한 한 줄", False)
+except SystemExit as e: check("403은 친절한 한 줄", "청약홈 분양정보" in str(e))
+finally: _cm.urllib.request.urlopen = _orig
+def _run(*args, home=None):
+    env = dict(_os.environ, **({"HOME": home} if home else {}))
+    return _sp.run([sys.executable, *args], cwd=_scripts, capture_output=True, text=True, env=env)
+_r = _run("report.py"); check("report 인자 없음 → 사용법", _r.returncode != 0 and "사용법" in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("rt.py", "마포"); check("rt.py 지역 찾기", '"11440"' in _r.stdout)
+_r = _run("rt.py", "중구"); check("rt.py 모호 → 후보", _r.returncode == 2 and "candidates" in _r.stdout)
+with _tf.TemporaryDirectory() as _h:
+    _r = _run("watch.py", "list", home=_h); check("watch list 빈 목록", "없어요" in _r.stdout)
+    _run("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
+    _r = _run("watch.py", "remove", "마포래미안푸르지오", home=_h); check("watch remove", "해제" in _r.stdout)
+    _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", "사용법" in _r.stderr)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
