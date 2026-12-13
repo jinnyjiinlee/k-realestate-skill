@@ -2,7 +2,7 @@
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
-import argparse, itertools, json, statistics, sys
+import argparse, collections, itertools, json, statistics, sys
 from common import KoParser, count, man, num
 from analyze import parse_area, pyeong_big_hint, age_stage, med_price, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
@@ -26,6 +26,11 @@ def scan(code, name, size):
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
                     **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out
+
+def size_counts(codes, top=4):
+    """이 평형 거래가 0건일 때 안내용: 같은 지역 최근 6개월 중개거래가 있던 평형 [(㎡, 건수)] 많은 순(캐시라 API 추가 호출 없음)."""
+    c = collections.Counter(area_type(r) for code in codes for r in broker_rows(sale_rows(collect("trade", code, 6))))
+    return c.most_common(top)
 
 def size_arg(s):
     """argparse용 전용면적: analyze와 같이 84, 84㎡, 34평 모두 받는다."""
@@ -70,6 +75,11 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
 
+def other_sizes_text(counts):
+    """[(47, 1), (59, 3)] → '. 같은 기간 다른 평형 거래: 59㎡ 3건, 47㎡ 1건(--size 59)'. 없으면 아파트 거래 자체가 없다고."""
+    if not counts: return ". 다른 평형 아파트 중개거래도 없어요"
+    return ". 같은 기간 다른 평형 거래: " + ", ".join(f"{m}㎡ {n}건" for m, n in counts) + f"(예: --size {counts[0][0]})"
+
 def area_hits(areas):
     """--areas 낱말마다 시군구 목록 → [[(코드, 이름)], …]. 앞에서 이미 넣은 구는 다시 넣지 않는다
     ('마포구,마포구'·'수원,수원 영통'이 같은 단지를 두 번 보여 주고 API도 두 번 부르지 않게). 다 겹친 낱말은 뺀다."""
@@ -102,7 +112,10 @@ def main():
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
     per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in area_hits(areas)]
-    print(json.dumps(pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw), ensure_ascii=False, indent=1))
+    out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
+    if isinstance(out, dict) and not any(per_area):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
+        out["note"] += other_sizes_text(size_counts([code for hits in area_hits(areas) for code, _ in hits]))
+    print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 
 if __name__ == "__main__":

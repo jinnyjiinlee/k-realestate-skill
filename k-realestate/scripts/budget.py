@@ -259,6 +259,12 @@ def pick_rate():
         return R["default_rate_pct"], (f"기본값 {R['default_rate_pct']:g}%({why}). "
                                        "은행에서 들은 금리가 있으면 --rate로 넣어 다시 계산하세요")
 
+def rate_note(rate, src):
+    """직접 넣은 금리가 주담대로 드문 값(1.5% 미만·12% 초과)이면 한 줄: 0.42를 4.2로, 42를 4.2로 넣으려던 실수일 수 있다."""
+    if src != "직접 입력" or 1.5 <= rate <= 12: return None
+    return (f"연 {rate:g}%는 주택담보대출 금리로 드문 값이에요. 은행에서 들은 연 금리(예: 4.2)가 맞는지 확인하세요. "
+            "월 상환액·DSR 한도가 이 금리로 계산됐어요")
+
 def check_args(a):
     """말이 안 되는 입력(음수 금액·0원 집값·매도가 없는 남은 대출·갈아타기+생애최초·기간·금리 범위)은 한 줄로 끝낸다."""
     bad = [n for n, v in (("--cash", a.cash), ("--income", a.income), ("--debt-yearly", a.debt_yearly), ("--price", a.price or 0),
@@ -295,6 +301,7 @@ def main():
     out = report(a, region_name); out["rate_pct"] = a.rate; out["rate_source"] = src
     if unit := unit_note(a): out["unit_note"] = unit
     if term_note: out["years_note"] = term_note
+    if note := rate_note(a.rate, src): out["rate_note"] = note
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 

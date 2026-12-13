@@ -61,12 +61,12 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - `--price` 없이는 `max_price`만 나온다. 대출·월 상환·`binding`(막는 규제)은 `--price <max_price>`로 한 번 더 돌려 쉬운 말로
    - `--region`은 「은평구」「수원 영통」 같은 이름도 된다. 결과 `region`(이름·규제)를 확인시키고, `error`+`candidates`면 번호 보기로 묻는다(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」를 그대로 묻는다. 여러 도시에 있는 구 이름·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
-   - 금리는 한국은행 최신 주담대 평균 자동(`rate_source`에 연월). 은행에서 받은 금리는 `--rate 4.1`, 만기는 `--years`(30년 넘으면 `years_note`). 금리만 물으면 `python3 rates.py`
+   - 금리는 한국은행 최신 주담대 평균 자동(`rate_source`에 연월). 은행에서 받은 금리는 `--rate 4.1`(`rate_note`면 재확인), 만기는 `--years`(30년 넘으면 `years_note`). 금리만 물으면 `python3 rates.py`
    - 생애최초는 `--first`만 붙이면 지역에 맞춰 LTV·한도가 계산된다. 비율을 말로 설명할 땐 `rules/loan_rules.json`의 `ltv_note`, 스트레스 가산은 `stress_note`·`stress_type_note`
    - 취득세는 `--price`로 `acq_breakdown`(항목별)을 그대로 표로. 「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고 위 「현금 얼마 있어야 해」대로 `cash_needed`까지. 복비만 따로 말할 땐 `brokerage_cap`(법정 상한). 85㎡ 초과면 `acq_over_85_extra`를 더한다
    - 소득이 최근 20% 넘게 올랐으면 `rules/loan_rules.json`의 `dsr_income_note`(2027년부터 평균 소득)대로 평균 소득으로도 한 번 더 돌린다
    - `dsr_note`가 있으면(소득 0이거나 기존 대출이 DSR 한도를 넘음) 「새 대출이 안 나와 현금만으로 계산했다」를 먼저 말한다
-   - `unit_note`가 있으면 단위를 잘못 넣은 것이다. 결과를 말하지 말고 금액을 만원 단위로 바꿔 다시 돌린다
+   - `unit_note`면 단위 실수다. 결과를 말하지 말고 만원 단위로 바꿔 다시 돌린다
    - `--price` 결과에 `acq_relief_note`(생애최초 감면 한도)·`bank_note`(은행 위험가중치 상향)가 있으면 한 줄씩 전한다
    - 초급 첫 예산 답장은 표 + 이유 2개, 덧붙임은 **합쳐 2줄까지**. 덧붙임은 이 순서로 고른다: `rules_note` → `bank_note` → 토허 → 85㎡ 초과 추가분 → 감면. 나머지는 리포트로 미룬다
    - `max_price`는 현금을 거의 다 쓰는 가격이다(남는 현금 없음). 이사·수리비 여유를 원하면 `--price`를 낮춰 다시 돌린다

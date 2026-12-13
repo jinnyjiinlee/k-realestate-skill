@@ -258,7 +258,7 @@ def summary_line(item, mine, jeonse=None):
     peak, last = deal_price(top), brk[-1]
     gap = (ref / peak - 1) * 100
     n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
-    basis = (f"최근 6개월 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")
+    basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
     return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 최고가 {eok_dec(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             peak_skip_text(lone, wait) +

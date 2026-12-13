@@ -886,7 +886,7 @@ _ms121 = _wt.months_back(6)
 _r121 = [_mk45(_ms121[5], 1, 70000), _mk45(_ms121[4], 1, 66000), _mk45(_ms121[3], 1, 60000), _mk45(_ms121[2], 1, 61000), _mk45(_ms121[1], 1, 62000)]
 _s121 = _wt.summary_line(_it45, _r121)
 _a121 = _an.price_block(_r121, _wt.months_back(36))["recent_median"]
-check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 6개월 3건 중위)" in _s121)
+check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 거래 3건 중위)" in _s121)
 check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
@@ -1903,7 +1903,7 @@ with _tf.TemporaryDirectory() as _h:
         if _env_old is not None: _os.environ["DATA_GO_KR_KEY"] = _env_old
     _r = _sp.run([sys.executable, "analyze.py", "마포구", "래미안"], cwd=_scripts, capture_output=True, text=True, env=dict(_os.environ, HOME=_h, DATA_GO_KR_KEY="여기에키"))
     check("R126 한글 키 → 요청 전에 한 줄", _r.returncode != 0 and "한글이나 특수문자" in _r.stderr and "Traceback" not in _r.stderr)
-check("R126 summary 6개월 거래 1건 → 「1건」(중위 아님)", "(최근 6개월 1건)" in _wt.summary_line(_it45, [_mk45(_wt.months_back(6)[0], 1, 90000)]))
+check("R126 summary 6개월 거래 1건 → 「1건」(중위 아님)", "(최근 거래 1건)" in _wt.summary_line(_it45, [_mk45(_wt.months_back(6)[0], 1, 90000)]))
 check("R126 README 에러표에 키 파일 깨짐", "`글자로 읽지 못했어요`" in (_repo / "README.md").read_text(encoding="utf-8"))
 import rates as _rt126
 _ok126 = _rt126.KEY
@@ -2074,6 +2074,16 @@ check("R144 DSR이 막으면 stress_type_note(변동금리 기준·혼합형·�
 check("R144 LTV가 막으면 stress_type_note 없음", "stress_type_note" not in budget.report(ns(cash=80000, income=20000, region="11440", price=120000)))
 check("R144 대출이 없으면 stress_type_note 없음", "stress_type_note" not in budget.report(ns(cash=0, income=5000)))
 check("R144 문서에 stress_type_note", all("stress_type_note" in open(f, encoding="utf-8").read() for f in ("k-realestate/SKILL.md", "README.md")))
+
+# R145 스크립트 정확성
+check("R145 금리 0%·25% 직접 입력은 rate_note", budget.rate_note(0, "직접 입력") and budget.rate_note(25, "직접 입력") and "4.2" in budget.rate_note(0.42, "직접 입력"))
+check("R145 보통 금리·자동 금리는 rate_note 없음", budget.rate_note(4.2, "직접 입력") is None and budget.rate_note(0.5, "한국은행 주담대 평균금리 202610") is None)
+check("R145 문서에 rate_note", all("rate_note" in open(f, encoding="utf-8").read() for f in ("k-realestate/SKILL.md", "README.md")))
+import find as _f145
+check("R145 평형 0건이면 다른 평형 거래 안내", _f145.other_sizes_text([(47, 1), (59, 3)]) == ". 같은 기간 다른 평형 거래: 47㎡ 1건, 59㎡ 3건(예: --size 47)")
+check("R145 아파트 거래 자체가 없으면 그렇다고", "다른 평형 아파트 중개거래도 없어요" in _f145.other_sizes_text([]))
+check("R145 watch summary는 「최근 6개월 3건」 대신 「최근 거래 3건」", "최근 6개월 {n}" not in open("k-realestate/scripts/watch.py", encoding="utf-8").read())
+check("R145 score 날짜 안내 문장", "년-월까지만 넣었다면" in open("k-realestate/scripts/score.py", encoding="utf-8").read())
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
