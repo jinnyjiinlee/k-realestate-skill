@@ -102,7 +102,9 @@ def suggest_sgg(word, n=3):
         w = x.split()[-1]
         last[jamo(w)] = w
         if len(w) > 2 and word[-1:] not in "구시군": last.setdefault(jamo(w[:-1]), w)
-    close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n, cutoff=0.75)]
+    close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n * 3, cutoff=0.75)]
+    # 닮은 정도가 비슷하면 첫 글자가 같은 이름을 앞에('강낭구'에 '청주 상당구'보다 '강동구')
+    close.sort(key=lambda w: w[:1] != word.strip()[:1])
     close = list(dict.fromkeys(close))   # '김해시'와 끝말 뗀 '김해'가 같은 곳을 두 번 내지 않게
     return [m for w in close for m in names if m.split()[-1] == w][:n]
 
@@ -218,8 +220,15 @@ def peak_deal(brk):
                     and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
             (skipped if lone else keep).append(r)
         else:
-            wait = len(around) >= 3 and p > statistics.median(around) * (1 + UNUSUAL_GAP)
-            (pending if wait else keep).append(r)
+            # 앞뒤 3개월 거래가 3건 미만이면 6개월로 넓혀 본다(서귀포 동호아트리움 84㎡ 2025-08 7층 4.3억: 둘레 2건뿐이라
+            # 최고가로 남아 「최고가 대비 -18.6%」인데, 같은 거래가 최근 거래 목록에선 「특이」로 찍혔음)
+            ctx = around if len(around) >= 3 else [deal_price(x) for j, x in enumerate(srt) if j != i and abs(month_index(x) - m) <= 6]
+            if len(ctx) >= 3 and p > statistics.median(ctx) * (1 + UNUSUAL_GAP):
+                # 뒤 6개월 거래(2건+)가 이미 훨씬 싸면 확인 대기가 아니라 혼자 튄 거래
+                later = [deal_price(x) for x in srt[i + 1:] if month_index(x) - m <= 6]
+                lone = len(later) >= 2 and p > statistics.median(later) * (1 + PEAK_LONE_GAP)
+                (skipped if lone else pending).append(r)
+            else: keep.append(r)
     # 같은 최고가가 여러 번이면 가장 최근 거래(「2026.07 최고가」보다 「12월에 다시 그 값」이 지금 상황에 맞다)
     return (max(keep, key=lambda r: (deal_price(r), deal_order(r))) if keep else None), skipped, pending
 

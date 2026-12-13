@@ -2234,4 +2234,14 @@ _lr156 = budget.R
 check("R156 규제지역 연말 검토 안내(budget 출력·규칙)", "규제지역(투기과열·조정대상) 지정도" in _lr156["land_permit_note"] and "63조의2" in _lr156["regulated_note"] and _lr156["as_of"] >= "2026-12-14")
 check("R156 README 규제지역 연말 검토·기준일", "유지 여부를 검토 중" in (_repo / "README.md").read_text(encoding="utf-8") and f"대출 기준 ({_lr156['as_of']})" in (_repo / "README.md").read_text(encoding="utf-8"))
 
+# R157 스크립트 정확성: 앞뒤 3개월 거래가 적어도 6개월로 넓혀 혼자 튄 최고가를 뺀다(서귀포 동호아트리움 4.3억)
+_sp157 = [_mk59(ym, 5, p) for ym, p in [("202502", 37000), ("202503", 34600), ("202503", 36000), ("202504", 37300), ("202504", 34500),
+          ("202508", 43000), ("202509", 33000), ("202509", 36500), ("202601", 33500)]]
+_t157, _l157, _w157 = _rt.peak_deal(_sp157)
+check("R157 둘레 거래 적은 튀는 최고가는 6개월로 넓혀 뺌", _rt.deal_price(_t157) == 37300 and [_rt.deal_price(r) for r in _l157] == [43000] and not _w157)
+_last157 = _rt.peak_deal([_mk59(ym, 5, p) for ym, p in [("202502", 37000), ("202503", 34600), ("202504", 36000), ("202508", 45000)]])
+check("R157 뒤 거래 없는 튀는 마지막 거래는 확인 대기", _rt.deal_price(_last157[0]) == 37000 and len(_last157[2]) == 1 and not _last157[1])
+
+check("R157 오타 짐작은 첫 글자 같은 이름 먼저(강낭구 → 강남·강동)", _rt.suggest_sgg("강낭구")[:2] == ["서울특별시 강남구", "서울특별시 강동구"])
+
 sys.exit(1 if fails else 0)
