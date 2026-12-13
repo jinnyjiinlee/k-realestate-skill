@@ -1238,5 +1238,9 @@ except SystemExit as e: check("R78 음수 면적 → 0보다 큰", "0보다 큰"
 _rows78 = [{"aptNm": n} for n in ("현대아파트", "우성아파트", "래미안대치팰리스")]
 check("R78 '아파트' 붙인 없는 이름에 아무 OO아파트를 권하지 않음", _rt.match_complex(_rows78, "존재안함아파트") == [])
 check("R78 오타 이름은 여전히 추천", _rt.match_complex(_rows78, "래미안대치펠리스아파트")[0][0] == "래미안대치팰리스")
+_sit79 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R79 범위 밖 「사도 돼?」를 되다·안 되다로 시작하지 않음", "「사도 돼요」「안 돼요」로 시작하지 않는다" in _sit79)
+check("R79 빌라·오피스텔 대출 줄에 은행 사전심사", "사전심사가 최종" in _sit79.split("스크립트 범위 밖")[1][:1500])
+check("R79 오피스텔 취득세·주택 수 한 줄(숫자 없이 위택스 확인)", "오피스텔이면" in _sit79 and "주택 수" in _sit79 and "위택스" in _sit79)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
