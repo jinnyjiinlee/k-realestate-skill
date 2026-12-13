@@ -73,6 +73,7 @@ def brokerage_fee(price):
         if price < under:
             fee = price * rate
             return round(min(fee, cap) * 1.1 if cap else fee * 1.1)
+    return round(price * R["brokerage_sale"][-1][1] * 1.1)   # 표 마지막 구간보다 비싸도 최고 요율
 
 def sale_plan(sell_price, sell_loan, other_cash):
     """갈아타기: 지금 집을 팔면 손에 남는 돈과 새 집에 쓸 현금(만원)"""
@@ -127,7 +128,7 @@ def report(a, region_name=""):
         out["dsr_note"] = ("소득이 0이라 새 대출이 안 나와서 현금만으로 계산했어요" if a.income <= 0 else
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
     if out["max_price"] == 0:
-        out["note"] = "현금이 없으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
+        out["note"] = "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
     if a.price:
         loan, binding, limits, reg = loan_limit(a.price, a)
         acq = acq_detail(a.price, first=a.first)

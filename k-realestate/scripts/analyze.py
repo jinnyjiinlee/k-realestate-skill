@@ -62,6 +62,7 @@ def monthly_series(rows, ms):
              "n": len(window(brk, [m]))} for m in reversed(ms)]
 
 def volume_block(rows, ms):
+    if len(ms) < 6: return {"last6m": None, "prev6m": None, "change_pct": None}   # 6개월 미만으로 모으면 6개월 거래 수를 모름
     a = len(window(rows, ms[:6]))
     b = len(window(rows, ms[6:12])) if len(ms) >= 12 else None   # 12개월 미만으로 모았으면 직전 6개월은 모름(0건 아님)
     return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
@@ -70,7 +71,7 @@ def region_block(all_rows, ms):
     all_rows = [r for r in all_rows if not is_direct(r)]   # 단지 시세와 같은 기준: 중개거래만
     ppm = lambda rs: med([_num(r["dealAmount"]) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
     now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
-    return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6]))}
+    return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
 
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None):
     rs = [r for r in window(rent_rows, ms[:6]) if apt_name(r) in names
@@ -134,6 +135,8 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if round(_num(r["excluUseAr"])) == area]
+    area_note = (f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"
+                 if want_area and abs(area - want_area) > 5 else None)
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents = collect("rent", code, 6)
@@ -142,7 +145,9 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
             "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong),
-            "as_of": datetime.date.today().isoformat(), "months": months}
+            "as_of": datetime.date.today().isoformat(), "months": months,
+            **({"area_note": area_note} if area_note else {}),
+            **({"months_note": "1년 전 대비(yoy)는 --months 15 이상이어야 나와요"} if months < 15 else {})}
 
 def parse_area(s):
     """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용 근사) → 전용㎡ 숫자"""

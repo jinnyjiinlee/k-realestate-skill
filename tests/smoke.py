@@ -429,5 +429,20 @@ check("R22 situations 원칙 번호 실제 존재", all(f"**{n}." in (_root / "r
 check("R22 동네 흐름 규칙은 단지 진단 단계에", skill.index("동네가 「빠졌다·올랐다」") > skill.index("3. **단지 진단**"))
 check("R22 SKILL API 개수 README와 일치", "필수 4개" in skill and _readme.count("| 필수 |") == 4)
 
+# R23: 스크립트 정확성 - 아주 비싼 집 중개보수, 짧은 기간 거래량, 없는 평형 안내, 리포트 거래 수 빈값
+check("R23 표 밖 가격도 중개보수(0.7%+부가세)", budget.brokerage_fee(20000000) == round(20000000 * 0.007 * 1.1))
+check("R23 소득이 아주 커도 최대가 계산", budget.max_price(ns(cash=1, income=99999999, region="")) >= 0)
+check("R23 중개보수 구간 경계 9억=0.5%", budget.brokerage_fee(90000) == round(90000 * 0.005 * 1.1))
+import analyze as _an
+from rt import months_back as _mb
+check("R23 3개월만 모으면 6개월 거래 수 모름", _an.volume_block([], _mb(3))["last6m"] is None and _an.region_block([], _mb(3))["trades_last6m"] is None)
+check("R23 6개월 이상이면 거래 수 0건", _an.volume_block([], _mb(6))["last6m"] == 0)
+_ar = [{"excluUseAr": "84.9"}] * 3 + [{"excluUseAr": "59.9"}]
+check("R23 없는 평형은 가까운 평형(안내용 거리 >5)", _an.pick_area(_ar, 120)[0] == 85)
+check("R23 SKILL에 area_note 안내", "area_note" in skill)
+_sp = _j.loads(_j.dumps(_spec)); _sp["candidates"][0]["analysis"]["volume"] = {"last6m": None, "prev6m": None, "change_pct": None}
+_h = render(_sp)
+check("R23 리포트 거래 수 모르면 None건 대신 -", "None" not in _h and "<b>-</b>" in _h)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

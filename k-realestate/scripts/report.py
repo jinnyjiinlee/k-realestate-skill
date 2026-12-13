@@ -74,7 +74,7 @@ def candidate(c):
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} ({p.get("peak_when") or "-"})</em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>전세 {eok(j.get("jeonse_median"))} · {j.get("n", 0)}건</em></div>
-    <div><span>최근 6개월 거래</span><b>{v.get("last6m", 0)}건</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
+    <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [])}
   {deals(p.get("last_deals"))}

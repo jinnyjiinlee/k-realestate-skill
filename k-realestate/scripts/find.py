@@ -51,6 +51,7 @@ if __name__ == "__main__":
         for x in above: x["over_budget_pct"] = round((x["median"] / a.max - 1) * 100, 1)
         note = (f"최근 6개월 전용 {a.size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
                 f"최근 6개월 이 지역에 전용 {a.size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
+        if a.max < 10000: note += f". 금액은 만원 단위예요({a.max:g} = {a.max:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
         print(json.dumps({"results": [], "note": note,
                           "closest_above": above, "cheaper_options": below}, ensure_ascii=False, indent=1))
     else:
