@@ -1913,5 +1913,18 @@ check("R128 area_notes 평형 안 물음 → auto 안내·다른 평형 2개", _
 check("R128 area_notes 먼 평형·가까운 평형·같은 평형", "가장 가까운 114㎡" in _an128.area_notes(100, 114, _ar128)[0]
       and "거래가 많은 45㎡" in _an128.area_notes(44, 45, _ar128)[0] and _an128.area_notes(84.9, 84, _ar128) == (None, None))
 check("R128 doctor 점검 달 = 지난달", _dr128.api_checks()[0][3]["DEAL_YMD"] == _rt128.months_back(2)[1])
+# R129 새 기능: 옵션이 한 덩어리로 들어오면 띄어 읽는다(띄어쓴 지역은 그대로)
+_k129 = ("--cash", "--income", "--region")
+check("R129 split_lumped 옵션 덩어리 나눔", _cm.split_lumped(["--cash 30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"]
+      and _cm.split_lumped(["--cash", "30000 --income 9000"], _k129) == ["--cash", "30000", "--income", "9000"])
+check("R129 split_lumped 띄어쓴 지역·모르는 옵션은 그대로", _cm.split_lumped(["--region", "성남 분당"], _k129) == ["--region", "성남 분당"]
+      and _cm.split_lumped(["3억 --foo"], _k129) == ["3억 --foo"] and _cm.split_lumped(["--region", '"서울 중구'], _k129) == ["--region", '"서울 중구'])
+check("R129 split_lumped 따옴표 안 지역 유지", _cm.split_lumped(['--cash 3억 --region "성남 분당"'], _k129) == ["--cash", "3억", "--region", "성남 분당"])
+_r = _sp.run([sys.executable, "budget.py", "--cash 30000 --income 9000 --region 마포구"], cwd=_scripts, capture_output=True, text=True)
+check("R129 budget CLI 덩어리 → 결과+stderr 한 줄", _r.returncode == 0 and _j.loads(_r.stdout)["max_price"] > 0 and "띄어 읽었어요" in _r.stderr)
+_r = _sp.run([sys.executable, "find.py", "--max", "9억 --areas 노원구", "--top", "0"], cwd=_scripts, capture_output=True, text=True)
+check("R129 find 값에 붙은 옵션도 나눔", "띄어 읽었어요" in _r.stderr and "금액을 못 읽었어요" not in _r.stderr)
+import analyze as _an129, watch as _wt129
+check("R129 analyze·watch도 나눔", "split_lumped" in _an129.main.__code__.co_names and "split_lumped" in _wt129.main.__code__.co_names)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

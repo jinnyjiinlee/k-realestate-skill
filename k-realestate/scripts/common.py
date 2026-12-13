@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, difflib, hashlib, http.client, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, difflib, hashlib, http.client, json, math, os, pathlib, re, shlex, sys, time, urllib.error, urllib.parse, urllib.request
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -132,6 +132,26 @@ def unknown_opts(argv, known, example):
             hint = " 지역·단지 이름은 옵션 없이 그대로 넣어 주세요."
         raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}.{hint} 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
 
+def split_lumped(argv, known):
+    """「--cash 30000 --income 9000」처럼 옵션 여러 개가 따옴표 하나로 묶여 들어오면 띄어 읽는다.
+    아는 옵션으로 시작하거나 값 안에 「 --아는옵션」이 있는 덩어리만 나눈다(「성남 분당」 같은 띄어쓴 지역은 그대로).
+    나눴으면 stderr에 한 줄 알리고(stdout JSON은 그대로) 나눈 argv를 돌려준다."""
+    names = {k for k in known if k.startswith("--")}
+    def lumped(tok):
+        words = tok.split()   # " "처럼 빈칸뿐인 값은 words가 비어 각 스크립트의 「비어 있어요」 안내로 간다
+        return len(words) > 1 and any(w.split("=")[0] in names for w in words)
+    out, fixed = [], []
+    for tok in argv:
+        if lumped(tok):
+            try: parts = shlex.split(tok)
+            except ValueError: parts = tok.split()   # 따옴표 짝이 안 맞으면 빈칸으로만
+            out += parts; fixed.append(tok)
+        else: out.append(tok)
+    if fixed:
+        print(f"참고: 옵션이 한 덩어리로 들어와서 띄어 읽었어요({' / '.join(fixed)}). "
+              "다음엔 따옴표 없이 옵션과 값을 띄어 넣어 주세요", file=sys.stderr)
+    return out
+
 # 오타는 아니지만 뜻으로 자주 헷갈리는 이름 → 실제 옵션(그 스크립트에 있을 때만 안내)
 OPT_SYNONYMS = {"budget": "max", "price": "max", "money": "cash", "region": "areas", "salary": "income",
                 "pyeong": "size", "term": "years", "interest": "rate", "debt": "debt-yearly"}
@@ -203,6 +223,11 @@ class KoParser(argparse.ArgumentParser):
         super().__init__(*a, **k); self.example = example
         self._optionals.title = "옵션"   # 3.9 'optional arguments', 3.10+ 'options' 둘 다 한국어로
         self.add_argument("-h", "--help", action="help", help="이 사용법을 보여줘요")
+    def parse_args(self, args=None, namespace=None):
+        if args is None:   # error()·find.py가 sys.argv를 다시 보니 나눈 것을 sys.argv에도 반영
+            known = [o for a in self._actions for o in a.option_strings]
+            sys.argv[1:] = split_lumped(sys.argv[1:], known)
+        return super().parse_args(args, namespace)
     def format_usage(self): return super().format_usage().replace("usage:", "사용법:", 1)
     def format_help(self): return super().format_help().replace("usage:", "사용법:", 1)
     def _unknown_msg(self, bad):

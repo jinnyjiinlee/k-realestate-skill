@@ -3,7 +3,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
-from common import usage, int_opt, unknown_opts, positionals
+from common import usage, int_opt, unknown_opts, positionals, split_lumped
 from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
@@ -368,6 +368,7 @@ def size_to_positional(argv):
     return argv + [size]   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
 
 def main(raw):
+    raw = split_lumped(raw, ("--dong", "--months", "--size"))
     argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, ("--dong", "--months"))
