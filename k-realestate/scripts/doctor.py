@@ -37,7 +37,7 @@ def key_check():
         try: where, probs = str(KEY_FILE), key_problems(common.read_key_file())
         except SystemExit as e: return False, str(e)
     else:
-        return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요(README 설치 2단계, 스킬 안 rules/setup.md에도 있어요)"
+        return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요. 아직 키가 없으면 회원가입 → 필수 API 4개 활용신청부터 해요(README 설치 2단계, 스킬 안 rules/setup.md에도 있어요)"
     return not probs, f"인증키: {where}" + ("" if not probs else " - " + " / ".join(probs))
 
 def skill_check(skill_dir=None, claude_dir=None):

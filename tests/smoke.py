@@ -2957,6 +2957,13 @@ _em267 = _h267.split('<section class="budget">')[1].split("</div>\n  </div>")[0]
 check("R267 예산 칸 설명은 줄마다(줄 끝 「·」 없음)·필요한 현금", " ·</span>" not in _em267 and "빌릴 때 · " not in _em267 and "살 때 · " not in _em267
       and "필요한 현금 24억 5,379만" in _h267 and {"cash_used", "acq_source"} <= set(_spec123["budget"]))
 check("R267 마지막 점선 줄 밑줄 없음(섹션 선과 겹침)", "li:last-child{border-bottom:0}" in (_root / "templates/report.css").read_text(encoding="utf-8"))
+# R268 README·설치: budget 출력 키가 README에 다 설명돼 있는지, 리포트 예산 칸 설명, 키 없는 첫 사용자 안내
+_b268 = budget.price_check(types.SimpleNamespace(cash=30000, income=9000, debt_yearly=0, region="11380", first=True, price=69400, rate=4.98,
+                                                 years=30, sell_price=None, sell_loan=None), "11380")
+_miss268 = [k for k in _b268 if f"`{k}`" not in _readme and k not in ("as_of_rules", "region", "regulated", "price", "rate_source", "acq_cost", "monthly_payment")]
+check(f"R268 budget --price 출력 키가 README에 설명됨 {_miss268}", not _miss268)
+check("R268 README 리포트 예산 칸: 필요한 현금·한도 셋 중 X", "필요한 현금" in _readme.split("## 결정 리포트")[1].split("## 설치")[0] and "셋 중 가장 낮은" not in _readme)
+check("R268 doctor 키 없음 안내에 활용신청", "활용신청부터" in (_root / "scripts/doctor.py").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
