@@ -36,10 +36,13 @@ def spark(monthly, w=600, h=140, rng=None):
     idle = len(monthly) - 1 - xs[-1]  # 마지막 거래 달 뒤로 빈 달 수(이번 달 포함)
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
              if idle >= 3 else "")
-    same = " · 후보끼리 같은 눈금" if rng else ""
-    return (f'<figure class="spark"><figcaption><b>월별 중위가</b><span>가장 높은 달 {eok(hi)} · 가장 낮은 달 {eok(lo)}{same}</span></figcaption>'
+    when = lambda v: ym(xs[ys.index(v)])
+    same = ' · <span class="nw">후보끼리 같은 눈금</span>' if rng else ""
+    scale = (f'<span class="yt">{eok(ghi)}</span><span class="yb">{eok(glo)}</span>' if rng else "")
+    return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span> · '
+            f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
-            f'<path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg>'
+            f'<path class="grid" d="M0,8H{w}"/><path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg></div>'
             f'<div class="axis"><span>{ym(0)}</span>{gap}<span>{ym(len(monthly) - 1)}</span></div>{stale}</figure>')
 
 def ym_dot(text):
@@ -104,7 +107,7 @@ def candidate(c, rng=None):
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
-  <h2>{E(a["apt"])}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
+  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
@@ -133,7 +136,7 @@ def budget_block(b):
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{rate}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}취득세·부대비 {eok(b.get("acq_cost"))} 포함</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}<span class="nw">취득세·부대비 {eok(b.get("acq_cost"))} 포함</span></em></div>
   </div>{table}{extra}</section>'''
 
 def render(spec):

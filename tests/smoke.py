@@ -681,6 +681,13 @@ check("R38 덧붙임 순서 bank_note가 토허보다 먼저", _fu38.index("bank
 check("R38 max_price 남는 현금 손계산 금지", "현금에서 빼서 말하지 않는다" in skill)
 check("R38 동네 모르면 첫 답장 find 안 돌림", "기억으로 「싼 구」" in skill)
 
+# R39 결정 리포트 디자인: 같은 눈금 세로 값·최고/최저 달·합산 꼬리 작게·인쇄 쪽 나눔
+check("R39 같은 눈금이면 세로 끝값 표시", _html.count('class="yt"') == 2 and "spark scaled" in _html and 'class="yt"' not in _h1)
+check("R39 최고·최저 달 연월", "26억 1,000만(2026.08)" in _html and "16억 2,500만(2024.02)" in _html)
+check("R39 합산 꼬리는 작은 글씨로 분리", '<span class="merged">(4개 단지 합산)</span>' in _html)
+_css39 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+check("R39 인쇄 시 원칙 줄·그래프 안 잘림", ".checks li,.spark" in _css39 and "repeat(5,1fr)" in _css39)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
