@@ -2602,5 +2602,13 @@ check("R188 written_problem 그대로", _rp188.written_problem(_sp188) is None a
       and _sp188["checklist"] == ["등기부"] and _sp188["candidates"][0]["verdict"] == "3" and _sp188["subscription"] == [] and _sp188["date"] == "1")
 check("R188 written_problem 순서", "title" in _rp188.written_problem({"title": " ", "date": "d", "candidates": [{"verdict": []}]}))
 
+# R189 신고 기한 안인 끝 달을 그래프에 옅은 칸으로
+_mm189 = [{"ym": f"2026{m:02d}", "median": 100000 + m * 1000, "n": 2} for m in range(1, 13)]
+_sv189 = spark(_mm189, pending=["2026.11", "2026.12"])
+check("R189 신고 중인 달 옅은 칸·안내", 'class="pend"' in _sv189 and "옅은 칸(2026.11·2026.12)은 신고 기한" in _sv189)
+check("R189 pending 없거나 기간 밖이면 칸 없음", "pend" not in spark(_mm189) and "pend" not in spark(_mm189, pending=["2025.01"]))
+_x189 = float(re.search(r'class="pend" x="([\d.]+)"', _sv189)[1])
+check("R189 칸은 11월 점 반 칸 앞부터", abs(_x189 - (6 + 9.5 / 11 * 588)) < 0.2)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

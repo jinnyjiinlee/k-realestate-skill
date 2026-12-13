@@ -34,9 +34,24 @@ def price_cell(a):
         v += f' <span class="sub nw">({last_ym(a["monthly"])} 거래)</span>'
     return v
 
-def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None):
+def pending_band(monthly, pending, X, w, h):
+    """신고 기한(계약 후 30일) 안인 끝 달들을 옅은 칸으로. pending은 analyze volume.pending_months('2026.11' 꼴).
+    그 달 거래는 아직 덜 들어와서 점이 하나뿐이거나 비어 있어도 시세가 빠진 게 아니에요. 칸이 없으면 ''."""
+    want = {str(x).replace(".", "") for x in (pending or ())}
+    idx = [i for i, m in enumerate(monthly) if m.get("ym") in want]
+    if not idx: return ""
+    x0 = max(0.0, X(idx[0]) - (X(1) - X(0)) / 2 if len(monthly) > 1 else 0.0)
+    return f'<rect class="pend" x="{x0:.1f}" y="0" width="{w - x0:.1f}" height="{h}"/>'
+
+def pending_label(monthly, pending):
+    """그래프 아래 한 줄: 「2026.11·2026.12는 신고 기한 안이라 거래가 더 들어올 수 있어요(옅은 칸)」."""
+    want = [str(x) for x in (pending or ()) if str(x).replace(".", "") in {m.get("ym") for m in monthly}]
+    if not want: return ""
+    return f'<p class="pnote">옅은 칸({"·".join(want)})은 신고 기한(계약 후 30일) 안이라 거래가 더 들어올 수 있어요</p>'
+
+def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None, pending=None):
     """월별 중위가 선. 가로축은 조회 기간 전체(거래 없는 끝 달도 빈칸으로 보여요),
-    거래 없는 달을 건너뛴 구간은 점선. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
+    거래 없는 달을 건너뛴 구간은 점선. pending(신고 기한 안인 달 목록)을 주면 그 달들을 옅은 칸으로. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
     jeonse(analyze jeonse.monthly)를 주면 아래에 같은 가로축의 전세 띠 그래프(회색, 자기 눈금)를 붙여요.
     같은 눈금에 겹치면 서울처럼 전세가율 40%대인 곳은 매매 선이 납작해져 흐름이 안 보여서 따로 그려요.
     글자는 SVG 밖 HTML에 둬서 화면 폭과 상관없이 같은 크기로 보여요."""
@@ -72,8 +87,8 @@ def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None):
     return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span>{sep}'
             f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
-            f'<path class="grid" d="M0,8H{w}"/><path class="line" d="{solid}"/><path class="gap" d="{dashed}"/><path class="dot" d="{dots}"/></svg></div>{jstrip}'
-            f'<div class="axis"><span>{ym(0)}</span>{gap}<span>{ym(len(monthly) - 1)}</span></div>{stale}</figure>')
+            f'{pending_band(monthly, pending, X, w, h)}<path class="grid" d="M0,8H{w}"/><path class="line" d="{solid}"/><path class="gap" d="{dashed}"/><path class="dot" d="{dots}"/></svg></div>{jstrip}'
+            f'<div class="axis"><span>{ym(0)}</span>{gap}<span>{ym(len(monthly) - 1)}</span></div>{pending_label(monthly, pending)}{stale}</figure>')
 
 def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
     """매매 그래프 바로 아래 전세 띠 그래프: 같은 가로 위치(X), 세로는 전세끼리의 눈금. 위에 한 줄 설명."""
@@ -191,7 +206,7 @@ def candidate(c, rng=None):
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 <span class="nw">{eok(j["jeonse_median"])}</span> · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
-  {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"))}
+  {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"), pending=v.get("pending_months"))}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
