@@ -43,7 +43,9 @@ def load_items():
     """관심 목록. 파일이 없으면 빈 목록, 모양이 깨졌으면 한 줄로 끝낸다."""
     broken = f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요"
     try: text = CFG.read_text(encoding="utf-8-sig") if CFG.exists() else ""
-    except (OSError, UnicodeDecodeError): raise SystemExit(broken)
+    except UnicodeDecodeError: raise SystemExit(broken)
+    except OSError:   # 권한·폴더: 지우라고 하면 목록을 잃으니 권한부터 보게 한다
+        raise SystemExit(f"관심 목록 파일을 읽을 수 없어요: {CFG}. 파일 권한을 확인해 주세요(맥·리눅스: chmod 600 {CFG})")
     try: items = json.loads(text) if text.strip() else []   # 빈 파일은 빈 목록
     except ValueError: items = None
     if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
@@ -222,7 +224,8 @@ def summary_line(item, mine, jeonse=None):
     top, lone, wait = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
     peak, last = deal_price(top), brk[-1]
     gap = (ref / peak - 1) * 100
-    basis = (f"최근 {len(used)}건 중위" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {len(used)}건 중위")
+    n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
+    basis = (f"최근 6개월 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")
     return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 최고가 {eok_dec(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             peak_skip_text(lone, wait) +

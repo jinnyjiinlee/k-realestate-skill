@@ -1,14 +1,16 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리. 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py"""
 import json, os, sys, datetime, http.client, urllib.request
-from common import CACHE_DIR, save_cache, usage
+from common import CACHE_DIR, clean_key, save_cache, usage
 
-KEY = os.environ.get("ECOS_KEY", "sample")
+KEY = clean_key(os.environ.get("ECOS_KEY") or "") or "sample"   # 빈 값·따옴표·앞뒤 빈칸은 걸러 낸다
 class RatesError(Exception): pass
 
 SERIES = {"mortgage": ("121Y006", "BECBLA0302"), "base": ("722Y001", "0101000")}
 
 def latest(stat, item):
+    if not KEY.isascii() or not KEY.isalnum():   # 한글·빈칸이 섞이면 주소가 깨져 「접속 못 함」으로 잘못 나온다
+        raise RatesError("ECOS_KEY(한국은행 인증키)에 영문·숫자 말고 다른 글자가 섞여 있어요. 키를 다시 복사하거나 ECOS_KEY를 빼고 돌려 주세요")
     today = datetime.date.today()
     end, start = today.strftime("%Y%m"), (today - datetime.timedelta(days=270)).strftime("%Y%m")   # 최근 9개월 안의 마지막 값
     url = f"https://ecos.bok.or.kr/api/StatisticSearch/{KEY}/json/kr/1/10/{stat}/M/{start}/{end}/{item}"

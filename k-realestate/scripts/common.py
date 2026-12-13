@@ -13,8 +13,23 @@ def clean_key(raw):
     if k.lower().startswith("servicekey="): k = k[len("servicekey="):]
     return k.strip().strip("\"'").strip()
 
+def read_key_file(path=None):
+    """키 파일 글자. 메모장이 UTF-16으로 저장했거나 읽을 수 없는 파일이면 사용자용 한 줄로 SystemExit."""
+    path = pathlib.Path(path or KEY_FILE)
+    if not path.exists(): return ""
+    if path.is_dir():
+        raise SystemExit(f"인증키 자리({path})가 파일이 아니라 폴더예요. 그 폴더를 지우고 같은 이름의 텍스트 파일에 키를 한 줄로 저장해 주세요")
+    try: raw = path.read_bytes()
+    except OSError:
+        raise SystemExit(f"인증키 파일({path})을 읽을 수 없어요. 파일 권한을 확인해 주세요(맥·리눅스: chmod 600 {path})")
+    try: return raw.decode("utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8-sig")   # 윈도우 메모장 「유니코드」 저장
+    except UnicodeDecodeError:
+        raise SystemExit(f"인증키 파일({path})을 글자로 읽지 못했어요. 메모장 같은 편집기에서 키만 다시 붙여 넣고 UTF-8로 저장해 주세요")
+
 def service_key():
-    k = clean_key(os.environ.get("DATA_GO_KR_KEY") or (KEY_FILE.read_text(encoding="utf-8-sig") if KEY_FILE.exists() else ""))
+    k = clean_key(os.environ.get("DATA_GO_KR_KEY") or read_key_file())
+    if k and any(ord(c) > 127 for c in k):
+        raise SystemExit("인증키에 한글이나 특수문자가 섞여 있어요. data.go.kr 마이페이지 → 개인 API 인증키를 다시 복사해 키만 넣어 주세요")
     if not k:
         raise SystemExit("공공데이터포털 인증키가 없어요. ~/.config/k-realestate/data_go_kr.key 에 넣거나 "
                          "DATA_GO_KR_KEY 환경변수로 주세요. (발급: data.go.kr → 마이페이지 → 개인 API 인증키)")

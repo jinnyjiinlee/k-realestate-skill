@@ -37,7 +37,8 @@ def key_check():
     if os.environ.get("DATA_GO_KR_KEY"):
         where, probs = "환경변수 DATA_GO_KR_KEY", key_problems(os.environ["DATA_GO_KR_KEY"])
     elif KEY_FILE.exists():
-        where, probs = str(KEY_FILE), key_problems(KEY_FILE.read_text(encoding="utf-8-sig"))
+        try: where, probs = str(KEY_FILE), key_problems(common.read_key_file())
+        except SystemExit as e: return False, str(e)
     else:
         return False, f"인증키 파일이 없어요({KEY_FILE}). data.go.kr 마이페이지 → 개인 API 인증키를 복사해 이 파일에 한 줄로 저장해 주세요(README 설치 2단계, 스킬 안 rules/setup.md에도 있어요)"
     return not probs, f"인증키: {where}" + ("" if not probs else " - " + " / ".join(probs))

@@ -858,7 +858,7 @@ _ms121 = _wt.months_back(6)
 _r121 = [_mk45(_ms121[5], 1, 70000), _mk45(_ms121[4], 1, 66000), _mk45(_ms121[3], 1, 60000), _mk45(_ms121[2], 1, 61000), _mk45(_ms121[1], 1, 62000)]
 _s121 = _wt.summary_line(_it45, _r121)
 _a121 = _an.price_block(_r121, _wt.months_back(36))["recent_median"]
-check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 3건 중위)" in _s121)
+check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 6개월 3건 중위)" in _s121)
 check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
@@ -1857,5 +1857,43 @@ check("R125 용어에 해제 거래·특별공급·등기필정보", all(f"**{w}
 check("R125 해제 거래(cdealType=O)는 매매에서 뺌", len(_sr125([{"cdealType": "O"}, {"cdealType": " "}, {}])) == 2)
 check("R125 일시적 2주택 경과조치(8-03 계약금)·잔금일 기준", "2026-08-03까지 계약하고 계약금을 냈으면 3년" in _g125 and "기존 집 잔금일로 센다" in _g125)
 check("R125 타임라인 등기필정보 → 용어 연결", "「등기필정보」" in (_k125 / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
+# R126 에러·예외: 키 파일이 폴더·UTF-16(윈도우 메모장)·깨진 글자·한글 키면 traceback 대신 한 줄, summary 1건은 「중위」 아님
+import common as _cm126, doctor as _dr126
+with _tf.TemporaryDirectory() as _h:
+    _kf = pathlib.Path(_h) / "k.key"
+    _kf.mkdir(); check("R126 키 자리가 폴더 → 한 줄", exits(_cm126.read_key_file, _kf)); _kf.rmdir()
+    _kf.write_bytes("ABCdef123\n".encode("utf-16")); check("R126 UTF-16 키 파일 읽기", _cm126.read_key_file(_kf).strip() == "ABCdef123")
+    _kf.write_bytes(b"\xc3\x28"); check("R126 깨진 글자 키 파일 → 한 줄", exits(_cm126.read_key_file, _kf))
+    check("R126 없는 키 파일 → 빈 글자", _cm126.read_key_file(pathlib.Path(_h) / "none") == "")
+    _okf, _kd = _cm126.KEY_FILE, pathlib.Path(_h) / "d.key"
+    try:
+        _kd.mkdir(); _cm126.KEY_FILE = _kd; _dr126.KEY_FILE = _kd
+        _env_old = _os.environ.pop("DATA_GO_KR_KEY", None)
+        _kc = _dr126.key_check(); check("R126 doctor 키 자리 폴더 → 안 됨 한 줄", not _kc[0] and "폴더예요" in _kc[1])
+    finally:
+        _cm126.KEY_FILE = _okf; _dr126.KEY_FILE = _okf
+        if _env_old is not None: _os.environ["DATA_GO_KR_KEY"] = _env_old
+    _r = _sp.run([sys.executable, "analyze.py", "마포구", "래미안"], cwd=_scripts, capture_output=True, text=True, env=dict(_os.environ, HOME=_h, DATA_GO_KR_KEY="여기에키"))
+    check("R126 한글 키 → 요청 전에 한 줄", _r.returncode != 0 and "한글이나 특수문자" in _r.stderr and "Traceback" not in _r.stderr)
+check("R126 summary 6개월 거래 1건 → 「1건」(중위 아님)", "(최근 6개월 1건)" in _wt.summary_line(_it45, [_mk45(_wt.months_back(6)[0], 1, 90000)]))
+check("R126 README 에러표에 키 파일 깨짐", "`글자로 읽지 못했어요`" in (_repo / "README.md").read_text(encoding="utf-8"))
+import rates as _rt126
+_ok126 = _rt126.KEY
+try:
+    _rt126.KEY = "bad key"
+    try: _rt126.latest("121Y006", "BECBLA0302"); _e126 = ""
+    except _rt126.RatesError as _x: _e126 = str(_x)
+finally: _rt126.KEY = _ok126
+check("R126 ECOS_KEY에 빈칸·한글 → 「접속 못 함」 아니라 키 안내", "ECOS_KEY" in _e126 and "다른 글자" in _e126)
+_r = _sp.run([sys.executable, "-c", "import rates; print(rates.KEY)"], cwd=_scripts, capture_output=True, text=True, env=dict(_os.environ, ECOS_KEY=" "))
+check("R126 ECOS_KEY 빈 값 → sample", _r.stdout.strip() == "sample")
+_ocfg126 = _wt.CFG
+with _tf.TemporaryDirectory() as _h:
+    try:
+        _wt.CFG = pathlib.Path(_h) / "watch.json"; _wt.CFG.mkdir()
+        try: _wt.load_items(); _m126 = ""
+        except SystemExit as _x: _m126 = str(_x)
+    finally: _wt.CFG = _ocfg126
+check("R126 watch.json 못 읽음 → 지우라 말고 권한 안내", "읽을 수 없어요" in _m126 and "지우고" not in _m126)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
