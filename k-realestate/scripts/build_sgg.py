@@ -17,6 +17,9 @@ def fetch_sido(name):
         if len(part) < 1000: return rows
         page += 1
 
+if sys.argv[1:]:
+    raise SystemExit("사용법: python3 build_sgg.py   → 지역 코드(data/sgg.json)를 법정동코드 API로 최신화해요(옵션 없음, 「법정동코드」 활용신청 필요)")
+
 out = {}
 for s in SIDO:
     for r in fetch_sido(s):

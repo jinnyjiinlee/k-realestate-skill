@@ -97,6 +97,7 @@ def main(argv):
             print(f"안 됨 한국은행 금리 - {e}. 예산 계산은 기본 금리로 돌아가요")
     print()
     if need: print(f"고칠 것 {len(need)}개: 위에서 「안 됨」 줄의 안내대로 해 주세요." + (" 활용신청 직후면 1~2시간 뒤 다시 돌려 보세요" if key_ok and not offline and not blocked else ""))
+    elif offline: print("여기까지는 다 됐어요. 인터넷이 되는 곳에서 python3 doctor.py로 API 승인까지 확인해 주세요")
     else: print("다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요")
     return 1 if need else 0
 

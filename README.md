@@ -36,7 +36,7 @@
 | 대출                 | 약 4억원         |
 | 월 상환액            | 약 215만원 (금리 4.98%, 30년) |
 
-- 대출을 막는 건 집값이 아니라 소득이에요. 집값 기준(LTV)으로는 약 4억 7,000만원이
+- 대출을 막는 건 집값이 아니라 소득이에요. 집값 기준(LTV)으로는 약 4억 7,400만원이
   가능하지만, 소득 기준(스트레스 DSR)에 걸려 약 4억원이 돼요.
 - 상한까지 사면 빠듯해요. 이사비와 비상금을 남기려면 집값을 이보다 낮춰 잡는 게 좋아요.
 
@@ -145,7 +145,7 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). 인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드만 먼저 볼 수 있어요. `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요.
+이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). 인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드만 먼저 볼 수 있어요. `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. `--offline`으로 돌렸다면 마지막 줄이 「여기까지는 다 됐어요」로 나오니, 인터넷이 되는 곳에서 `python3 doctor.py`를 한 번 더 돌려 API 승인까지 보세요.
 
 ```
 통과  파이썬 3.12
@@ -201,6 +201,17 @@ Copy-Item -Recurse k-realestate "$HOME\.claude\skills\"
 ```
 
 키 파일과 관심 단지 목록은 `~/.config/k-realestate/`에 따로 있어서 업데이트해도 그대로예요.
+
+### 지우기
+
+스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요. 키 파일·관심 단지 목록·캐시까지 지우려면 아래 두 줄도 쳐요.
+
+```bash
+rm -rf ~/.claude/skills/k-realestate
+rm -rf ~/.config/k-realestate ~/.cache/k-realestate   # 키 파일·관심 단지·캐시
+```
+
+윈도우(PowerShell)는 `Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"`로 지우고, 같은 방법으로 `$HOME\.config\k-realestate`·`$HOME\.cache\k-realestate`도 지워요.
 
 ---
 
@@ -316,7 +327,7 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 ```bash
 python3 tests/smoke.py              # 인터넷·키 없이 1초: 지역 매칭·대출 계산·리포트 규칙 점검
 python3 tests/run50.py              # 실제 API로 50개 상황 (키 필요, 몇 분 걸려요)
-python3 tests/run50.py --only 1,5,16   # 일부만
+python3 tests/run50.py --only 1,5,16   # 일부만 (--from 20이면 20번부터)
 ```
 
 이 테스트로 찾아서 고친 것들이에요.

@@ -688,6 +688,18 @@ check("R39 합산 꼬리는 작은 글씨로 분리", '<span class="merged">(4�
 _css39 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R39 인쇄 시 원칙 줄·그래프 안 잘림", ".checks li,.spark" in _css39 and "repeat(5,1fr)" in _css39)
 
+# R40 README·설치 경험: --help가 실제 작업(API 호출·파일 덮어쓰기)을 돌리지 않음, 오프라인 doctor는 「다 됐어요」로 끝내지 않음
+_r = _run("build_sgg.py", "--help"); check("R40 build_sgg --help → 사용법만", _r.returncode != 0 and "사용법" in _r.stderr and "저장" not in _r.stdout)
+_r = _sp.run([sys.executable, "tests/run50.py", "--help"], cwd=_scripts.parent.parent, capture_output=True, text=True)
+check("R40 run50 --help → 사용법만", _r.returncode != 0 and "사용법" in _r.stderr and not _r.stdout.strip())
+with _tf.TemporaryDirectory() as _h:
+    (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".config" / "k-realestate" / "data_go_kr.key").write_text("a" * 40 + "%2B%3D%3D\n")
+    _r = _run_nokey("doctor.py", "--offline", home=_h)
+    check("R40 doctor --offline 마지막 줄은 API 확인 안내", _r.returncode == 0 and _r.stdout.strip().splitlines()[-1].startswith("여기까지는 다 됐어요") and "Claude Code를 새로 열고" not in _r.stdout)
+_readme40 = (_scripts.parent.parent / "README.md").read_text(encoding="utf-8")
+check("R40 README 지우기 안내", "### 지우기" in _readme40 and "rm -rf ~/.claude/skills/k-realestate" in _readme40)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

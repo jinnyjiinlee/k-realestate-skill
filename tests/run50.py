@@ -39,6 +39,9 @@ def js(o):
     try: return json.loads(o)
     except Exception: return None
 argv = sys.argv[1:]
+_known = [a for i, a in enumerate(argv) if a in ("--from", "--only") or (i and argv[i - 1] in ("--from", "--only"))]
+if len(_known) != len(argv) or any(a in ("--from", "--only") for a in argv[-1:]):
+    raise SystemExit("사용법: python3 tests/run50.py [--from 번호] [--only 1,5,16]   (실제 API를 불러요, 키 필요)")
 start = int(argv[argv.index("--from") + 1]) if "--from" in argv else 1
 only = {int(x) for x in argv[argv.index("--only") + 1].split(",")} if "--only" in argv else None
 total = 0
