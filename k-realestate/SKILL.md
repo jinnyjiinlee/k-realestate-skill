@@ -63,7 +63,7 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - `--price` 없이는 `max_price`만 나온다. 대출·월 상환·`binding`(막는 규제)은 `--price <max_price>`로 한 번 더 돌려 쉬운 말로. 빌리는 돈은 `borrow`만(`loan_limit` 같이 X)
    - `--region`은 「은평구」「수원 영통」도 된다. `region`(이름·규제)을 확인시키고, `error`+`candidates`면 번호 보기로(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」로. 여러 도시에 있는 구 이름·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
-   - 금리는 한국은행 최신 주담대 평균(`rate_source`에 연월). 은행에서 받은 금리는 `--rate 4.1`(`rate_note`면 재확인), 만기는 `--years`(30년 넘으면 `years_note`). 금리만 물으면 `python3 rates.py`
+   - 금리는 한국은행 최신 주담대 평균(`rate_source`에 연월). 은행에서 받은 금리는 `--rate 4.1`(`rate_note`면 재확인), 만기는 `--years`(수도권·규제지역은 30년까지, `years_note`). 금리만 물으면 `python3 rates.py`
    - 생애최초는 `--first`만 붙이면 지역에 맞춰 LTV·한도가 계산된다. 비율을 말로 설명할 땐 `rules/loan_rules.json`의 `ltv_note`, 스트레스 가산은 `stress_note`·`stress_type_note`
    - 취득세는 `--price`로 `acq_breakdown`(항목별)을 그대로 표로, 출처는 `acq_source`. 「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고 위 「현금 얼마 있어야 해」대로 `cash_needed`까지. 복비만 따로 말할 땐 `brokerage_cap`(법정 상한). 85㎡ 초과면 `acq_over_85_extra`를 더한다
    - 소득이 최근 20% 넘게 올랐으면 `rules/loan_rules.json`의 `dsr_income_note`(2027년부터 평균 소득)대로 한 번 더

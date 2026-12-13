@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped
-from rt import (several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
+from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
 
@@ -202,10 +202,6 @@ def rebuild_block(build_year, code):
     flag = f"{AGE_LABEL[stage]}({REBUILD_AGE if stage == 'due' else NEAR_AGE}년+)" if stage else None
     return {"age": building_age(build_year), "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
 
-# 이름 끝의 단지 번호: '4단지'·'2차'·'(1)'·'(1단지)'(괄호 안 번호까지, 성동 텐즈힐(1단지)·(2단지))
-_SUF = r"(\(?\d*\)?(단지|차)?|\(\d*(단지|차)\))"
-SUFFIX = re.compile(rf"^{_SUF}$")
-SUFFIX_TAIL = re.compile(rf"{_SUF}$")
 
 def pick_names(trades, q, cands):
     """같은 단지로 볼 이름만 고른다: 정확히 같은 이름이 있으면 그것 + 같은 동의 '1단지·2차' 변형만.
@@ -259,10 +255,10 @@ def not_found(where, apt_q, months, cands, trades=()):
     parts = several_names(apt_q)
     if parts:   # '래미안푸르지오, 마포자이'를 한 칸에: 실제 이름에도 쉼표가 있어 못 찾았을 때만 알린다
         return {"error": f"{where}에서 '{apt_q}' 이름의 단지를 못 찾았어요",
-                "did_you_mean": [n for n, _ in cands],
+                "did_you_mean": suggest_names([n for n, _ in cands]),
                 "hint": several_names_msg(parts, f'python3 analyze.py "{where}" "{parts[0]}" 84') + ". 두 단지를 견주려면 각각 진단한 뒤 리포트에 같이 넣으면 돼요"}
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
-            "did_you_mean": [n for n, _ in cands],
+            "did_you_mean": suggest_names([n for n, _ in cands]),
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
 def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
