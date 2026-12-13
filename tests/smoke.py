@@ -2501,6 +2501,14 @@ _sit177 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
 check("R177 외화는 rates --fx로(SKILL·situations·README)", "`rates.py --fx`" in skill and "rates.py --fx" in _sit177 and "converted.man_won" in _sit177
       and "rates.py --fx usd --amount" in open("README.md", encoding="utf-8").read())
 
+# R179 스크립트 정확성: rates --amount 한글 단위(30만·5천만·1억2천만)·통화 별칭·원화 안내·조사
+check("R179 --amount 한글 단위", [_rs177.parse_amount(t) for t in ("30만", "5천만엔", "1억2천만", "2만5천", "$300,000", "300,000달러", "3.5")]
+      == [3e5, 5e7, 1.2e8, 25000, 3e5, 3e5, 3.5])
+check("R179 통화 별칭(엔화·미화·US$·위안화)", [_rs177.fx_code(w) for w in ("엔화", "미화", "US$", "위안화", "€")] == ["jpy", "usd", "usd", "cny", "eur"])
+for _args, _want in ((("rates.py", "--fx", "원", "--amount", "3"), "원화는 바꿀 필요 없어요"), (("rates.py", "--fx", "파운드"), "모르는 통화예요(파운드)"),
+                     (("rates.py", "--fx", "usd", "--amount", "만"), "못 읽었어요"), (("rates.py", "--fx", "usd", "--amount", "30만x"), "못 읽었어요")):
+    _r179 = _run(*_args); check(f"R179 {' '.join(_args[1:])} → 안내", _r179.returncode != 0 and _want in _r179.stderr + _r179.stdout)
+
 # R178: SKILL.md 다듬기 - 외화는 SKILL에서 바로 rates --fx로, 영어 답장엔 만 원 X, 특약 트리거
 check("R178 SKILL 트리거 특약·중복 청약 경쟁률 뺌", "특약 뭐 넣어" in _desc and '"청약 경쟁률"' not in _desc and "청약 경쟁률" in _desc)
 check("R178 영어 답장엔 만 원 대신 ₩M·₩B", "영어 답장엔 「만 원」을 쓰지 않고 ₩M·₩B로" in _sit177)

@@ -9,7 +9,9 @@ class RatesError(Exception): pass
 SERIES = {"mortgage": ("121Y006", "BECBLA0302"), "base": ("722Y001", "0101000")}
 # 환율: 731Y001 주요국 통화의 대원화 환율(매매기준율, 날마다). 엔은 100엔당 값이라 unit=100
 FX = {"usd": ("0000001", "미국 달러", 1), "eur": ("0000003", "유로", 1), "jpy": ("0000002", "일본 엔", 100), "cny": ("0000053", "중국 위안", 1)}
-FX_ALIAS = {"달러": "usd", "$": "usd", "dollar": "usd", "유로": "eur", "euro": "eur", "엔": "jpy", "yen": "jpy", "위안": "cny", "yuan": "cny", "rmb": "cny"}
+FX_ALIAS = {"달러": "usd", "$": "usd", "dollar": "usd", "유로": "eur", "euro": "eur", "엔": "jpy", "yen": "jpy", "위안": "cny", "yuan": "cny", "rmb": "cny",
+            "us$": "usd", "미국달러": "usd", "미화": "usd", "달러화": "usd", "€": "eur", "유로화": "eur", "엔화": "jpy", "일본엔": "jpy", "위안화": "cny", "인민폐": "cny"}
+KRW_WORDS = {"krw", "원", "원화", "₩", "won"}
 FX_USAGE = ("사용법: python3 rates.py                       → 한국은행 최신 주담대 평균금리·기준금리(키 없이 돼요, 하루 캐시)\n"
             "        python3 rates.py --fx usd [--amount 300000] → 한국은행 환율(매매기준율, 최근 영업일). --amount를 주면 원·만원으로 바꿔 줘요\n"
             "        통화: usd(달러)·eur(유로)·jpy(엔, 100엔당)·cny(위안)")
@@ -88,10 +90,27 @@ def convert(fx, amount):
     return {"amount": int(amount) if amount == int(amount) else amount, "won": round(won), "man_won": round(won / 10000),
             "note": f"{fx['date']} 한국은행 매매기준율 {fx['krw']:,}원(" + (f"{fx['unit']}" if fx["unit"] > 1 else "1") + f" {fx['currency']}당) 기준 대략이에요. 실제로 바꿀 때는 은행 환전 수수료만큼 달라져요"}
 
+def _small(t):
+    """「5천」「2천5」「300」 → 숫자(천 단위까지). 빈 글자는 0."""
+    if "천" in t:
+        head, rest = t.split("천", 1)
+        return float(head or 1) * 1000 + (float(rest) if rest else 0)
+    return float(t) if t else 0.0
+
 def parse_amount(text):
-    try: a = float(str(text).replace(",", "").replace("$", "").replace("_", ""))
+    """「300000」「30만」「1.5억」「5천만」「2만5천」「$300,000」 → 숫자. 못 읽으면 안내하고 끝낸다."""
+    t = str(text).replace(",", "").replace("_", "").replace(" ", "").lower()
+    for w in ("$", "€", "¥", "달러", "유로", "엔", "위안", "usd", "eur", "jpy", "cny"): t = t.replace(w, "")
+    try:
+        a = 0.0
+        for u, mul in (("억", 1e8), ("만", 1e4)):
+            if u in t:
+                head, t = t.split(u, 1)
+                if not head: raise ValueError
+                a += _small(head) * mul
+        a += _small(t)
     except ValueError: a = float("nan")
-    if not (a == a) or a <= 0 or a == float("inf"): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자만 넣어 주세요(예: --amount 300000)")
+    if not (a == a) or a <= 0 or a == float("inf"): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자로 넣어 주세요(예: --amount 300000 또는 30만)")
     return a
 
 def fx_main(argv):
@@ -103,7 +122,9 @@ def fx_main(argv):
         opts[k], i = argv[i + 1], i + 2
     if "--fx" not in opts: raise SystemExit("--amount는 --fx와 같이 써요. 예: python3 rates.py --fx usd --amount 300000")
     code = fx_code(opts["--fx"])
-    if not code: raise SystemExit(f"{opts['--fx']}는 모르는 통화예요. usd·eur·jpy·cny 중 하나로 넣어 주세요")
+    if not code and opts["--fx"].strip().lower() in KRW_WORDS:
+        raise SystemExit("원화는 바꿀 필요 없어요. 만원 단위로 그대로 budget.py 등에 넣어 주세요")
+    if not code: raise SystemExit(f"모르는 통화예요({opts['--fx']}). usd·eur·jpy·cny 중 하나로 넣어 주세요")
     amount = parse_amount(opts["--amount"]) if "--amount" in opts else None
     try: fx = get_fx(code)
     except RatesError as e: raise SystemExit(f"{e}. 환율 없이 계산하려면 원화 금액을 직접 물어봐 주세요")

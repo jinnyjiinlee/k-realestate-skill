@@ -472,7 +472,7 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 ```bash
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 최근 공고 10곳까지. 없으면 competition_note로 이유)
 python3 rates.py                                   # 한국은행 최신 주담대 평균금리·기준금리(키 없이, 하루 캐시)
-python3 rates.py --fx usd --amount 300000          # 30만 달러는 원·만원으로 얼마?(한국은행 매매기준율, 최근 영업일. eur·jpy(100엔당)·cny도 돼요)
+python3 rates.py --fx usd --amount 300000          # 30만 달러는 원·만원으로 얼마?(한국은행 매매기준율, 최근 영업일. eur·jpy(100엔당)·cny도 돼요. --amount 30만·5천만처럼 써도 돼요)
 python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
