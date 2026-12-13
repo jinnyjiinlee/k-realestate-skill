@@ -3381,6 +3381,15 @@ check("R309 SKILL·situations·README에 switch.py", "switch.py" in skill and "s
 check("R310 트리거 잔금일·세금 합침·설명 1010자 이하", "잔금일 어떻게 맞춰" in _desc and "취득세·양도세·종부세 얼마" in _desc and len(_desc) <= 1010)
 check("R310 금액 「3억」 안내가 스크립트 전부(switch 포함)", "금액은 만원(`3억`도 됨)" in skill and "type=man" in (_root / "scripts" / "switch.py").read_text(encoding="utf-8"))
 
+# R312: 취득세 일시적 2주택 경과조치는 2026-08-26 계약금(양도세 8-03과 다름)
+_a312 = _sw309.deadlines(_D(2027, 3, 31), "11200", "11350", contract=_D(2026, 8, 20))
+check("R312 8-04~8-26 계약: 양도세 2년·취득세 3년", [(d["name"], d["rule"]) for d in _a312] ==
+      [("주담대 처분 조건", "6개월"), ("양도세 일시적 2주택", "2년"), ("취득세 일시적 2주택", "3년")] and "2026-08-26까지 계약" in _a312[2]["why"])
+check("R312 8-27 계약이면 취득세 2년", _sw309.deadlines(_D(2027, 3, 31), "11200", "11350", contract=_D(2026, 8, 27))[2]["rule"] == "2년")
+check("R312 계약일 모르면 경과조치 안내·2028 잔금은 X", any("2026-08-26까지 냈으면 취득세" in n for n in _sw309.plan(_D(2027, 3, 31), "11200", "", "11350", "", _t309).get("notes", []))
+      and not any("2026-08-26" in n for n in _sw309.plan(_D(2028, 3, 31), "11200", "", "11350", "", _t309).get("notes", []))
+      and "2026-08-26까지 계약" in budget.R["tax_note_2027"] and "2026-08-26까지 계약" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

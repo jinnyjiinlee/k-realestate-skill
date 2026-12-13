@@ -12,7 +12,8 @@ from budget import R, resolve_region, is_regulated, is_capital, sale_plan
 EXAMPLE = "python3 switch.py --new-date 2027-03-31 --new-region 성동구 --old-region 노원구 --sell-date 2027-06-30"
 CGT_2Y_FROM = datetime.date(2026, 8, 4)    # 양도세: 조정→조정 새 집을 이날 이후 사면 2년(2026-10-01 시행)
 CGT_OLD_CONTRACT = datetime.date(2026, 8, 3)   # 이날까지 계약하고 계약금을 냈으면 3년 그대로
-ACQ_2Y_FROM = datetime.date(2026, 10, 1)   # 취득세: 기존·새 집 모두 조정대상지역이면 이날부터 2년(지방세법 시행령 28조의5)
+ACQ_2Y_FROM = datetime.date(2026, 10, 1)   # 취득세: 기존·새 집 모두 조정대상지역이면 이날 이후 취득분부터 2년(지방세법 시행령 28조의5)
+ACQ_OLD_CONTRACT = datetime.date(2026, 8, 26)  # 취득세: 이날까지 계약하고 계약금을 냈으면 3년 그대로(양도세 8-03과 다름)
 
 def full_day(s):
     """일까지 있는 날짜만 받는다(기한 계산이라 1일로 짐작하지 않는다)."""
@@ -44,9 +45,10 @@ def deadlines(new_date, new_code, old_code, loan=True, contract=None, cgt=True):
                 "why": ("지금 집·새 집 모두 조정대상지역이고 새 집을 2026-08-04 이후 사서 2년이에요" if cgt2 else
                         "새 집을 산 날부터 3년" + ("(2026-08-03까지 계약하고 계약금을 내서 3년 그대로)" if both and new_date >= CGT_2Y_FROM else ""))
                 + ". 이 안에 지금 집 잔금까지 끝내야 지금 집을 1주택처럼 비과세로 팔 수 있어요(지금 집을 1년 넘게 가진 뒤 새 집을 샀을 때)"})
-    acq2 = both and new_date >= ACQ_2Y_FROM
+    acq2 = both and new_date >= ACQ_2Y_FROM and not (contract and contract <= ACQ_OLD_CONTRACT)
     if new_reg: out.append({"name": "취득세 일시적 2주택", "date": ds(add_years(new_date, 2 if acq2 else 3)), "rule": "2년" if acq2 else "3년",
-                "why": ("지금 집·새 집 모두 조정대상지역이라 2년" if acq2 else "새 집을 산 날부터 3년")
+                "why": ("지금 집·새 집 모두 조정대상지역이고 새 집을 2026-10-01 이후 사서 2년" if acq2 else
+                        "새 집을 산 날부터 3년" + ("(2026-08-26까지 계약하고 계약금을 내서 3년 그대로)" if both and new_date >= ACQ_2Y_FROM else ""))
                 + ". 이 안에 지금 집을 못 팔면 새 집 취득세를 중과세율(조정대상지역 2주택 8%)로 다시 내요"})
     return sorted(out, key=lambda x: x["date"])
 
@@ -91,6 +93,9 @@ def plan(new_date, new_code, new_name, old_code, old_name, today, sell_date=None
     else:
         out["summary"] = "날짜로 정해진 처분 기한은 없어요. 다만 두 채인 채로 지금 집을 팔면 1주택 비과세를 못 받아 양도세가 붙어요."
     notes = []
+    # 계약일 모를 때: 2026-08 전후 계약이 잔금까지 이어질 만한 기간(2027년 잔금)만 경과조치 안내
+    if contract is None and new_date.year <= 2027 and any(d["rule"] == "2년" and "일시적 2주택" in d["name"] for d in dl):
+        notes.append("새 집 계약금을 2026-08-03까지 냈으면 양도세, 2026-08-26까지 냈으면 취득세 기한이 2년이 아니라 3년이에요. 계약금 낸 날을 알려 주시면 다시 맞춰 볼게요")
     if old_date and not cgt_ok and not sell_first:
         held = add_years(old_date, 1)
         notes.append(f"지금 집을 산 지 1년이 안 돼서({ds(old_date)} 취득) 새 집을 사면 양도세 일시적 2주택 비과세가 안 돼요. 그래서 양도세 기한은 뺐어요"
@@ -129,7 +134,7 @@ def main():
     p.add_argument("--old-region", required=True, metavar="지역", help="지금 집 시군구")
     p.add_argument("--sell-date", type=full_day, metavar=D, help="지금 집 매도 잔금일(예정). 넣으면 두 채 기간·기한 지키는지 봐요")
     p.add_argument("--old-date", type=full_day, metavar=D, help="지금 집을 산 날(잔금일). 넣으면 1년·2년 보유 조건을 봐요")
-    p.add_argument("--new-contract", type=full_day, metavar=D, help="새 집 계약금을 낸 날(2026-08-03 이전이면 양도세 3년 그대로)")
+    p.add_argument("--new-contract", type=full_day, metavar=D, help="새 집 계약금을 낸 날(2026-08-03까지면 양도세, 2026-08-26까지면 취득세 3년 그대로)")
     p.add_argument("--sell-price", type=man, metavar="만원", help="지금 집 매도가(넣으면 나중에 팔 때 메울 돈)")
     p.add_argument("--sell-loan", type=man, default=0, metavar="만원", help="지금 집에 남은 대출+세입자 보증금")
     p.add_argument("--no-loan", action="store_true", help="새 집을 주담대 없이 사면(6개월 처분 조건 빼기)")
