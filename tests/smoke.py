@@ -2882,6 +2882,10 @@ import subprocess as _sp258
 _r258 = _sp258.run([sys.executable, str(pathlib.Path(_rts.__file__)), "usd"], capture_output=True, text=True)
 _x258 = _sp258.run([sys.executable, str(pathlib.Path(_rts.__file__)), "--x"], capture_output=True, text=True)
 check("R258 rates 통화만 → --fx 안내·모르는 옵션", "--fx usd" in _r258.stderr and _r258.returncode == 1 and "모르는 옵션이에요: --x" in _x258.stderr)
+# R259: 작업 알림 첫 줄 예시·평형 보기 개수
+_sit259 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R259 작업 알림 조회 끝·구분선 금지", "「조회를 마쳤어요」·구분선도 X" in skill)
+check("R259 평형 보기 가까운 순 4개", "가까운 순으로 4개까지" in _sit259 and "가까운 순 4개까지" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
