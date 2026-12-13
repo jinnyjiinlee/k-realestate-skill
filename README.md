@@ -287,7 +287,7 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 
 ```bash
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 없으면 competition_note로 이유)
-python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함)
+python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부)
 python3 watch.py summary                           # 단지마다 최근 시세(급매 판단처럼 최근 5건 중위라 analyze의 최신 3건과 조금 다를 수 있어요)·최고가 대비·마지막 거래·전세가율(최근 6개월 전세 중위 ÷ 최근 시세)을 한 줄씩

@@ -93,6 +93,11 @@ def complex_rows(item):
 
 def complex_rows_at(item):
     """complex_rows + 지역 코드 → (코드, 거래들). 전월세를 같은 지역에서 받을 때 쓴다."""
+    code, rows, _, _ = complex_pick(item)
+    return code, rows
+
+def complex_pick(item):
+    """→ (코드, 같은 단지·같은 동 거래들, 고른 이름들, 이름 후보[(이름, 거래수)]). 이름을 못 찾으면 ValueError."""
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
@@ -102,7 +107,17 @@ def complex_rows_at(item):
     names = pick_names(rows, item["apt"], cands)
     mine = [r for r in rows if apt_name(r) in names]
     dong, _ = pick_dong(mine, item.get("dong"))
-    return code, [r for r in mine if dong_name(r) == dong]
+    return code, [r for r in mine if dong_name(r) == dong], names, cands
+
+def resolve_name(it, names, cands):
+    """'아이파크'처럼 이름 일부나 다른 표기('범어SK뷰')로 넣었으면 실제로 고른 단지 이름으로 바꿔 저장 → 안내 한 줄(바꿀 게 없으면 "").
+    일부 이름 그대로 두면 목록·요약에 어느 단지인지 안 보이고, 나중에 같은 지역에 비슷한 이름이 늘면 다른 단지로 바뀐다."""
+    if it["apt"] in names: return ""
+    asked, it["apt"] = it["apt"], names[0]
+    others = [n for n, c in cands if c and n not in names][:3]
+    if not others: return f"실거래 자료에 적힌 이름 {it['apt']}로 등록했어요('{asked}'로 찾음)\n"
+    return (f"'{asked}'로 찾은 단지 중 거래가 가장 많은 {it['apt']}로 등록했어요"
+            f"(다른 후보: {', '.join(others)}. 다른 단지면 remove 하고 정확한 이름으로 다시 add 해 주세요)\n")
 
 def size_type(rows, size):
     """등록 면적에 맞는 실제 평형(analyze의 area_type, 84.97 → 84) 하나. ±3㎡ 안에서 가장 가까운 것, 같으면 거래 많은 것.
@@ -147,6 +162,12 @@ def jeonse_text(j):
     if not j.get("jeonse_median"): return " · 최근 6개월 이 평형 전세(월세 0) 신고 없음"
     return f' · 전세 {eok(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건)'
 
+def peak_skip_text(lone, wait):
+    """최고가에서 뺀 거래 안내를 괄호 하나로: '(앞뒤 시세보다 15% 넘게 비싼 1건, 뒤 거래로 확인 전인 튀는 최근 거래 1건 뺌)'."""
+    parts = ([f"앞뒤 시세보다 15% 넘게 비싼 {len(lone)}건"] if lone else []) + \
+            ([f"뒤 거래로 확인 전인 튀는 최근 거래 {len(wait)}건"] if wait else [])
+    return f"({', '.join(parts)} 뺌)" if parts else ""
+
 def summary_line(item, mine, jeonse=None):
     """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
     · 전세(jeonse = jeonse_block 결과, 없으면 생략)."""
@@ -161,8 +182,7 @@ def summary_line(item, mine, jeonse=None):
     gap = (ref / peak - 1) * 100
     return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
-            (f"(앞뒤 시세보다 15% 넘게 비싼 {len(lone)}건 뺌)" if lone else "") +
-            (f"(뒤 거래로 확인 전인 튀는 최근 거래 {len(wait)}건 뺌)" if wait else "") +
+            peak_skip_text(lone, wait) +
             f' · 마지막 거래 {deal_date(last)} {eok(deal_price(last))}'
             + ("(시세와 20% 넘게 차이 나는 특이 거래)" if is_unusual(deal_price(last), ref) else "") +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
@@ -221,10 +241,11 @@ def baseline(it):
     면적은 거래 있는 평형으로 맞춰 it["size"]를 바꿀 수 있다. 이름을 못 찾으면 SystemExit(등록 안 함)."""
     note = ""
     try:
-        rows = complex_rows(it)
+        _, rows, names, cands = complex_pick(it)
+        note = resolve_name(it, names, cands)
         size = snap_size(rows, it["size"])
         if size != it["size"]:
-            note = f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
+            note += f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
             it["size"] = size
         _, keys = check(it, set(), same_size(rows, size))
         st = load_state(); st[state_key(it)] = keys; save_state(st)

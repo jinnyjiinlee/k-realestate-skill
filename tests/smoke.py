@@ -863,16 +863,16 @@ check("R47 summary 마지막 거래가 특이면 표시", "특이 거래" in _s4
 _ex47 = lambda a: {"excluUseAr": a}
 check("R47 등록 면적 맞추기(±3 없고 ±5 안)", _wt.snap_size([_ex47("59.9")] * 3, 63) == 59 and _wt.snap_size([_ex47("59.9")], 60) == 60
       and _wt.snap_size([_ex47("84.9")], 63) == 63 and _wt.snap_size([], 63) == 63)
-_ocr47, _ost47, _ocf47 = _wt.complex_rows, _wt.STATE, _wt.CFG   # 면적을 맞춘 뒤 겹치면 '이미 감시 중'(R68: cmd_add 함수로 직접)
+_ocr47, _ost47, _ocf47 = _wt.complex_pick, _wt.STATE, _wt.CFG   # 면적을 맞춘 뒤 겹치면 '이미 감시 중'(R68: cmd_add 함수로 직접)
 with _tf.TemporaryDirectory() as _d47:
     _wt.STATE, _wt.CFG = pathlib.Path(_d47) / "s.json", pathlib.Path(_d47) / "w.json"
-    _wt.complex_rows = lambda it: [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
-                                    "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}]
+    _wt.complex_pick = lambda it: ("11440", [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
+                                    "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}], ["가"], [("가", 1)])
     _items47 = [{"area": "마포구", "apt": "가", "size": 59}]
     _o47 = io.StringIO()
     try:
         with contextlib.redirect_stdout(_o47): _rc47 = _wt.cmd_add(_items47, ["마포구", "가", "63"])
-    finally: _wt.complex_rows, _wt.STATE, _wt.CFG = _ocr47, _ost47, _ocf47
+    finally: _wt.complex_pick, _wt.STATE, _wt.CFG = _ocr47, _ost47, _ocf47
 check("R47 add 면적 맞춘 뒤 중복이면 추가 안 함", _rc47 == 0 and "이미 감시 중" in _o47.getvalue() and len(_items47) == 1)
 try: resolve_sgg("서울"); _m47 = ""
 except AmbiguousRegion as e: _m47 = str(e)
@@ -1165,5 +1165,16 @@ check("R72 종부세 1주택 14억(2027년분) 반영", "14억 이하면 안 내
 check("R72 일시적 2주택 조정지역 2년 반영", "2년 안에 팔아야" in _gl72)
 check("R72 loan_rules 세금 일정 노트", "14억" in budget.R.get("tax_note_2027", "") and "2년" in budget.R["tax_note_2027"])
 check("R72 갈아타기 가정에 일시적 2주택 기한", any("2년" in x and "3년" in x for x in budget.sale_plan(90000, 20000, 0)["assumptions"]))
+# R73 스크립트 정확성: 한글로 쓴 영문 브랜드(에스케이) · watch add 일부 이름은 실제 단지 이름으로 저장 · 최고가 제외 안내 괄호 하나
+check("R73 '범어SK뷰'로 '범어에스케이뷰' 찾기", _rt.name_key("범어SK뷰") == _rt.name_key("범어에스케이뷰")
+      and [n for n, c in _rt.match_complex([{"aptNm": "범어에스케이뷰"}, {"aptNm": "범어STX칸"}], "범어SK뷰")] == ["범어에스케이뷰"])
+_it73 = {"area": "강릉", "apt": "아이파크", "size": 84}
+_n73 = _wt.resolve_name(_it73, ["송정아이파크"], [("송정아이파크", 61), ("강릉오션시티아이파크", 2)])
+check("R73 watch add 일부 이름 → 실제 이름·다른 후보", _it73["apt"] == "송정아이파크" and "강릉오션시티아이파크" in _n73)
+_it73b = {"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}
+check("R73 정확한 이름이면 그대로", _wt.resolve_name(_it73b, ["마포래미안푸르지오"], [("마포래미안푸르지오", 9)]) == ""
+      and _it73b["apt"] == "마포래미안푸르지오")
+check("R73 최고가 제외 안내는 괄호 하나", _wt.peak_skip_text([1], [2]) == "(앞뒤 시세보다 15% 넘게 비싼 1건, 뒤 거래로 확인 전인 튀는 최근 거래 1건 뺌)"
+      and _wt.peak_skip_text([], []) == "" and ")(" not in _wt.summary_line({"area": "세종", "apt": "A", "size": 84}, _sj71))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

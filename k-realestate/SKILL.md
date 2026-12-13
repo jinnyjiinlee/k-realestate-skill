@@ -91,7 +91,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - spec JSON → `python3 report.py spec.json <출력.html>` → 브라우저로 연다. 형식 `templates/spec_example.json`. 후보의 `analysis`와 `budget`은 스크립트 결과를 손대지 말고 통째로 넣는다(최근 실거래 표·거래 끊김 안내·dsr_note·만기·감면·bank_note·토허 안내가 거기서 나온다)
    - 저장: 작업 폴더 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 크롬 headless `--print-to-pdf`
 7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 등록 뒤 새로 생긴 신고가·급매·특이(시세보다 20% 넘게 쌈)·직거래만 알림
-   - add는 이름을 바로 확인한다. 「등록하지 않았어요」+비슷한 이름이면 사용자에게 골라 달라고 하고, 「거래가 한 건도 없어요」면 analyze의 `areas`로 면적을 다시 확인
+   - add는 이름을 바로 확인한다. 「등록하지 않았어요」나 다른 이름으로 등록했다는 안내면 사용자에게 단지를 확인하고, 「거래가 한 건도 없어요」면 `areas`로 면적 확인
    - 목록 `watch.py list`, 해제 `watch.py remove <단지> [전용㎡]`(전용㎡ 빼면 그 단지 평형 전부)
    - 「내 관심 단지 요즘 어때」는 `watch.py summary`(단지마다 최근 시세·최고가 대비·마지막 거래·전세가율 한 줄, 알림 기준은 안 바뀜)
    - 「매일 알아서 봐 줘」는 README 「매일 자동으로 확인하기」의 crontab 한 줄을 안내(사용자가 직접 넣게)

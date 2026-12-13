@@ -230,7 +230,8 @@ def locate_complex(query_region, apt, probe_months=12):
 # 비교할 때만 한글 표기로 맞춘다(보여주는 이름은 원자료 그대로)
 BRAND_KO = (("IPARK", "아이파크"), ("I-PARK", "아이파크"), ("E-편한세상", "이편한세상"), ("E편한세상", "이편한세상"),
             ("SKVIEW", "SK뷰"), ("HILLSTATE", "힐스테이트"), ("PRUGIO", "푸르지오"), ("RAEMIAN", "래미안"),
-            ("LOTTECASTLE", "롯데캐슬"), ("THESHARP", "더샵"))
+            ("LOTTECASTLE", "롯데캐슬"), ("THESHARP", "더샵"),
+            ("에스케이", "SK"), ("엘에이치", "LH"), ("지에스", "GS"))   # '범어SK뷰'로 물어도 자료의 '범어에스케이뷰'를 찾게
 
 def name_key(s):
     """단지 이름 비교용: 띄어쓰기를 빼고 영문은 대문자로, 브랜드 영문 표기는 한글로('해운대 I PARK' → '해운대아이파크')."""
