@@ -1734,5 +1734,18 @@ with _tf.TemporaryDirectory() as _d114:
     _rc, _o = _run90(str(_root / "scripts" / "report.py"), str(_root / "templates" / "spec_example.json"), str(pathlib.Path(_d114) / "r.txt"))
     check("R114 report .txt → .html", _rc == 0 and (pathlib.Path(_d114) / "r.txt.html").exists() and ".html을 붙였어요" in _o)
 check("R114 --rate 30 받음", "0 <= a.rate <= 30" in (_root / "scripts" / "budget.py").read_text(encoding="utf-8"))
+# R116 코드 품질: 연월 표기·같은 단지 순수 전세 거르기·단지 번호 모음을 한 곳에서
+check("R116 ym_label", _rt.ym_label("202612") == "2026.12" == _rt.deal_ym({"dealYear": "2026", "dealMonth": "12"}))
+_r116 = [{"aptNm": "가", "umdNm": "갑동", "monthlyRent": "0", "aptSeq": "1-1", "excluUseAr": "84.9", "deposit": "50,000", "ym": "202612"},
+         {"aptNm": "가(토지임대부)", "umdNm": "갑동", "monthlyRent": "0", "aptSeq": "1-2", "excluUseAr": "84.1", "deposit": "40,000", "ym": "202612", "contractType": "갱신"},
+         {"aptNm": "가", "umdNm": "을동", "monthlyRent": "0", "excluUseAr": "84", "deposit": "1", "ym": "202612"},
+         {"aptNm": "가", "umdNm": "갑동", "monthlyRent": "50", "excluUseAr": "84", "deposit": "1", "ym": "202612"},
+         {"aptNm": "나", "umdNm": "갑동", "monthlyRent": "0", "aptSeq": "9", "excluUseAr": "84", "deposit": "1", "ym": "202612"}]
+check("R116 complex_seqs는 빈 번호 뺌", _an.complex_seqs(_r116) == {"1-1", "1-2", "9"})
+check("R116 pure_jeonse 이름·번호·동·월세0", _an.pure_jeonse(_r116, {"가"}, "갑동", {"1-2"}) == _r116[:2])
+check("R116 fresh_jeonse는 같은 평형 새 계약만", _an.fresh_jeonse(_r116, {"가"}, 84, "갑동", {"1-2"}) == _r116[:1])
+check("R116 84평 안내 평수 그대로", "(약 34평)" in _an.pyeong_big_hint("84평"))
+_a116 = (_root / "scripts" / "analyze.py").read_text(encoding="utf-8") + (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
+check("R116 단지 번호·연월 표기 중복 없음", _a116.count('r.get("aptSeq") for r in') == 1 and "[:4]}.{" not in _a116 and "3.3058 *" not in _a116)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

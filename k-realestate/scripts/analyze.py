@@ -5,7 +5,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 import collections, json, sys, statistics, datetime, re
 from common import usage, int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, AmbiguousRegion,
-                apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
+                apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
@@ -98,9 +98,9 @@ def volume_block(rows, ms, today=None):
     if out["last6m"] is None: return out   # 6개월 미만으로 모으면 6개월 거래 수를 모름
     pend = [m for m in pending_months(today) if m in ms]
     if pend:
-        out["pending_months"] = [f"{m[:4]}.{m[4:]}" for m in reversed(pend)]
-        out["settled"] = {"months": f"{ms[len(pend) + 5][:4]}.{ms[len(pend) + 5][4:]}~{ms[len(pend)][:4]}.{ms[len(pend)][4:]}"
-                          if len(ms) >= len(pend) + 6 else None, **six_vs_six(rows, ms, len(pend))}
+        k = len(pend)
+        out["pending_months"] = [ym_label(m) for m in reversed(pend)]
+        out["settled"] = {"months": f"{ym_label(ms[k + 5])}~{ym_label(ms[k])}" if len(ms) >= k + 6 else None, **six_vs_six(rows, ms, k)}
         span = out["settled"]["months"]
         out["note"] = (f"{'·'.join(out['pending_months'])} 거래는 아직 신고 기한(계약 후 30일) 안이라 더 늘 수 있어요"
                        + (f". 그래서 거래량 증감은 신고가 끝난 {span}끼리도 비교했어요" if out["settled"]["change_pct"] is not None else ""))
@@ -126,13 +126,21 @@ def region_block(all_rows, ms):
     if len(ratios) >= REGION_MIN_COMPLEXES: out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
     return out
 
+def complex_seqs(rows):
+    """거래들의 단지 번호(aptSeq) 모음. 전월세 자료에서 이름이 다르게 적힌 같은 단지를 잡을 때 쓴다."""
+    return {r.get("aptSeq") for r in rows if r.get("aptSeq")}
+
+def pure_jeonse(rent_rows, names, dong=None, seqs=()):
+    """같은 단지(이름이 names에 있거나 단지 번호가 seqs에 있음)·같은 동의 순수 전세(월세 0). 평형·계약 종류는 안 가린다."""
+    return [r for r in rent_rows if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
+            and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
+
 JEONSE_MIN_FRESH = 2   # 신규 전세가 이만큼은 있어야 신규만으로 중위를 낸다
 
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금(신규 계약 우선). 전월세 자료는 단지 이름이 매매와 다를 수 있어
     (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
-    same = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
-            and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
+    same = pure_jeonse(window(rent_rows, ms[:6]), names, dong, seqs)
     rs = [r for r in same if area_type(r) == area]
     # 갱신 계약은 5% 상한(계약갱신요구권)이라 지금 전세 시세보다 낮다(마포 84㎡ 신규 11억 vs 섞으면 10.5억).
     # 신규가 2건 이상이면 신규만, 아니면 전부 쓰고 갱신이 섞였다고 적는다
@@ -231,9 +239,7 @@ JEONSE_LINE_MONTHS = 12   # 리포트 그래프의 전세 선은 최근 12개월
 
 def fresh_jeonse(rent_rows, names, area, dong=None, seqs=()):
     """같은 단지·같은 평형 순수 전세(월세 0) 새 계약. 갱신 계약은 5% 상한이라 흐름 볼 때 뺀다."""
-    return [r for r in rent_rows if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
-            and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0
-            and area_type(r) == area and r.get("contractType") != "갱신"]
+    return [r for r in pure_jeonse(rent_rows, names, dong, seqs) if area_type(r) == area and r.get("contractType") != "갱신"]
 
 def jeonse_monthly(rows, ms):
     """fresh_jeonse 결과의 월별 중위 보증금(오래된 달 → 최근). 전월세를 받은 최근 12개월만 낸다(그 밖의 달을 n 0으로 적으면
@@ -249,9 +255,8 @@ def jeonse_trend(rows, ms12):
     old, new = window(rows, ms12[-3:]), window(rows, ms12[:3])
     if len(ms12) < 12 or len(old) < JEONSE_TREND_MIN or len(new) < JEONSE_TREND_MIN: return None
     a, b = med_won([to_num(r["deposit"]) for r in old]), med_won([to_num(r["deposit"]) for r in new])
-    d = lambda m: f"{m[:4]}.{m[4:]}"
     return {"from": a, "to": b, "change_pct": pct(b, a), "n_from": len(old), "n_to": len(new),
-            "from_months": f"{d(ms12[-1])}~{d(ms12[-3])}", "to_months": f"{d(ms12[2])}~{d(ms12[0])}"}
+            "from_months": f"{ym_label(ms12[-1])}~{ym_label(ms12[-3])}", "to_months": f"{ym_label(ms12[2])}~{ym_label(ms12[0])}"}
 
 def rent_rows(code):
     """최근 12개월 전월세 → (거래들, 못 받은 이유 또는 None). 전월세 API 미신청·접속 끊김이어도 매매 진단은 살린다."""
@@ -272,9 +277,9 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents, rent_err = rent_rows(code)
-    jeonse = jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
-                          {r.get("aptSeq") for r in mine if r.get("aptSeq")})
-    fresh = fresh_jeonse(rents, names, area, use_dong, {r.get("aptSeq") for r in mine if r.get("aptSeq")})
+    seqs = complex_seqs(mine)
+    jeonse = jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong, seqs)
+    fresh = fresh_jeonse(rents, names, area, use_dong, seqs)
     j_line = jeonse_monthly(fresh, ms)
     if sum(1 for m in j_line if m["median"]) >= 2: jeonse["monthly"] = j_line
     trend = jeonse_trend(fresh, months_back(JEONSE_LINE_MONTHS))
@@ -326,7 +331,7 @@ def pyeong_big_hint(raw):
     if not m: return ""
     n = float(m.group(1))
     if not 49 <= n <= 135 or pyeong_to_m2(n) <= 135: return ""
-    return f"{n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡인 아주 큰 집이에요. 전용 {n:g}㎡(약 {round(n / 3.3058 * 1.33)}평)를 말한 거면 '평'을 빼고 {n:g}만 넣어 주세요"
+    return f"{n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡인 아주 큰 집이에요. 전용 {n:g}㎡(약 {round(n / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE)}평)를 말한 거면 '평'을 빼고 {n:g}만 넣어 주세요"
 
 USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36]'
 

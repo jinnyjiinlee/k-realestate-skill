@@ -140,6 +140,10 @@ def months_back(n, today=None):
         y, m = (y - 1, 12) if m == 1 else (y, m - 1)
     return out
 
+def ym_label(ym):
+    """months_back의 '202612' → '2026.12'(deal_ym과 같은 꼴)."""
+    return f"{ym[:4]}.{ym[4:]}"
+
 def to_num(s):
     """API 숫자 글자(' 84.97', '12,500', 빈칸) → float. 빈 값은 0."""
     return float(str(s).replace(",", "").strip() or 0)

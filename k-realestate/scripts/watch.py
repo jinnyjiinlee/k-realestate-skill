@@ -11,7 +11,7 @@ import collections, difflib, json, sys, pathlib
 from common import usage
 from rt import (months_back, collect, match_complex, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block
+from analyze import pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -177,7 +177,7 @@ def jeonse_of(code, rows, mine, ref):
     try: rents = collect("rent", code, 6)
     except SystemExit: return None   # 전세만 빼고 매매 요약은 그대로 보여 준다
     return jeonse_block(rents, {apt_name(r) for r in rows}, area_type(mine[0]), ref, months_back(6),
-                        dong_name(rows[0]), {r.get("aptSeq") for r in rows if r.get("aptSeq")})
+                        dong_name(rows[0]), complex_seqs(rows))
 
 def jeonse_text(j):
     """전세 한 토막: ' · 전세 5.20억(전세가율 56.5%, 최근 6개월 4건)'. 이 평형 전세 신고가 없으면 그렇다고."""
@@ -295,7 +295,7 @@ def split_spaced(args):
     (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84)."""
     if len(args) > 3:
         two = find_sgg(f"{args[0]} {args[1]}")
-        if two and len(two) < len(find_sgg(args[0])) and len(args) >= 4:
+        if two and len(two) < len(find_sgg(args[0])):
             return [f"{args[0]} {args[1]}", " ".join(args[2:-1]), args[-1]]
     return [args[0], " ".join(args[1:-1]), args[-1]]
 
