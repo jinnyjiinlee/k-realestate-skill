@@ -1817,5 +1817,17 @@ check("R122 토허 대상 집(아파트 동 있는 연립·다세대)·4개월",
 check("R122 감시 알림은 물어볼 때 확인", "먼저 연락이 가는 게 아니라" in _s122 and "「다른 평형」은 고를 게 없다" in _s122)
 check("R122 토허·규제 질문 뒤엔 6번 지역부터", "6번 지역부터" in skill)
 
+# R123 리포트 디자인: 날짜 점 표기, 최고가는 한 건 거래라고, 긴 안내는 괄호 밖 문장마다 한 줄·날짜는 안 끊기게, 예시 spec 예산은 지금 budget 출력(빌릴 돈·기간 있음)
+import report as _rp123
+_spec123 = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_h123 = _rp123.render(_spec123)
+check("R123 날짜 점 표기", _rp123.date_dot("2026-12-13") == "2026.12.13" and "리포트 · 2026.12.13" in _h123 and "기준일 2026.12.13" in _h123)
+check("R123 최고가 칸은 최고 거래", "최고 거래 " in _h123)
+_t123 = "가는 안 됨. 예외: 유예(늦어도 입주. 이때 못 씀). 지정기간: 2026-12-31까지."
+check("R123 안내 문장 나누기(괄호 안은 그대로)", _rp123.sentences(_t123) == ["가는 안 됨.", "예외: 유예(늦어도 입주. 이때 못 씀).", "지정기간: 2026-12-31까지."]
+      and _rp123.note_lines(_t123).count('class="ln"') == 3 and '<span class="nw">2026-12-31</span>' in _rp123.note_lines(_t123)
+      and "안\u00a0됨." in _rp123.note_lines(_t123))
+check("R123 예시 spec 예산이 지금 출력 모양", {"borrow", "years", "acq_breakdown"} <= set(_spec123["budget"]) and "2억 빌릴 때" in _h123 and "30년" in _h123)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

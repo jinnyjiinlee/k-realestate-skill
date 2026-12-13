@@ -82,6 +82,10 @@ def jeonse_strip(jpts, ym, X, w, trend=None, h=56):
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 전세 새 계약 중위 추이">'
             f'<path class="jline" d="{"".join(solid)}"/><path class="jgap" d="{"".join(dashed)}"/><path class="jdot" d="{dots}"/></svg></div>')
 
+def date_dot(text):
+    """'2026-12-13' → '2026.12.13'(실거래 날짜와 같은 점 표기). 날짜 모양이 아니면 그대로."""
+    return re.sub(r"(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)", r"\1.\2.\3", str(text or ""))
+
 def ym_dot(text):
     """'한국은행 주담대 평균금리 202610' → '... 2026.10'(6자리 연월만 바꿔요)"""
     return re.sub(r"(?<!\d)(20\d\d)(0[1-9]|1[0-2])(?!\d)", r"\1.\2", text or "")
@@ -164,7 +168,7 @@ def candidate(c, rng=None):
   <div class="nums">
     <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
-    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
+    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
@@ -198,8 +202,23 @@ def budget_notes(b, over85=True):
              ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
               if b.get("acq_over_85_extra") and over85 else None),
              ("토지거래허가", b.get("land_permit"))]
-    li = "".join(f'<li><b>{k}</b><span>{E(v)}</span></li>' for k, v in items if v)
+    li = "".join(f'<li><b>{k}</b><span>{note_lines(v)}</span></li>' for k, v in items if v)
     return f'<ul class="bnotes">{li}</ul>' if li else ""
+
+def sentences(text):
+    """괄호 밖의 「. 」에서만 문장을 나눠요. 괄호 안(「…2년 거주. 이때 …」)은 한 문장으로 둬요."""
+    out, depth, start = [], 0, 0
+    for i, ch in enumerate(text):
+        depth += (ch in "(「") - (ch in ")」")
+        if ch == "." and depth == 0 and text[i + 1:i + 2] == " ":
+            out.append(text[start:i + 1].strip()); start = i + 1
+    return out + [text[start:].strip()] * bool(text[start:].strip())
+
+def note_lines(text):
+    """안내 문장을 한 줄에 한 문장씩(토허 안내처럼 긴 글이 한 덩어리로 안 보이게), 날짜는 줄바꿈 없이."""
+    keep = lambda t: re.sub(r"(20\d\d-\d\d-\d\d)", r'<span class="nw">\1</span>', E(t))
+    parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for t in sentences(str(text))]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
+    return keep(parts[0]) if len(parts) == 1 else "".join(f'<span class="ln">{keep(t)}</span>' for t in parts)
 
 def budget_block(b, over85=True):
     if not b: return ""
@@ -240,12 +259,12 @@ def render(spec):
     subs = "".join(f'<li><b>{E(s["name"])}</b><span>{E(s.get("note", ""))}</span></li>' for s in spec.get("subscription", []))
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
-<p class="eyebrow">K-부동산 매매 리포트 · {E(spec["date"])}</p><h1>{E(spec["title"])}</h1>
+<p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
 <section class="rec"><p class="eyebrow">결론</p><p class="pick">{E(rec.get("pick", ""))}</p><ol>{reasons}</ol>{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
-<footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(spec.get("rules_as_of", ""))}</span><br>
+<footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(date_dot(spec.get("rules_as_of", "")))}</span><br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 if __name__ == "__main__":

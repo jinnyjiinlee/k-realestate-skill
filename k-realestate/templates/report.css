@@ -31,7 +31,7 @@ td{padding:7px 4px;border-bottom:1px solid var(--line)}td:last-child{text-align:
 tr.bind td{font-weight:700}.deals td:nth-child(2),.deals td:nth-child(3){color:var(--sub);white-space:nowrap}.deals tr.direct td{color:var(--sub)}.deals{table-layout:fixed}.deals td:first-child{width:112px}.deals td:nth-child(2){width:60px}.deals td:nth-child(3){width:64px}
 tr.bind small{font-size:11px;font-weight:700;color:var(--accent);border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:6px}
 .nw{white-space:nowrap}.sep{font-style:normal}.foot{font-size:12.5px;color:var(--sub);margin:6px 0 0}
-.bnotes{list-style:none;padding:0;margin:18px 0 0;font-size:13.5px;line-height:1.6;color:var(--sub)}.bnotes li{display:grid;grid-template-columns:88px 1fr;column-gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}.bnotes b{color:var(--warn);font-weight:700;font-size:12.5px}
+.bnotes{list-style:none;padding:0;margin:18px 0 0;font-size:13.5px;line-height:1.6;color:var(--sub)}.bnotes li{display:grid;grid-template-columns:88px 1fr;column-gap:12px;padding:8px 0;border-bottom:1px dashed var(--line)}.bnotes b{color:var(--warn);font-weight:700;font-size:12.5px}.bnotes .ln{display:block}.bnotes .ln+.ln{margin-top:4px}
 .note{font-size:13.5px;color:var(--warn);margin:10px 0 0}.muted{color:var(--sub);font-size:13px}
 .todo{padding-left:20px;font-size:15px}.todo li{margin:4px 0}
 .plain{list-style:none;padding:0;margin:0;font-size:15px}.plain li{padding:9px 0;border-bottom:1px solid var(--line);line-height:1.55}.plain li b{margin-right:8px}.plain li span{color:var(--sub)}
