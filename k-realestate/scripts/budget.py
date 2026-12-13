@@ -165,7 +165,8 @@ def price_check(a, code):
            "acq_cost": acq["합계"], "acq_breakdown": acq, "acq_source": ACQ_SOURCE, "brokerage_cap": brokerage_fee(a.price),
            "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
            "shortfall": max(0, round(need - loan - a.cash)),
-           "borrow": round(borrow), "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
+           "borrow": round(borrow), "cash_used": round(need - borrow),   # 이 가격에서 내 현금으로 내는 돈(borrow와 더하면 집값+세금·복비)
+           "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
            "land_permit": R["land_permit_note"] if reg else None}
     if a.first and a.price <= RELIEF_PRICE_MAX:
         out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로, 지방교육세도 같은 비율만큼 줄여 계산했어요. "

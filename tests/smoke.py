@@ -2944,6 +2944,14 @@ try: resolve_sgg("중구 인천"); _rv265 = ""
 except AmbiguousRegion as e: _rv265 = str(e)
 check("R265 거꾸로 쓴 인천 옛 구", "제물포구" in _rv265 and "영종구" in _rv265 and "개편" in _rv265
       and [n for _, n in resolve_sgg("동구 인천")] == ["인천광역시 제물포구"])
+# R266 대화 품질: 예산 표의 「빌리는 돈 + 현금」이 집값+세금과 맞게(cash_used), cash_needed는 최소 현금
+for _c266 in (60000, 200000, 10000):
+    _a266 = types.SimpleNamespace(cash=_c266, income=15000, debt_yearly=600, region="11200", first=True, price=115500, rate=4.98, years=30,
+                                  sell_price=None, sell_loan=None)
+    _p266 = budget.price_check(_a266, "11200")
+    check(f"R266 borrow+cash_used = 집값+세금 (현금 {_c266})", _p266["borrow"] + _p266["cash_used"] == _p266["price"] + _p266["acq_cost"]
+          and _p266["cash_used"] >= _p266["cash_needed"])
+check("R266 SKILL 표 현금 줄은 cash_used", "현금 줄은 `cash_used`" in skill and "`cash_used`" in _readme)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
