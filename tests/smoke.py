@@ -2801,6 +2801,8 @@ check("R246 두 단지 not_found 안내", "한 번에 한 단지씩" in _nf246.g
 check("R246 모호 지역 시·도 붙이기 예", "시·도까지 붙여" in str(AmbiguousRegion("고성", [("48820", "경상남도 고성군"), ("51820", "강원특별자치도 고성군")]))
       and "'경상남도 고성군'" in str(AmbiguousRegion("고성", [("48820", "경상남도 고성군"), ("51820", "강원특별자치도 고성군")])))
 
+_sit247 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R247 청약 잔금대출 공고일 경과조치(10·15 전 공고는 예전 규정 가능)", "2025-10-15까지" in _sit247 and "중도금 대출 은행에 확인" in _sit247 and "https://www.fsc.go.kr/po020201/85466" in (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
