@@ -3124,5 +3124,11 @@ finally: _rt.collect = _oc285
 _sk285 = (_root / "SKILL.md").read_text(encoding="utf-8")
 check("R285 SKILL·README에 시·도 + 단지 사용법", "부산 엘시티" in _sk285 and "부산 엘시티" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 
+# R286 SKILL.md 다듬기: 수준 질문엔 「모르겠어요」 안 붙임, 오피스텔 첫 문장 예고 X, 생애최초 괄호 정리, 설명 길이
+check("R286 수준 질문엔 모르겠어요 안 붙임", "끝엔 항상 「모르겠어요」(1번은 빼고)" in skill)
+check("R286 오피스텔 첫 문장 결론", "「먼저 따져 볼 게 있어요」 같은 예고 X" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+check("R286 생애최초 괄호 한 문장", "`--first` 없는 금액 한 줄" in skill and "없는 값도 한 줄" not in skill)
+check("R286 description 1024자 안", len(skill.split("description: ", 1)[1].split("\n", 1)[0]) <= 1024)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
