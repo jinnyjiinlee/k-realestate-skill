@@ -2843,6 +2843,14 @@ check("R251 리포트에 저층 안내", "low_floor_note" in (_root / "scripts" 
 _lr252 = _j.loads((_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 check("R252 multi_home_note 만기연장 제한·출처", "2026-04-17" in _lr252["multi_home_note"] and "만기" in _lr252["multi_home_note"] and "https://www.fsc.go.kr/no010101/86606" in _lr252["sources"])
 check("R252 용어집 전입·처분 조건에 만기 연장", "2026-04-17부터 만기 때 연장" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+# R253 청약 해당지역 경쟁률은 해당지역 배정 물량 기준(청약홈 CMPET_RATE와 같게): 세종·인천처럼 해당지역 몫이 일부인 곳
+def _cr253(ty, sup, req, rate, sec="01"):
+    return {"HOUSE_TY": ty, "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": sec, "SUPLY_HSHLDCO": sup, "REQ_CNT": str(req), "CMPET_RATE": rate}
+_r253 = _sb.rank1_rates([_cr253("084.9442A", 114, 989, "14.54"), _cr253("084.9442A", 114, 639, "33.91", "02"),
+                         _cr253("084.8890B", 157, 10, "(△69)"), _cr253("059.1000C", 20, 0, "-")])
+check("R253 해당지역 경쟁률 = 청약홈 발표값", _r253 == {"84A": 14.54, "84B": 0.13, "59C": 0.0})
+check("R253 해당지역 공급은 배정 물량(전체 넘지 않음)", _sb.rank1_counts([_cr253("084.9442A", 114, 989, "14.54")])[1] == {"84A": 68.0}
+      and _sb.local_supply(5, 10, "0.1") == 10 and _sb.local_supply(7, 10, "(△ 3)") == 10)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

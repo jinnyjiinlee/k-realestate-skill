@@ -1,6 +1,6 @@
 """근처 청약: 최근·예정 분양(청약홈) + 1순위 경쟁률. usage: python3 subscription.py "성남" [--months 6]
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 성남시분당구처럼 붙여 써도 시군구로 맞춘다. 최근 공고부터 10곳까지 경쟁률을 붙인다.
-competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
+competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷해당지역 배정 세대수, 청약홈 발표값과 같음, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped, ro
 from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, guess_text, load_sgg, suggest_sgg
@@ -105,6 +105,16 @@ def ym_dash(ym):
     s = str(ym or "").strip()
     return f"{s[:4]}-{s[4:]}" if re.fullmatch(r"\d{6}", s) else (s or None)
 
+def local_supply(req, supply, rate):
+    """해당지역 1순위에 배정된 세대수. SUPLY_HSHLDCO는 주택형 전체 일반공급이라, 세종·인천·경기처럼 해당지역 몫이
+    일부(예: 50%)인 곳은 청약홈 해당지역 경쟁률이 신청÷전체공급보다 높다(세종 84A 989명: 전체 114세대면 8.68, 청약홈 14.54).
+    청약홈이 낸 CMPET_RATE에서 되짚는다: 숫자면 신청÷경쟁률, '(△478)'(미달 세대수)면 신청+478. 못 읽으면 전체 공급."""
+    t = str(rate or "").replace(",", "").strip()
+    m = re.fullmatch(r"\(?△\s*(\d+)\)?", t)
+    try: eff = req + int(m.group(1)) if m else (req / float(t) if req > 0 and float(t) > 0 else 0)
+    except ValueError: eff = 0
+    return float(min(round(eff), supply)) if eff >= 1 else supply
+
 def rank1_counts(rows):
     """주택형별 해당지역 1순위 (신청 수, 공급 세대수). 청약홈 CMPET_RATE의 '(△478)'은
     경쟁률이 아니라 미달 세대수라서 쓰지 않고, 기타지역 줄(해당지역에서 남은 물량 기준)도 섞지 않는다."""
@@ -113,7 +123,7 @@ def rank1_counts(rows):
         if str(r.get("SUBSCRPT_RANK_CODE")) != "1" or str(r.get("RESIDE_SECD", "01")).strip() != "01": continue
         try: q, s = float(str(r.get("REQ_CNT", "")).replace(",", "")), float(str(r.get("SUPLY_HSHLDCO") or 0).replace(",", ""))
         except ValueError: continue
-        per_ty[str(r["HOUSE_TY"]).strip()] = (q, s)
+        per_ty[str(r["HOUSE_TY"]).strip()] = (q, local_supply(q, s, r.get("CMPET_RATE")))
     req, sup = {}, {}
     for ty, (q, s) in per_ty.items():   # 짧은 이름(84A)이 겹치는 주택형은 신청·공급을 둘 다 더한다
         t = house_type(ty)
@@ -121,7 +131,7 @@ def rank1_counts(rows):
     return req, sup
 
 def rank1_rates(rows, counts=None):
-    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). counts(rank1_counts 결과)를 주면 다시 세지 않는다."""
+    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 해당지역 배정 세대수(1 미만이면 미달). counts(rank1_counts 결과)를 주면 다시 세지 않는다."""
     req, sup = counts or rank1_counts(rows)
     return {t: round(req[t] / sup[t], 2) for t in req if sup[t] > 0}
 
