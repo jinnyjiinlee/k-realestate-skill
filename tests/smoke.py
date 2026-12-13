@@ -2648,5 +2648,9 @@ _j229 = {"jeonse_median": 109150, "n": 2, "ratio_pct": 36.0, "basis_note": "새 
 check("R229 summary 전세 갱신 섞이면 표시", "갱신 계약 섞여" in _wt.jeonse_text(_j229)
       and "갱신" not in _wt.jeonse_text({**_j229, "basis_note": None}))
 
+_sit230 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R230 갭투자 표에 수도권 밖 줄·실거주 유예는 물을 때만", "수도권 밖)" in _sit230 and "갭투자 첫 답장에 먼저 넣지 않는다" in _sit230)
+check("R230 매수 시점 월세 비교는 말했을 때만·양쪽 한 문장", "짐작해 넣지 않는다" in _sit230 and "한 문장에 몰아 넣지 않는다" in _sit230)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
