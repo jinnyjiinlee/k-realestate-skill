@@ -236,5 +236,19 @@ check("R9 report 매도 현금으로 최대가", _r9["sale"]["cash_total"] == 64
 check("R9 갈아타기 문서 반영", "--sell-price" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text()
       and "--sell-price" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text())
 
+# R10: SKILL.md가 가리키는 파일·옵션이 실제로 있는지, 문장 규칙
+import re
+_root = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
+_refs = set(re.findall(r"(rules/[\w.]+|templates/[\w.]+)", skill))
+check("R10 SKILL이 가리키는 rules/templates 파일 존재", _refs and all((_root / r).exists() for r in _refs))
+_scripts = set(re.findall(r"python3 (\w+\.py)", skill))
+check("R10 SKILL이 가리키는 스크립트 존재", all((_root / "scripts" / s).exists() for s in _scripts))
+_bsrc = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
+check("R10 SKILL의 budget 옵션이 코드에 있음", all(f'"{o}"' in _bsrc for o in set(re.findall(r"(--[a-z][\w-]+)", skill.split("1. **예산**")[1].split("2. **후보")[0]))))
+check("R10 SKILL em dash 없음", "—" not in skill)
+check("R10 SKILL 월 상환→연 환산", "× 12" in skill)
+check("R10 SKILL 트리거 실사용 표현", all(w in skill.split("---")[1] for w in ("내 집 마련", "대출 얼마", "지금 사도", "청약")))
+check("R10 SKILL 해요체 면책", "투자 권유가 아닙니다" not in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
