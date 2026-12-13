@@ -58,5 +58,5 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:12.5px;color:
   h2,h3,caption,.cand header,.lead{break-after:avoid}}
 .cmp{margin-top:22px;table-layout:fixed;font-size:14.5px}.cmp th{font-size:13.5px;text-align:right;padding:6px 4px;border-bottom:1.5px solid var(--ink);line-height:1.4;vertical-align:bottom}.cmp th:first-child{width:30%}
 .cmp td{text-align:right;font-weight:600;white-space:nowrap}.cmp td:first-child{text-align:left;font-weight:400;color:var(--sub);white-space:normal}.cmp .verdict{display:inline-block;font-size:12.5px;padding:1px 9px;margin:0}
-@media (max-width:560px){.cmp{font-size:13px}.cmp th{font-size:12.5px}.cmp th:first-child{width:31%}.cmp td{white-space:normal}.cmp td:first-child{font-size:12.5px}.cmp .verdict{white-space:normal;max-width:100%;line-height:1.4;padding:2px 8px;border-radius:12px}}
+@media (max-width:560px){.cmp{font-size:13px}.cmp th{font-size:12.5px}.cmp th:first-child{width:31%}.cmp.n3 th:first-child{width:23%}.cmp td{white-space:normal}.cmp td:first-child{font-size:12.5px}.cmp .verdict{white-space:normal;max-width:100%;line-height:1.4;padding:2px 8px;border-radius:12px}}
 .cmp .sub{font-weight:400;color:var(--sub);font-size:.88em;white-space:nowrap}

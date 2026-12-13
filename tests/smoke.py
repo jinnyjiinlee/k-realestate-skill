@@ -2652,5 +2652,18 @@ _sit230 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R230 갭투자 표에 수도권 밖 줄·실거주 유예는 물을 때만", "수도권 밖)" in _sit230 and "갭투자 첫 답장에 먼저 넣지 않는다" in _sit230)
 check("R230 매수 시점 월세 비교는 말했을 때만·양쪽 한 문장", "짐작해 넣지 않는다" in _sit230 and "한 문장에 몰아 넣지 않는다" in _sit230)
 
+# R231 결정 리포트 디자인
+check("R231 거래 끊긴 단지는 「3건 미만」 경고를 겹쳐 띄우지 않음", _html.count("3건 미만이라") == 1)
+_m231 = _j.loads(_j.dumps(_spec)); _b231 = _m231["budget"]
+_b231.update(acq_relief_note="생애최초 감면은 200만 원 한도예요.", acq_over_85_extra=120); _m231["candidates"][0]["analysis"]["area_m2"] = 114
+_h231 = render(_m231)
+check("R231 같은 이름표(취득세 둘) 한 칸으로", _h231.count("<li><b>취득세</b>") == 1 and "농어촌특별세 120만" in _h231)
+_a231 = _m231["candidates"][1]["analysis"]; _a231["price"]["peak"] = 200000
+check("R231 가장 높은 달이 최고가에서 뺀 거래면 표시", "최고가에서 뺀 거래)" in render(_m231) and "최고가에서 뺀 거래)" not in _html)
+_m231b = _j.loads(_j.dumps(_spec)); _m231b["candidates"].append(_j.loads(_j.dumps(_spec["candidates"][0])))
+_h231b = render(_m231b)
+check("R231 비교표 3열 모바일 라벨폭·금액 안 끊김", '<table class="cmp n3">' in _h231b and '.cmp.n3 th:first-child' in _h231b
+      and '<td><span class="nw">25억 5,000만</span></td>' in _html and '<table class="cmp">' in _html)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

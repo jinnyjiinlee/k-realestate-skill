@@ -29,7 +29,7 @@ def last_ym(monthly):
 
 def price_cell(a):
     """비교표 시세 칸. 몇 달째 거래가 끊겼으면 그 시세가 언제 것인지 같이 보여요."""
-    v = eok(a["price"].get("recent_median"))
+    v = f'<span class="nw">{eok(a["price"].get("recent_median"))}</span>'   # 모바일 3열에서 「30억 / 3,500만」으로 갈라지지 않게
     if idle_months(a.get("monthly")) >= STALE_MONTHS:
         v += f' <span class="sub nw">({last_ym(a["monthly"])} 거래)</span>'
     return v
@@ -49,7 +49,7 @@ def pending_label(monthly, pending):
     if not want: return ""
     return f'<p class="pnote">옅은 칸({"·".join(want)})은 신고 기한(계약 후 30일) 안이라 거래가 더 들어올 수 있어요</p>'
 
-def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None, pending=None):
+def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None, pending=None, peak=None):
     """월별 중위가 선. 가로축은 조회 기간 전체(거래 없는 끝 달도 빈칸으로 보여요),
     거래 없는 달을 건너뛴 구간은 점선. pending(신고 기한 안인 달 목록)을 주면 그 달들을 옅은 칸으로. rng=(낮은값, 높은값)을 주면 후보끼리 같은 세로 눈금을 써요.
     jeonse(analyze jeonse.monthly)를 주면 아래에 같은 가로축의 전세 띠 그래프(회색, 자기 눈금)를 붙여요.
@@ -79,12 +79,14 @@ def spark(monthly, w=600, h=140, rng=None, jeonse=None, jtrend=None, pending=Non
     stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 마지막 점은 최근 시세가 아니에요</p>'
              if idle >= STALE_MONTHS else "")
     when = lambda v: ym(xs[ys.index(v)])
+    # 그 달 중위가가 최고가 계산에서 뺀 튀는 거래(꼭대기층 등)라면 숫자칸 「최고 거래」보다 커 보여서 이유를 붙여요
+    hi_note = ", 최고가에서 뺀 거래" if peak and hi > peak else ""
     sep = '<i class="sep"> · </i>'
     same = (f'{sep}<span class="nw">가격대가 달라 단지마다 눈금이 달라요</span>' if own
             else f'{sep}<span class="nw">후보끼리 같은 눈금</span>' if rng else "")
     scale = (f'<span class="yt">{eok(ghi)}</span><span class="yb">{eok(glo)}</span>' if rng else "")
     jstrip = jeonse_strip(jpts, ym, X, w, jtrend) if jpts else ""
-    return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span>{sep}'
+    return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)}{hi_note})</span>{sep}'
             f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
             f'{pending_band(monthly, pending, X, w, h)}<path class="grid" d="M0,8H{w}"/><path class="line" d="{solid}"/><path class="gap" d="{dashed}"/><path class="dot" d="{dots}"/></svg></div>{jstrip}'
@@ -159,7 +161,7 @@ def compare(cands):
     body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
     body += '<tr class="vd"><td>판단</td>' + "".join(
         f'<td><span class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
-    return f'<table class="cmp"><caption>한눈에 비교</caption><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>'
+    return f'<table class="cmp{" n3" if len(cands) >= 3 else ""}"><caption>한눈에 비교</caption><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 def basis(dates):
     """최근 시세 근거 거래 날짜들 → '2026.08~2026.11 중개 2건'"""
@@ -188,7 +190,9 @@ def candidate(c, rng=None):
     j, v, rg = a.get("jeonse") or {}, a.get("volume") or {}, a.get("region_trend") or {}
     checks = "".join(f'<li><span class="tag {TONE.get(k["result"], "")}">{E(k["result"])}</span>'
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
-    thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") else ""
+    stale = idle_months(a.get("monthly")) >= STALE_MONTHS
+    # 중개거래가 몇 달째 끊겼으면 그래프 밑 「N개월째 중개거래가 없어요」가 더 정확한 경고라 「3건 미만」은 겹쳐 띄우지 않아요
+    thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") and not stale else ""
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
     if a.get("area_note"): thin += f'<p class="note">{E(a["area_note"])}</p>'
@@ -200,13 +204,13 @@ def candidate(c, rng=None):
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
-    <div><span>{"마지막 시세" if idle_months(a.get("monthly")) >= STALE_MONTHS else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
+    <div><span>{"마지막 시세" if stale else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 <span class="nw">{eok(p.get("peak"))}</span> <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 <span class="nw">{eok(j["jeonse_median"])}</span> · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
-  {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"), pending=v.get("pending_months"))}
+  {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"), pending=v.get("pending_months"), peak=p.get("peak"))}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
@@ -250,7 +254,10 @@ def budget_notes(b, over85=True):
              ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
               if b.get("acq_over_85_extra") and over85 else None),
              ("토지거래허가", b.get("land_permit"))]
-    li = "".join(f'<li><b>{k}</b><span>{note_lines(v)}</span></li>' for k, v in items if v)
+    groups = {}   # 같은 이름표(취득세 감면 + 85㎡ 초과 농특세, 금리 둘)는 한 칸에 모아요. 이름표가 두 번 나란히 서지 않게
+    for k, v in items:
+        if v: groups.setdefault(k, []).append(str(v))
+    li = "".join(f'<li><b>{k}</b><span>{note_lines(vs)}</span></li>' for k, vs in groups.items())
     return f'<ul class="bnotes">{li}</ul>' if li else ""
 
 def sentences(text):
@@ -265,7 +272,8 @@ def sentences(text):
 def note_lines(text):
     """안내 문장을 한 줄에 한 문장씩(토허 안내처럼 긴 글이 한 덩어리로 안 보이게), 날짜는 줄바꿈 없이."""
     keep = lambda t: re.sub(r"(20\d\d)-(\d\d)-(\d\d)", r'<span class="nw">\1.\2.\3</span>', E(t))   # 리포트 날짜는 점 표기
-    parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for t in sentences(str(text))]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
+    texts = text if isinstance(text, list) else [str(text)]
+    parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for x in texts for t in sentences(x)]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
     return keep(parts[0]) if len(parts) == 1 else "".join(f'<span class="ln">{keep(t)}</span>' for t in parts)
 
 def budget_block(b, over85=True):
