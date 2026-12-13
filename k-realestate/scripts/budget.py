@@ -7,6 +7,7 @@ from common import SKILL_DIR, KoParser, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text())
+AGRI_RATE = 0.002   # 전용 85㎡ 초과 농어촌특별세(집값의 0.2%)
 
 def is_regulated(code): return code[:2] in R["regulated_codes_prefix"] or code in R["regulated_codes"]
 def is_capital(code): return code[:2] in R["capital_area_prefix"]
@@ -52,7 +53,7 @@ def acq_detail(price, area_over_85=False, first=False):
     누적값을 반올림해 차이로 나누므로 항목을 더하면 합계(=acq_cost)와 정확히 맞는다"""
     base = acq_tax_rate(price)
     acq, edu = price * base, price * base * 0.1
-    agri = price * 0.002 if area_over_85 else 0
+    agri = price * AGRI_RATE if area_over_85 else 0
     tax = acq + edu + agri
     relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and price <= 120000) else 0
     misc = max(price * 0.007, brokerage_fee(price))   # 15억 이상은 중개보수 상한(0.7%+부가세)만으로 0.7%를 넘는다
@@ -133,7 +134,7 @@ def report(a, region_name=""):
         need = a.price + acq["합계"]
         out.update({"price": a.price, "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
                     "acq_cost": acq["합계"], "acq_breakdown": acq,
-                    "acq_over_85_extra": round(a.price * 0.002), "cash_needed": max(0, round(need - loan)),
+                    "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
                     "shortfall": max(0, round(need - loan - a.cash)),
                     "monthly_payment": round(monthly_payment(min(loan, max(0, need - a.cash)), a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})

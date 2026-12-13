@@ -373,5 +373,29 @@ check("R19 SKILL 갈아타기 조건은 수도권·규제지역만", "지방 비
 check("R19 SKILL 답장 HTML 태그 금지", "HTML 태그를 쓰지 않는다" in skill)
 check("R19 용어 갭투자·중과", all(w in _gt for w in ("소유권 이전 조건부 전세대출", "매매가 - 전세가", "2주택이 되면 8%")))
 
+# R20 코드 품질: 날짜 도우미·빈 페이지 멈춤·기준 파일·연한 단계·평 환산
+_dd = {"dealYear": "2026", "dealMonth": "3", "dealDay": "7", "ym": "202603"}
+check("R20 거래 날짜 도우미", _rt.deal_ym(_dd) == "2026.03" and _rt.deal_date(_dd) == "2026.03.07" and _rt.deal_order(_dd) == ("202603", 7))
+_calls = []
+def _fake_page(url, params, cache_days=None):
+    _calls.append(params["pageNo"])
+    items = {"item": [{"aptNm": "가"}]} if params["pageNo"] == 1 else ""
+    return {"response": {"header": {}, "body": {"items": items, "totalCount": 5}}}
+_orig_cj = _rt.call_json; _rt.call_json = _fake_page
+try: _got = _rt.fetch("trade", "11440", "202601")
+finally: _rt.call_json = _orig_cj
+check("R20 빈 페이지면 멈춤(무한 호출 없음)", len(_got) == 1 and _calls == [1, 2])
+_orig_st = _wt.STATE
+with _tf.TemporaryDirectory() as _td:
+    _wt.STATE = pathlib.Path(_td) / "s.json"; _wt.STATE.write_text("{깨짐")
+    _ok_broken = _wt.load_state() == {}
+    _wt.save_state({_wt.state_key({"area": "마포구", "apt": "가", "size": 84.0}): ["k"]})
+    _ok_round = _wt.load_state() == {"마포구|가|84.0": ["k"]}
+_wt.STATE = _orig_st
+check("R20 watch 기준 파일 깨져도 빈 기준·저장 왕복", _ok_broken and _ok_round)
+check("R20 연한 단계", [_an.age_stage(_y - n) for n in (31, 30, 25, 24, 0)] == ["due", "due", "near", None, None] and _an.age_stage(None) is None)
+check("R20 34평 ↔ 전용 84㎡", 84 <= parse_area("34평") <= 85 and round(84.5 / _an.PYEONG_M2 * _an.SUPPLY_PER_EXCLUSIVE) == 34)
+check("R20 find 예산 거르기는 한 번 스캔", "any_price" not in (pathlib.Path(_fd.__file__).read_text()))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

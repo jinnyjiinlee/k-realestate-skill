@@ -107,6 +107,11 @@ def cache_days_for(ym):
 def apt_name(r): return str(r.get("aptNm", "")).strip()
 def dong_name(r): return str(r.get("umdNm", "")).strip()
 def is_direct(r): return str(r.get("dealingGbn", "")).strip() == "직거래"
+def deal_ym(r): return f'{r["dealYear"]}.{int(r["dealMonth"]):02d}'
+def deal_date(r): return f'{deal_ym(r)}.{int(r["dealDay"]):02d}'
+def deal_order(r):
+    """거래 날짜 정렬 키(오래된 것 → 최근)."""
+    return (r["ym"], int(r["dealDay"]))
 def sale_rows(rows):
     """해제(취소)된 거래(cdealType=O)를 뺀 매매."""
     return [r for r in rows if str(r.get("cdealType", "")).strip() != "O"]
@@ -123,8 +128,10 @@ def fetch(kind, sgg_code, ym):
         body = res["body"]
         got = body.get("items") or {}
         got = got.get("item", []) if isinstance(got, dict) else []
-        items += got if isinstance(got, list) else [got]
-        if len(items) >= int(body.get("totalCount", 0)): return items
+        got = got if isinstance(got, list) else [got]
+        items += got
+        # 빈 페이지가 오면 totalCount가 더 커도 멈춘다(같은 페이지를 끝없이 부르지 않게)
+        if not got or len(items) >= int(body.get("totalCount", 0)): return items
         page += 1
 
 def collect(kind, sgg_code, n_months):

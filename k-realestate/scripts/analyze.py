@@ -5,14 +5,21 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 import json, sys, statistics, datetime, re
 from common import int_opt
 from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
-                apt_name, dong_name, is_direct, sale_rows)
+                apt_name, dong_name, is_direct, sale_rows, deal_ym, deal_date, deal_order)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
+PYEONG_M2 = 3.3058        # 1평 = 3.3058㎡
+SUPPLY_PER_EXCLUSIVE = 1.33   # 공급면적 ≈ 전용 × 1.33 (34평형 ≈ 전용 84㎡)
 
 def med(xs): return statistics.median(xs) if xs else None
 def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
 def building_age(build_year): return datetime.date.today().year - int(build_year) if build_year else None
+
+def age_stage(build_year):
+    """재건축 연한 단계: 'due'(30년+) · 'near'(25년+) · None. analyze·find가 같은 기준을 쓴다."""
+    age = building_age(build_year)
+    return "due" if age and age >= REBUILD_AGE else "near" if age and age >= NEAR_AGE else None
 
 def pick_area(rows, want):
     by = {}
@@ -28,22 +35,23 @@ def window(rows, months):
     keep = set(months)
     return [r for r in rows if r["ym"] in keep]
 
-def newest(rows): return sorted(rows, key=lambda r: (r["ym"], int(r["dealDay"])), reverse=True)
+def newest(rows): return sorted(rows, key=deal_order, reverse=True)
 
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
     brk = [r for r in rows if not is_direct(r)]
     p = lambda rs: med([_num(r["dealAmount"]) for r in rs])
-    recent_rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
+    brk6 = window(brk, ms[:6])
+    recent_rows = newest(brk6)[:3] or newest(brk)[:3]
     recent = p(recent_rows)
     ago = p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))
     peak = max(brk, key=lambda r: _num(r["dealAmount"])) if brk else None
-    return {"recent_median": recent, "recent_basis": [f'{r["dealYear"]}.{int(r["dealMonth"]):02d}' for r in recent_rows],
-            "thin": len(window(brk, ms[:6])) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
+    return {"recent_median": recent, "recent_basis": [deal_ym(r) for r in recent_rows],
+            "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
             "peak": _num(peak["dealAmount"]) if peak else None,
-            "peak_when": f'{peak["dealYear"]}.{int(peak["dealMonth"]):02d}' if peak else None,
+            "peak_when": deal_ym(peak) if peak else None,
             "from_peak_pct": pct(recent, _num(peak["dealAmount"]) if peak else None),
-            "last_deals": [{"when": f'{r["dealYear"]}.{int(r["dealMonth"]):02d}.{int(r["dealDay"]):02d}',
+            "last_deals": [{"when": deal_date(r),
                             "price": _num(r["dealAmount"]), "floor": r.get("floor"),
                             "direct": is_direct(r)} for r in newest(rows)[:8]]}
 
@@ -77,10 +85,9 @@ REDEV_LINKS = {"11": "서울 정비사업 정보몽땅 https://cleanup.seoul.go.
                "26": "부산 정비사업 정보(공공데이터포털 3069406) https://www.data.go.kr/data/3069406/openapi.do"}
 
 def rebuild_block(build_year, code):
-    age = building_age(build_year)
-    flag = (f"재건축 연한 도래({REBUILD_AGE}년+)" if age and age >= REBUILD_AGE
-            else f"연한 임박({NEAR_AGE}년+)" if age and age >= NEAR_AGE else None)
-    return {"age": age, "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
+    stage = age_stage(build_year)
+    flag = {"due": f"재건축 연한 도래({REBUILD_AGE}년+)", "near": f"연한 임박({NEAR_AGE}년+)"}.get(stage)
+    return {"age": building_age(build_year), "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
 
 SUFFIX = re.compile(r"^\(?\d*\)?(단지|차)?$")
 
@@ -131,7 +138,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     price = price_block(mine_a, ms)
     rents = collect("rent", code, 6)
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong, "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
-            "area_m2": area, "pyeong_hint": round(area / 3.3058 * 1.33), "areas": [(a, len(r)) for a, r in areas[:6]],
+            "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for a, r in areas[:6]],
             "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
             "jeonse": jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong),
@@ -142,7 +149,7 @@ def parse_area(s):
     m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
     if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
-    v = round(v * 3.3058 / 1.33, 1) if m.group(2) in ("평", "평형") else v
+    v = round(v * PYEONG_M2 / SUPPLY_PER_EXCLUSIVE, 1) if m.group(2) in ("평", "평형") else v
     if not 10 <= v <= 300: raise SystemExit(f"전용면적 '{s}'가 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
     return v
 
