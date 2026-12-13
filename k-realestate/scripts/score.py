@@ -83,11 +83,27 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
     acc_m, minor_cap = account_months(account_since, birth, on)
     acc = account_score(acc_m)
     dep = dependents_score(dependents)
-    sp_raw = min(3, account_score(months_between(spouse_since, on) // 2)) if spouse_since else 0   # 배우자 가입기간의 50%로 센 점수, 3점까지
-    acc_total = min(17, acc + sp_raw)
-    sp = acc_total - acc        # 실제로 더해진 배우자 점수
-    sp_cut = sp_raw - sp        # 본인 통장이 이미 17점 가까우면 배우자 점수가 다 못 들어간다
+    acc_total, sp, sp_cut = with_spouse(acc, spouse_since, on)
     total = h_score + dep + acc_total
+    notes += score_notes(birth, account_since, acc_m, minor_cap, spouse_since, sp_cut, on)
+    summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dep} + 청약통장 {acc_total})"
+    return {"as_of": on.isoformat(), "total": total, "max": 84, "summary": summary,
+            "items": {"무주택기간": {"score": h_score, "max": 32, "start": start.isoformat() if h_years is not None else None, "years": h_years},
+                      "부양가족": {"score": dep, "max": 35, "count": dependents},
+                      "청약통장": {"score": acc_total, "max": 17, "months": acc_m, "own": acc, "spouse_bonus": sp}},
+            "notes": notes, "source": SOURCE + (", " + MINOR_SOURCE if minor_cap else "")}
+
+def with_spouse(acc, spouse_since, on):
+    """본인 통장 점수에 배우자 점수(가입기간의 50%로 센 점수, 3점까지)를 더함 → (합계 17점까지, 실제로 더한 배우자 점수,
+    17점에 막혀 못 더한 배우자 점수). 본인 통장이 이미 17점 가까우면 배우자 점수가 다 못 들어간다."""
+    sp_raw = min(3, account_score(months_between(spouse_since, on) // 2)) if spouse_since else 0
+    acc_total = min(17, acc + sp_raw)
+    sp = acc_total - acc
+    return acc_total, sp, sp_raw - sp
+
+def score_notes(birth, account_since, acc_m, minor_cap, spouse_since, sp_cut, on):
+    """가점 아래 붙는 안내: 미성년·부양가족 범위·미성년 가입기간·배우자 점수·년-월 입력·공고일 기준."""
+    notes = []
     if add_years(birth, 19) > on:   # 주택공급에 관한 규칙 제4조: 미성년자는 자녀를 키우거나 형제자매를 부양하는 세대주만 신청
         notes.append("모집공고일에 만 19세가 안 돼요. 미성년자는 자녀를 키우거나 부모가 안 계셔서 형제자매를 부양하는 세대주일 때만 청약할 수 있어요")
     notes.append("부양가족은 같은 주민등록표의 배우자·미혼 자녀, 3년 넘게 같이 올라 있는 부모(부모 중 한 분이라도 집이 있으면 제외)예요. 본인은 세지 않아요")
@@ -97,12 +113,15 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
                                   + (f". 다만 본인과 합쳐 17점까지라 배우자 점수 중 {sp_cut}점은 더해지지 않았어요" if sp_cut else ""))
     if any(x.day == 1 for x in (birth, account_since)): notes.append("날짜를 1990-03처럼 년-월까지만 넣었다면 그 달 1일로 셌어요. 기간 경계에 걸리면 정확한 날짜로 다시 계산하세요")
     notes.append("모집공고일 기준이라 공고일을 --date로 넣으면 그날 점수가 나와요. 최종 확인은 청약홈 가점 계산기로 하세요")
-    summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dep} + 청약통장 {acc_total})"
-    return {"as_of": on.isoformat(), "total": total, "max": 84, "summary": summary,
-            "items": {"무주택기간": {"score": h_score, "max": 32, "start": start.isoformat() if h_years is not None else None, "years": h_years},
-                      "부양가족": {"score": dep, "max": 35, "count": dependents},
-                      "청약통장": {"score": acc_total, "max": 17, "months": acc_m, "own": acc, "spouse_bonus": sp}},
-            "notes": notes, "source": SOURCE + (", " + MINOR_SOURCE if minor_cap else "")}
+    return notes
+
+def check_dates(p, a, on):
+    """입력 날짜가 기준일보다 뒤거나 생년월보다 앞이면 그 옵션 이름과 함께 멈춘다."""
+    for name, d in (("--birth", a.birth), ("--account-since", a.account_since), ("--married", a.married),
+                    ("--homeless-since", a.homeless_since), ("--spouse-account-since", a.spouse_account_since)):
+        if d and d > on: p.error(f"argument {name}: 기준일({on.isoformat()})보다 뒤 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
+    for name, d in (("--married", a.married), ("--account-since", a.account_since), ("--homeless-since", a.homeless_since)):
+        if d and d < a.birth.replace(day=1): p.error(f"argument {name}: 생년월({a.birth.isoformat()[:7]})보다 앞 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
 
 def main():
     p = KoParser(description="청약 가점 계산(민영주택 일반공급 가점제, 84점 만점)", example=EXAMPLE)
@@ -118,11 +137,7 @@ def main():
     on = a.date or datetime.date.today()
     if a.dependents < 0: p.error("argument --dependents: 0명 이상으로 넣어 주세요")
     if a.dependents > 20: p.error(f"argument --dependents: {a.dependents}명이 맞나요? 부양가족은 본인을 뺀 사람 수로 0~20명 사이로 넣어 주세요")
-    for name, d in (("--birth", a.birth), ("--account-since", a.account_since), ("--married", a.married),
-                    ("--homeless-since", a.homeless_since), ("--spouse-account-since", a.spouse_account_since)):
-        if d and d > on: p.error(f"argument {name}: 기준일({on.isoformat()})보다 뒤 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
-    for name, d in (("--married", a.married), ("--account-since", a.account_since), ("--homeless-since", a.homeless_since)):
-        if d and d < a.birth.replace(day=1): p.error(f"argument {name}: 생년월({a.birth.isoformat()[:7]})보다 앞 날짜예요({d.isoformat()}). 날짜를 확인해 주세요")
+    check_dates(p, a, on)
     print(json.dumps(calc(a.birth, a.dependents, a.account_since, a.married, a.homeless_since,
                           a.spouse_account_since, a.own_home, on), ensure_ascii=False, indent=1))
 

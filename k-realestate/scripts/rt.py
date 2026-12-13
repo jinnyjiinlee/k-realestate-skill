@@ -280,6 +280,31 @@ def is_unusual(price, ref):
 
 PEAK_LONE_GAP = 0.15   # 둘레 시세보다 15% 넘게 비싸면 혼자 튄 거래로 본다(같은 단지 층 차이는 보통 10% 안)
 
+def _prices_near(srt, i, months):
+    """srt[i] 앞뒤 months개월 안 다른 거래 금액들."""
+    m = month_index(srt[i])
+    return [deal_price(x) for j, x in enumerate(srt) if j != i and abs(month_index(x) - m) <= months]
+
+def _prices_after(srt, i, months):
+    """srt[i] 뒤(날짜순) months개월 안 거래 금액들."""
+    m = month_index(srt[i])
+    return [deal_price(x) for x in srt[i + 1:] if month_index(x) - m <= months]
+
+def _peak_verdict(srt, i):
+    """날짜순 거래 srt의 i번째가 최고가 후보인가 → "keep"(후보) · "skip"(혼자 튄 거래) · "pending"(확인 대기). 기준은 peak_deal."""
+    p, around, after = deal_price(srt[i]), _prices_near(srt, i, 3), _prices_after(srt, i, 3)
+    if len(after) >= 3:
+        lone = (len(around) >= 4 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
+                and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
+        return "skip" if lone else "keep"
+    # 앞뒤 3개월 거래가 3건 미만이면 6개월로 넓혀 본다(서귀포 동호아트리움 84㎡ 2025-08 7층 4.3억: 둘레 2건뿐이라
+    # 최고가로 남아 「최고가 대비 -18.6%」인데, 같은 거래가 최근 거래 목록에선 「특이」로 찍혔음)
+    ctx = around if len(around) >= 3 else _prices_near(srt, i, 6)
+    if len(ctx) < 3 or p <= statistics.median(ctx) * (1 + UNUSUAL_GAP): return "keep"
+    # 뒤 6개월 거래(2건+)가 이미 훨씬 싸면 확인 대기가 아니라 혼자 튄 거래
+    later = _prices_after(srt, i, 6)
+    return "skip" if len(later) >= 2 and p > statistics.median(later) * (1 + PEAK_LONE_GAP) else "pending"
+
 def peak_deal(brk):
     """중개거래에서 최고가 거래 → (거래, 뺀 거래들, 확인 대기로 뺀 거래들). 앞뒤 3개월 다른 거래(4건+)의 중위보다도,
     그 뒤 3개월 거래(3건+)의 중위보다도 15% 넘게 비싼 거래(꼭대기층·특수 평면 등)는 빼고 고른다. 빼지 않으면 시세가
@@ -288,25 +313,9 @@ def peak_deal(brk):
     마지막 거래처럼 뒤 거래가 적어 판단이 안 되면, 앞뒤 3개월 거래(3건+) 중위보다 20%(특이 거래 기준) 넘게 비쌀 때만
     「확인 대기」로 뺀다(세종 한뜰마을6단지 84㎡ 2026-11 32층 11.1억: 시세 8.9억인데 「최고가 대비 -19.8%」로 보였음)."""
     srt = sorted(brk, key=deal_order)
-    keep, skipped, pending = [], [], []
-    for i, r in enumerate(srt):
-        p, m = deal_price(r), month_index(r)
-        around = [deal_price(x) for j, x in enumerate(srt) if j != i and abs(month_index(x) - m) <= 3]
-        after = [deal_price(x) for x in srt[i + 1:] if month_index(x) - m <= 3]
-        if len(after) >= 3:
-            lone = (len(around) >= 4 and p > statistics.median(around) * (1 + PEAK_LONE_GAP)
-                    and p > statistics.median(after) * (1 + PEAK_LONE_GAP))
-            (skipped if lone else keep).append(r)
-        else:
-            # 앞뒤 3개월 거래가 3건 미만이면 6개월로 넓혀 본다(서귀포 동호아트리움 84㎡ 2025-08 7층 4.3억: 둘레 2건뿐이라
-            # 최고가로 남아 「최고가 대비 -18.6%」인데, 같은 거래가 최근 거래 목록에선 「특이」로 찍혔음)
-            ctx = around if len(around) >= 3 else [deal_price(x) for j, x in enumerate(srt) if j != i and abs(month_index(x) - m) <= 6]
-            if len(ctx) >= 3 and p > statistics.median(ctx) * (1 + UNUSUAL_GAP):
-                # 뒤 6개월 거래(2건+)가 이미 훨씬 싸면 확인 대기가 아니라 혼자 튄 거래
-                later = [deal_price(x) for x in srt[i + 1:] if month_index(x) - m <= 6]
-                lone = len(later) >= 2 and p > statistics.median(later) * (1 + PEAK_LONE_GAP)
-                (skipped if lone else pending).append(r)
-            else: keep.append(r)
+    sort = {"keep": [], "skip": [], "pending": []}
+    for i, r in enumerate(srt): sort[_peak_verdict(srt, i)].append(r)
+    keep, skipped, pending = sort["keep"], sort["skip"], sort["pending"]
     # 같은 최고가가 여러 번이면 가장 최근 거래(「2026.07 최고가」보다 「12월에 다시 그 값」이 지금 상황에 맞다)
     top = max(keep, key=lambda r: (deal_price(r), deal_order(r))) if keep else None
     # 뺀 거래 중 남은 최고가보다 싼 것은 돌려주지 않는다: 빼지 않았어도 최고가가 아니었다. analyze·watch summary가
@@ -354,6 +363,16 @@ PROVINCE_MAX = 30          # 시·도 통째로 훑는 건 시군구 30곳까지
 PROVINCE_PROBE_MONTHS = 6  # 시·도 안에서 단지 찾을 때 보는 기간(find와 같아서 받은 자료를 같이 쓴다)
 PROVINCE_RETRY_MONTHS = 12 # 6개월에 한 건도 없으면(거래 드문 단지) 한 번만 더 넓혀 본다. 달마다 받아 두니 앞 6개월은 다시 안 부른다
 
+def _province_scan(hits, apt):
+    """시·도 안 시군구들에서 단지 거래 수 → ([(건수, 코드, 이름)] 많은 순, 본 개월 수). 6개월에 없으면 12개월로 한 번 더."""
+    for months in (PROVINCE_PROBE_MONTHS, PROVINCE_RETRY_MONTHS):
+        if months > PROVINCE_PROBE_MONTHS:
+            print(f"최근 {PROVINCE_PROBE_MONTHS}개월엔 '{apt}' 거래가 없어서 {months}개월로 넓혀 한 번 더 찾아요"
+                  f"(API {len(hits) * (months - PROVINCE_PROBE_MONTHS)}번 더)", file=sys.stderr)
+        found = [(k, c, n) for c, n in hits for k in [complex_count(c, apt, months)] if k]
+        if found: break
+    return sorted(found, key=lambda x: -x[0]), months
+
 def province_locate(prov, apt, said=None):
     """'부산 엘시티'처럼 시·도 이름만 넣었을 때 그 안 시군구를 훑어 단지가 거래된 구 하나 → (코드, 이름).
     여러 구에 있거나 못 찾거나 너무 넓으면(경기) AmbiguousRegion으로 구를 골라 달라고 한다."""
@@ -368,16 +387,7 @@ def province_locate(prov, apt, said=None):
     print(f"{prov} {len(hits)}개 시·군·구에서 '{apt}'{josa(apt, '을', '를')} 찾아요. 처음 한 번은 실거래 API를 {calls}번까지 불러요"
           + ("(1~2분 걸릴 수 있어요)" if calls >= 60 else ""), file=sys.stderr)
     ex = lambda n: f"{(said or prov).strip()} {short(n)}"   # 예시는 사용자가 쓴 시·도 이름에 구를 붙여서('부산 동래구')
-    for months in (PROVINCE_PROBE_MONTHS, PROVINCE_RETRY_MONTHS):
-        if months > PROVINCE_PROBE_MONTHS:
-            print(f"최근 {PROVINCE_PROBE_MONTHS}개월엔 '{apt}' 거래가 없어서 {months}개월로 넓혀 한 번 더 찾아요"
-                  f"(API {len(hits) * (months - PROVINCE_PROBE_MONTHS)}번 더)", file=sys.stderr)
-        found = []
-        for c, n in hits:
-            k = sum(x for _, x in match_complex(collect("trade", c, months), apt))
-            if k: found.append((k, c, n))
-        if found: break
-    found.sort(key=lambda x: -x[0])
+    found, months = _province_scan(hits, apt)
     if len(found) == 1:
         print(f"참고: {prov} 안에서 '{apt}' 거래는 {short(found[0][2])}에만 있어서 거기서 봐요"
               + (f"(최근 {months}개월 {found[0][0]}건, 거래가 드문 단지예요)" if months > PROVINCE_PROBE_MONTHS else ""), file=sys.stderr)
@@ -399,7 +409,11 @@ def locate_complex(query_region, apt, probe_months=12):
         if not prov: raise
         return province_locate(prov, apt, query_region)
     if len(hits) == 1: return hits[0]
-    return max(hits, key=lambda h: sum(c for _, c in match_complex(collect("trade", h[0], probe_months), apt)))
+    return max(hits, key=lambda h: complex_count(h[0], apt, probe_months))
+
+def complex_count(code, apt, months):
+    """그 시군구에서 최근 months개월 이름이 apt에 맞는 단지들의 매매 거래 수(구 고르기용)."""
+    return sum(k for _, k in match_complex(collect("trade", code, months), apt))
 
 # 실거래 자료는 같은 브랜드를 영문·한글로 섞어 쓴다('해운대 I PARK', '센텀SKVIEW아파트', 'e편한세상').
 # 비교할 때만 한글 표기로 맞춘다(보여주는 이름은 원자료 그대로)

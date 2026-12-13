@@ -3315,6 +3315,27 @@ _sit307 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R307 첫 줄 「답장」「조회」 예고 금지", "(첫 줄에 「답장」「조회」 말 X)" in skill)
 check("R307 동네 흐름 「구 전체」는 첫 문장에 한 번", "동탄구 전체(모든 평형)는" in _sit307 and "표 아래 글머리로 또 쓰지 않는다" in _sit307)
 
+# R308 코드 품질: peak_deal 거래별 판정을 _peak_verdict로, 시·도 훑기 _province_scan·단지 거래 수 complex_count 하나로, score 배우자 점수·안내·날짜 검사 분리
+import score as _sc308
+def _d308(ym, day, price): return {"dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": str(day), "ym": ym, "dealAmount": str(price)}
+_srt308 = sorted([_d308(f"2025{m:02d}", 5, 60000) for m in range(1, 9)] + [_d308("202504", 9, 80000)], key=_rt.deal_order)
+check("R308 _peak_verdict 혼자 튄 거래 skip·나머지 keep", [_rt._peak_verdict(_srt308, i) for i in range(len(_srt308))].count("skip") == 1
+      and _rt.peak_deal(_srt308)[0]["dealAmount"] == "60000")
+_srt308b = sorted([_d308("202510", d, 60000) for d in (1, 2, 3)] + [_d308("202511", 9, 80000)], key=_rt.deal_order)
+check("R308 마지막 튄 거래는 확인 대기(pending)", _rt._peak_verdict(_srt308b, 3) == "pending" and len(_rt.peak_deal(_srt308b)[2]) == 1)
+_oc308 = _rt.collect
+_rt.collect = lambda kind, code, n: [{"aptNm": "래미안", "umdNm": "아현동"}] * (3 if code == "B" else 1)
+try:
+    with contextlib.redirect_stderr(io.StringIO()):
+        _f308 = _rt._province_scan([("A", "가 A구"), ("B", "가 B구")], "래미안")
+        _rt.collect = lambda kind, code, n: [{"aptNm": "래미안", "umdNm": "아현동"}] * (2 if code == "A" and n == 12 else 0)
+        _g308 = _rt._province_scan([("A", "가 A구"), ("B", "가 B구")], "래미안")
+finally: _rt.collect = _oc308
+check("R308 _province_scan 많은 순·6개월 없으면 12개월", _f308 == ([(3, "B", "가 B구"), (1, "A", "가 A구")], 6) and _g308 == ([(2, "A", "가 A구")], 12))
+_on308 = _sc308.datetime.date(2026, 12, 14)
+check("R308 with_spouse 17점 막힘·배우자 3점", _sc308.with_spouse(16, _sc308.datetime.date(2010, 1, 1), _on308) == (17, 1, 2)
+      and _sc308.with_spouse(5, None, _on308) == (5, 0, 0))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
