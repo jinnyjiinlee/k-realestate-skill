@@ -2498,8 +2498,12 @@ for _args, _want in ((("rates.py", "--fx", "gbp"), "모르는 통화"), (("rates
     _r = _run(*_args); check(f"R177 rates 오류 안내: {' '.join(_args[1:])}", _r.returncode != 0 and _want in _r.stderr)
 check("R177 rates --help에 --fx", "--fx usd" in _run("rates.py", "--help").stdout)
 _sit177 = open("k-realestate/rules/situations.md", encoding="utf-8").read()
-check("R177 외화는 rates --fx로(SKILL·situations·README)", "환율 짐작 X" in skill and "rates.py --fx" in _sit177 and "converted.man_won" in _sit177
+check("R177 외화는 rates --fx로(SKILL·situations·README)", "`rates.py --fx`" in skill and "rates.py --fx" in _sit177 and "converted.man_won" in _sit177
       and "rates.py --fx usd --amount" in open("README.md", encoding="utf-8").read())
+
+# R178: SKILL.md 다듬기 - 외화는 SKILL에서 바로 rates --fx로, 영어 답장엔 만 원 X, 특약 트리거
+check("R178 SKILL 트리거 특약·중복 청약 경쟁률 뺌", "특약 뭐 넣어" in _desc and '"청약 경쟁률"' not in _desc and "청약 경쟁률" in _desc)
+check("R178 영어 답장엔 만 원 대신 ₩M·₩B", "영어 답장엔 「만 원」을 쓰지 않고 ₩M·₩B로" in _sit177)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
