@@ -87,5 +87,22 @@ check("SKILL 가계약 경로", "어느 단지·얼마에 계약" in skill)
 check("SKILL 트리거 가계약", "가계약" in skill.split("---")[1])
 check("SKILL 은행 사전심사", "은행 사전심사가 최종" in skill)
 
+# R3: 결정 리포트 렌더(예시 spec·빈 값·음수)
+import json as _j
+from report import render, eok, basis
+_root = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
+_spec = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_html = render(_spec)
+check("리포트 None 노출 없음", "None" not in _html)
+check("리포트 해요체 꼬리말", "아닙니다" not in _html and "투자 권유가 아니에요" in _html)
+check("리포트 적용 한도 표시", "<tr class=bind>" in _html)
+check("리포트 거래공백 점선", 'class="gap"' in _html and "점선은" in _html)
+check("eok 음수", eok(-5000) == "-5,000만" and eok(-15000) == "-1억 5,000만" and eok(153800) == "15억 3,800만")
+check("시세 근거 구간", basis(["2026.11", "2026.08"]).startswith("2026.08~2026.11"))
+_m = _j.loads(_j.dumps(_spec)); _b = _m["budget"]; _b.update(monthly_payment=None, rate_pct=None, shortfall=0); _b.pop("limits")
+_c = _m["candidates"][0]; _c["analysis"].pop("jeonse"); _c["analysis"]["monthly"] = []; _c["checks"] = []
+_h2 = render(_m)
+check("리포트 빈 값 안전", "None" not in _h2 and "금리 정보 없음" in _h2 and "그래프를 그리지 않았어요" in _h2)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -3,64 +3,86 @@ usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib
 
 def eok(man):
+    """만원 → '15억 3,800만'. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""
     if man is None: return "-"
-    e, r = divmod(int(round(man)), 10000)
+    n = int(round(man))
+    if n < 0: return "-" + eok(-n)
+    e, r = divmod(n, 10000)
     return f"{e}억 {r:,}만" if e and r else (f"{e}억" if e else f"{r:,}만")
 
 def sgn(v, unit="%"):
     if v is None: return "-"
     return f"{'+' if v > 0 else ''}{v}{unit}"
 
-def spark(monthly, w=520, h=120):
-    pts = [(i, m["median"]) for i, m in enumerate(monthly) if m["median"]]
+def spark(monthly, w=600, h=140):
+    """월별 중위가 선. 거래 없는 달을 건너뛴 구간은 점선으로 그려 추세로 오해하지 않게 해요.
+    글자는 SVG 밖 HTML에 둬서 화면 폭과 상관없이 같은 크기로 보여요."""
+    pts = [(i, m["median"]) for i, m in enumerate(monthly) if m.get("median")]
     if len(pts) < 2: return '<p class="muted">거래가 적어 그래프를 그리지 않았어요</p>'
     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
     lo, hi = min(ys), max(ys); span = (hi - lo) or 1
-    X = lambda i: 8 + (i - xs[0]) / ((xs[-1] - xs[0]) or 1) * (w - 16)
-    Y = lambda v: h - 14 - (v - lo) / span * (h - 34)
-    path = " ".join(f"{'M' if k == 0 else 'L'}{X(i):.1f},{Y(v):.1f}" for k, (i, v) in enumerate(pts))
-    dots = "".join(f'<circle cx="{X(i):.1f}" cy="{Y(v):.1f}" r="2.2"/>' for i, v in pts)
-    first, last = monthly[xs[0]]["ym"], monthly[xs[-1]]["ym"]
-    return (f'<svg viewBox="0 0 {w} {h}" class="spark"><path d="{path}"/>{dots}'
-            f'<text x="8" y="{h-1}">{first[:4]}.{first[4:]}</text><text x="{w-8}" y="{h-1}" text-anchor="end">{last[:4]}.{last[4:]}</text>'
-            f'<text x="{w-8}" y="12" text-anchor="end">월별 중위가 · 가장 높은 달 {eok(hi)}</text></svg>')
+    X = lambda i: 6 + (i - xs[0]) / ((xs[-1] - xs[0]) or 1) * (w - 12)
+    Y = lambda v: h - 8 - (v - lo) / span * (h - 16)
+    solid, dashed = [], []
+    for (i0, v0), (i1, v1) in zip(pts, pts[1:]):
+        (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
+    dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in pts)
+    ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
+    gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed else ""
+    return (f'<figure class="spark"><figcaption><b>월별 중위가</b><span>가장 높은 달 {eok(hi)} · 가장 낮은 달 {eok(lo)}</span></figcaption>'
+            f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
+            f'<path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg>'
+            f'<div class="axis"><span>{ym(xs[0])}</span>{gap}<span>{ym(xs[-1])}</span></div></figure>')
 
 E = html.escape
+
+def basis(dates):
+    """최근 시세 근거 거래 날짜들 → '2026.08~2026.11 중개 2건'"""
+    if not dates: return "중개거래 기준"
+    d = sorted(dates)
+    when = d[0] if d[0] == d[-1] else f"{d[0]}~{d[-1]}"
+    return f'{E(when)} <span class="nw">중개 {len(d)}건</span>'
+
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
 
 def candidate(c):
-    a, p = c["analysis"], c["analysis"]["price"]
-    j, v, rg = a["jeonse"], a["volume"], a["region_trend"]
+    a = c["analysis"]; p = a["price"]
+    j, v, rg = a.get("jeonse") or {}, a.get("volume") or {}, a.get("region_trend") or {}
     checks = "".join(f'<li><span class="tag {TONE.get(k["result"], "")}">{E(k["result"])}</span>'
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
     thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") else ""
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
-  <h2>{E(a["apt"])} <small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
+  <h2>{E(a["apt"])}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
-    <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{", ".join(p.get("recent_basis", []))} 중개거래</em></div>
-    <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg["yoy_pct"])}</em></div>
-    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p["peak"])} ({p["peak_when"]})</em></div>
-    <div><span>전세가율</span><b>{sgn(j["ratio_pct"], "%").lstrip("+")}</b><em>전세 {eok(j["jeonse_median"])} · {j["n"]}건</em></div>
-    <div><span>최근 6개월 거래</span><b>{v["last6m"]}건</b><em>직전 6개월 {v["prev6m"]}건</em></div>
+    <div><span>최근 시세</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
+    <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
+    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} ({p.get("peak_when") or "-"})</em></div>
+    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>전세 {eok(j.get("jeonse_median"))} · {j.get("n", 0)}건</em></div>
+    <div><span>최근 6개월 거래</span><b>{v.get("last6m", 0)}건</b><em>직전 6개월 {v.get("prev6m", 0)}건</em></div>
   </div>{thin}
-  {spark(a["monthly"])}
-  <h3>판단 원칙 대입</h3><ul class="checks">{checks}</ul>
+  {spark(a.get("monthly") or [])}
+  {f'<h3>판단 원칙 대입</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
 
 def budget_block(b):
     if not b: return ""
-    rows = "".join(f"<tr><td>{E(k)}</td><td>{eok(v)}</td></tr>" for k, v in b.get("limits", {}).items())
+    bind = b.get("binding")
+    rows = "".join(f'<tr{" class=bind" if k == bind else ""}><td>{E(k)}{" <small>적용</small>" if k == bind else ""}</td><td>{eok(v)}</td></tr>'
+                   for k, v in b.get("limits", {}).items())
+    table = f'<table><caption>대출 한도 계산 - 셋 중 가장 낮은 값이 적용돼요</caption>{rows}</table>' if rows else ""
     extra = f'<p class="note">{E(b["land_permit"])}</p>' if b.get("land_permit") else ""
+    pay = b.get("monthly_payment")
+    rate = f'금리 {b["rate_pct"]}% · {E(b.get("rate_source", ""))}' if b.get("rate_pct") is not None else "금리 정보 없음"
     return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums">
-    <div><span>살 수 있는 최대 가격</span><b>{eok(b["max_price"])}</b><em>세금·중개비 포함 역산</em></div>
-    <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(b.get("binding", "-"))}</em></div>
-    <div><span>월 상환</span><b>{b.get("monthly_payment", "-")}만</b><em>금리 {b.get("rate_pct")}% · {E(b.get("rate_source", ""))}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall"))}</b><em>취득세·부대비 {eok(b.get("acq_cost"))} 포함</em></div>
-  </div><table>{rows}</table>{extra}</section>'''
+    <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
+    <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
+    <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{rate}</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>취득세·부대비 {eok(b.get("acq_cost"))} 포함</em></div>
+  </div>{table}{extra}</section>'''
 
 def render(spec):
     css = (pathlib.Path(__file__).parent.parent / "templates" / "report.css").read_text()
@@ -77,7 +99,7 @@ def render(spec):
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
 <footer>실거래가·전월세: 국토교통부 · 금리: 한국은행 · 청약: 한국부동산원 청약홈 · 대출 규제 기준일 {E(spec.get("rules_as_of", ""))}<br>
-참고용 분석이며 투자 권유가 아닙니다. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
+참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 if __name__ == "__main__":
     spec = json.loads(pathlib.Path(sys.argv[1]).read_text())
