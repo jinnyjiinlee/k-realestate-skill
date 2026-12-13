@@ -29,10 +29,13 @@ def spark(monthly, w=600, h=140):
     dots = "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in pts)
     ym = lambda k: f'{monthly[k]["ym"][:4]}.{monthly[k]["ym"][4:]}'
     gap = '<span>점선은 거래가 없던 달을 건너뛴 구간</span>' if dashed else ""
+    idle = len(monthly) - 1 - xs[-1]  # 마지막 거래 달 뒤로 빈 달 수(이번 달 포함)
+    stale = (f'<p class="note">{ym(xs[-1] + 1)} 이후 {idle}개월째 중개거래가 없어요. 그래프 끝은 최근 시세가 아니에요</p>'
+             if idle >= 3 else "")
     return (f'<figure class="spark"><figcaption><b>월별 중위가</b><span>가장 높은 달 {eok(hi)} · 가장 낮은 달 {eok(lo)}</span></figcaption>'
             f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="월별 중위가 추이">'
             f'<path class="line" d="{"".join(solid)}"/><path class="gap" d="{"".join(dashed)}"/><path class="dot" d="{dots}"/></svg>'
-            f'<div class="axis"><span>{ym(xs[0])}</span>{gap}<span>{ym(xs[-1])}</span></div></figure>')
+            f'<div class="axis"><span>{ym(xs[0])}</span>{gap}<span>{ym(xs[-1])}</span></div>{stale}</figure>')
 
 E = html.escape
 
@@ -42,6 +45,16 @@ def basis(dates):
     d = sorted(dates)
     when = d[0] if d[0] == d[-1] else f"{d[0]}~{d[-1]}"
     return f'{E(when)} <span class="nw">중개 {len(d)}건</span>'
+
+def deals(rows, n=5):
+    """최근 실거래 n건 표. 직거래는 흐리게 두고 시세 계산에서 빠진다고 알려요."""
+    rows = [r for r in (rows or []) if r.get("price")][:n]
+    if not rows: return ""
+    tr = "".join(f'<tr{" class=direct" if r.get("direct") else ""}><td>{E(str(r.get("when") or "-"))}</td>'
+                 f'<td>{E(str(r.get("floor") or "-"))}층</td><td>{"직거래" if r.get("direct") else "중개"}</td><td>{eok(r["price"])}</td></tr>'
+                 for r in rows)
+    cap = "최근 실거래" + (" - 직거래는 가족 간 거래 등이 섞여 시세 계산에서 빠져요" if any(r.get("direct") for r in rows) else "")
+    return f'<table class="deals"><caption>{cap}</caption>{tr}</table>'
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
 
@@ -64,7 +77,8 @@ def candidate(c):
     <div><span>최근 6개월 거래</span><b>{v.get("last6m", 0)}건</b><em>{"직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [])}
-  {f'<h3>판단 원칙 대입</h3><ul class="checks">{checks}</ul>' if checks else ""}
+  {deals(p.get("last_deals"))}
+  {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
 
 def budget_block(b):
@@ -73,7 +87,7 @@ def budget_block(b):
     rows = "".join(f'<tr{" class=bind" if k == bind else ""}><td>{E(k)}{" <small>적용</small>" if k == bind else ""}</td><td>{eok(v)}</td></tr>'
                    for k, v in b.get("limits", {}).items())
     table = f'<table><caption>대출 한도 계산 - 셋 중 가장 낮은 값이 적용돼요</caption>{rows}</table>' if rows else ""
-    extra = f'<p class="note">{E(b["land_permit"])}</p>' if b.get("land_permit") else ""
+    extra = "".join(f'<p class="note">{E(b[k])}</p>' for k in ("dsr_note", "land_permit") if b.get(k))
     pay = b.get("monthly_payment")
     rate = f'금리 {b["rate_pct"]}% · {E(b.get("rate_source", ""))}' if b.get("rate_pct") is not None else "금리 정보 없음"
     return f'''<section class="budget"><h2>우리 예산</h2>
@@ -81,7 +95,7 @@ def budget_block(b):
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {E(bind or "-")}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{rate}</em></div>
-    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>취득세·부대비 {eok(b.get("acq_cost"))} 포함</em></div>
+    <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{f"{eok(b['price'])}에 살 때 · " if b.get("price") else ""}취득세·부대비 {eok(b.get("acq_cost"))} 포함</em></div>
   </div>{table}{extra}</section>'''
 
 def render(spec):

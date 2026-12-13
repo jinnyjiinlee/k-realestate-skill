@@ -114,6 +114,11 @@ _m = _j.loads(_j.dumps(_spec)); _b = _m["budget"]; _b.update(monthly_payment=Non
 _c = _m["candidates"][0]; _c["analysis"].pop("jeonse"); _c["analysis"]["monthly"] = []; _c["checks"] = []
 _h2 = render(_m)
 check("리포트 빈 값 안전", "None" not in _h2 and "금리 정보 없음" in _h2 and "그래프를 그리지 않았어요" in _h2)
+check("R15 최근 실거래 표·직거래 안내", 'class="deals"' in _html and "<tr class=direct>" in _html and "시세 계산에서 빠져요" in _html)
+check("R15 거래 끊긴 단지 안내", "2026.07 이후 6개월째 중개거래가 없어요" in _html and _html.count("개월째 중개거래가") == 1)
+check("R15 모자란 돈 기준 가격", "25억 5,000만에 살 때" in _html)
+_m3 = _j.loads(_j.dumps(_spec)); _m3["budget"]["dsr_note"] = "소득이 0이라 DSR 대출이 안 나와요"; _m3["candidates"][0]["analysis"]["price"].pop("last_deals")
+_h3 = render(_m3); check("R15 dsr_note 표시·거래 없으면 표 생략", "소득이 0이라" in _h3 and _h3.count('class="deals"') == 1)
 
 # R4 설치 경험: README 숫자·명령이 실제와 맞는지, 첫 실행 오류가 친절한지
 import re as _re, subprocess as _sp, tempfile as _tf, os as _os, urllib.error as _ue
