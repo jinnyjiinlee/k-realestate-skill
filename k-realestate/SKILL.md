@@ -84,7 +84,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `area_auto_note`가 있으면 표 앞에 그대로 한 줄
    - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구에 있음)면 그 구로. `--dong`이 틀리면 `error`+`dongs`(그 단지 있는 동). 「정자」(동 빼고)도 된다
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」만
-   - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지 1년 변화 중간값, `complexes`곳)는 단지 `price.yoy_pct`와 같이 말한다
+   - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 모든 평형, `basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이, 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
    - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 말고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`면 전월세 자료를 못 받은 것이니 이유와 `doctor.py` 점검
    - 「전세 올라?」는 `jeonse.trend`(새 전세 앞 3달→최근 3달 중위, 기간 같이)로

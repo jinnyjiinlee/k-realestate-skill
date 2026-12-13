@@ -138,7 +138,10 @@ def region_block(all_rows, ms):
             groups.setdefault((apt_name(r), dong_name(r), area_type(r)), ([], []))[side].append(deal_price(r))
     ratios = [med(a) / med(b) for a, b in groups.values() if a and b]
     out["complexes"] = len(ratios)
-    if len(ratios) >= REGION_MIN_COMPLEXES: out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
+    if len(ratios) >= REGION_MIN_COMPLEXES:
+        out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
+        # 평형을 나눠 낸 숫자가 아니라서 「84㎡는 +1.1%」「254곳」처럼 읽지 않게 기준을 문장으로 같이 준다
+        out["basis"] = f"구 안 모든 평형, 1년 전과 최근 3개월에 모두 거래된 단지·평형 {len(ratios)}묶음의 가운데값이에요"
     return out
 
 def complex_seqs(rows):

@@ -751,7 +751,7 @@ check("R37 구 없이 오타도 짐작", "서울특별시 강남구" in _rt.sugg
 import subscription as _sb
 check("R37 입주 연월 2030-05", _sb.ym_dash("203005") == "2030-05" and _sb.ym_dash("") is None)
 check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 동네 흐름")[1][:600]
-      and "complexes" in skill)
+      and "region_trend.yoy_pct" in skill)
 
 # R38: 대화 품질 - 덧붙임 우선순위(bank_note 먼저), max_price 남는 현금 손계산 금지, 동네 모르면 find 안 돌림
 _fu38 = skill.split("초급 첫 예산 답장")[1][:400]
@@ -1719,7 +1719,7 @@ check("R109 15개월 미만이면 지역 흐름 complexes None", _an.region_bloc
 _sit110 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R110 동네 시세 범위를 고른 단지로 만들지 않음", "「○억~○억이에요」 범위를 만들어" in _sit110 and "첫 문장(결론)은 `region_trend` 한 줄" in _sit110)
 check("R110 동네 흐름 끝 요청은 하나만", "둘 중 하나만: 「단지 있으면" in _sit110)
-check("R110 초급 동네 흐름엔 고점 줄은 물을 때만", "「최고가 대비」 줄은 고점을 물었을 때만" in _sit110)
+check("R110 초급 동네 흐름엔 고점 줄은 물을 때만", "고점을 물었을 때만 「최고가 대비(언제)」 열" in _sit110)
 check("R110 갈아타기 대출 예시는 ltv_note 문장, 손곱셈 금지", "`ltv_note` 문장 하나만" in _sit110 and "ltv_note" in (_root / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 # R111 리포트: 거래량 칸 줄마다 따로(점 혼자 줄바꿈 방지)·전세 이동 문구 두 덩어리(모바일 넘침)·숫자칸 안쪽 span은 블록 아님
 _v111 = _rp93.vol_sub({"last6m": 1, "prev6m": 8, "settled": {"change_pct": -10.0}}, [{"ym": "2026%02d" % m, "n": 0} for m in range(1, 7)])
@@ -2243,5 +2243,12 @@ _last157 = _rt.peak_deal([_mk59(ym, 5, p) for ym, p in [("202502", 37000), ("202
 check("R157 뒤 거래 없는 튀는 마지막 거래는 확인 대기", _rt.deal_price(_last157[0]) == 37000 and len(_last157[2]) == 1 and not _last157[1])
 
 check("R157 오타 짐작은 첫 글자 같은 이름 먼저(강낭구 → 강남·강동)", _rt.suggest_sgg("강낭구")[:2] == ["서울특별시 강남구", "서울특별시 강동구"])
+
+# R158 대화 품질: 지역 흐름은 모든 평형·단지·평형 묶음(「84㎡는」「254곳」 X), 고점 질문 표는 열 나누기, 평형 가정 한 줄
+check("R158 region_trend basis(모든 평형·묶음 수)", "모든 평형" in _rg37.get("basis", "") and "6묶음" in _rg37["basis"]
+      and "basis" not in _an.region_block(_rows37[:13], _ms37))
+_sit158 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 동네 흐름")[1].split("## ")[0]
+check("R158 동네 흐름 문서: 평형 붙이지 않기·최고가 열 분리·84㎡ 가정", "단지·평형 묶음 수" in _sit158 and "84㎡는 1년" not in _sit158
+      and "쉼표로 붙이지 않는다" in _sit158 and "84㎡(34평형) 기준이에요" in _sit158 and "`basis`" in skill)
 
 sys.exit(1 if fails else 0)
