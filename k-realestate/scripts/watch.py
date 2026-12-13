@@ -58,10 +58,17 @@ def stopped_line(items, i, err):
     return f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {err}'
 
 def remove_items(items, name, size=None):
-    """감시 목록에서 단지 이름(앞뒤 빈칸 무시)이 같은 것을 뺀다. size(전용㎡)를 주면 그 평형(±3㎡)만.
+    """감시 목록에서 단지 이름(앞뒤 빈칸 무시)이 같은 것을 뺀다. 같은 이름이 없으면 그 글자가 들어간 단지가 하나일 때 그것.
+    size(전용㎡)를 주면 그 평형(±3㎡)만.
     → (남길 목록, 뺀 목록). 없으면 지금 목록이나 그 단지의 평형을 알려주며 끝낸다."""
     name = name.strip()
     same = [x for x in items if x["apt"] == name]
+    if not same and name:   # add가 실제 단지 이름으로 바꿔 저장했으면, 넣었던 일부 이름으로도 지울 수 있게(한 단지로 좁혀질 때만)
+        part = [x for x in items if name in x["apt"]]
+        apts = sorted({x["apt"] for x in part})
+        if len(apts) > 1:
+            raise SystemExit(f"'{name}'이 들어간 단지가 여러 곳이에요: {', '.join(apts)}. 정확한 이름으로 넣어 주세요")
+        same = part
     if not same:
         raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
     gone = [x for x in same if size is None or abs(x["size"] - size) <= SIZE_TOL_M2]
@@ -113,6 +120,8 @@ def resolve_name(it, names, cands):
     """'아이파크'처럼 이름 일부나 다른 표기('범어SK뷰')로 넣었으면 실제로 고른 단지 이름으로 바꿔 저장 → 안내 한 줄(바꿀 게 없으면 "").
     일부 이름 그대로 두면 목록·요약에 어느 단지인지 안 보이고, 나중에 같은 지역에 비슷한 이름이 늘면 다른 단지로 바뀐다."""
     if it["apt"] in names: return ""
+    if len(names) > 1:   # 1~4단지처럼 합쳐 보는 이름: 넣은 공통 이름을 그대로 둬야 다음 확인도 analyze처럼 전부 합쳐 본다
+        return f"'{it['apt']}'로 {', '.join(sorted(names))}를 합쳐서 봐요\n"
     asked, it["apt"] = it["apt"], names[0]
     others = [n for n, c in cands if c and n not in names][:3]
     if not others: return f"실거래 자료에 적힌 이름 {it['apt']}로 등록했어요('{asked}'로 찾음)\n"

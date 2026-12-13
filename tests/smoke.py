@@ -1189,5 +1189,16 @@ _h75 = render(_m75); check("R75 평형 없으면 생략·소수 면적", "전용
 _css75 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
 check("R75 모바일 비교표 판단 배지 줄바꿈", ".cmp .verdict{white-space:normal" in _css75)
 check("R75 꼬리말 출처 묶음", '<span class=nw>청약: 한국부동산원 청약홈</span>' in _html)
+# R76 README·설치: 1~4단지 공통 이름은 이름을 바꾸지 않고 합쳐 봄(기준 건수와 이후 확인이 같은 단지들) · 일부 이름으로 remove · 업데이트는 폴더 바깥에서
+_it76 = {"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}
+_n76 = _wt.resolve_name(_it76, ["마포래미안푸르지오4단지", "마포래미안푸르지오1단지"], [("마포래미안푸르지오4단지", 50), ("마포래미안푸르지오1단지", 40)])
+check("R76 합쳐 보는 공통 이름은 그대로", _it76["apt"] == "마포래미안푸르지오" and "합쳐서" in _n76 and "1단지" in _n76)
+_wl76 = [{"area": "은평구", "apt": "역촌센트레빌", "size": 84}, {"area": "강남구", "apt": "래미안대치팰리스", "size": 84}, {"area": "서초구", "apt": "래미안원베일리", "size": 84}]
+_k, _g = _wt.remove_items(_wl76, "역촌센트레"); check("R76 remove 일부 이름 → 한 단지면 해제", [x["apt"] for x in _g] == ["역촌센트레빌"] and len(_k) == 2)
+try: _wt.remove_items(_wl76, "래미안"); check("R76 remove 일부 이름 여러 단지 → 안내", False)
+except SystemExit as e: check("R76 remove 일부 이름 여러 단지 → 안내", "여러 곳" in str(e) and "래미안원베일리" in str(e))
+_up76 = _readme.split("### 업데이트")[1].split("### 지우기")[0]
+check("R76 README 업데이트는 clone 폴더 바깥에서 그대로 복사됨", "cd k-realestate-skill" not in _up76
+      and "cp -r k-realestate-skill/k-realestate ~/.claude/skills/" in _up76 and "k-realestate-skill\\k-realestate" in _up76)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

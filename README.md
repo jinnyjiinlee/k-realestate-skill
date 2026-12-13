@@ -187,20 +187,20 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 ### 업데이트
 
-처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳에서 쳐요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 `git pull` 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
+처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥)에서 쳐요. 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
 
 ```bash
-cd k-realestate-skill && git pull
+git -C k-realestate-skill pull
 rm -rf ~/.claude/skills/k-realestate
-cp -r k-realestate ~/.claude/skills/
+cp -r k-realestate-skill/k-realestate ~/.claude/skills/
 ```
 
 윈도우(PowerShell):
 
 ```powershell
-cd k-realestate-skill; git pull
+git -C k-realestate-skill pull
 Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"
-Copy-Item -Recurse k-realestate "$HOME\.claude\skills\"
+Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
 ```
 
 키 파일과 관심 단지 목록은 `~/.config/k-realestate/`에 따로 있어서 업데이트해도 그대로예요.
@@ -287,9 +287,9 @@ python3 analyze.py "송파구" "현대" 84 --dong 문정동
 
 ```bash
 python3 subscription.py "성남" --months 6          # 근처 청약 공고·1순위 경쟁률(주택형 84A 등, 없으면 competition_note로 이유)
-python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장)
+python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
-python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부)
+python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요)
 python3 watch.py summary                           # 단지마다 최근 시세(급매 판단처럼 최근 5건 중위라 analyze의 최신 3건과 조금 다를 수 있어요)·최고가 대비·마지막 거래·전세가율(최근 6개월 전세 중위 ÷ 최근 시세)을 한 줄씩
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
 open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
