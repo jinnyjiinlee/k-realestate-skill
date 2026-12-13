@@ -118,7 +118,7 @@ def candidate(c, rng=None):
         thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
-  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]}㎡ · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
+  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" (약 {a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
@@ -186,7 +186,7 @@ def render(spec):
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 <section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>
-<footer>실거래가·전월세: 국토교통부{" · 금리: 한국은행" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · 청약: 한국부동산원 청약홈" if subs else ""} · 대출 규제 기준일 {E(spec.get("rules_as_of", ""))}<br>
+<footer><span class="nw">실거래가·전월세: 국토교통부</span>{" · <span class=nw>금리: 한국은행</span>" if (spec.get("budget") or {}).get("rate_pct") is not None else ""}{" · <span class=nw>청약: 한국부동산원 청약홈</span>" if subs else ""} · <span class="nw">대출 규제 기준일 {E(spec.get("rules_as_of", ""))}</span><br>
 참고용 분석이고 투자 권유가 아니에요. 실제 대출 한도는 은행 사전심사로 확인하세요.</footer></main></body></html>'''
 
 if __name__ == "__main__":

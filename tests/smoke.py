@@ -1182,5 +1182,12 @@ check("R74 --price 없으면 binding 없음 → SKILL에 다시 돌리라고", "
 check("R74 A vs B 질문은 상황 단정 금지", "단정하지 말고" in skill)
 _gl74 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R74 용어집 한도는 변동금리 기준", "변동금리 기준(보수적)" in _gl74 and "단정하지 않는다" in _gl74)
+# R75 결정 리포트 디자인: 평형 표기·모바일 비교표 판단 배지 줄바꿈·꼬리말 출처 단위 묶음
+check("R75 후보 머리에 평형", "전용 84㎡ (약 34평형)" in _html)
+_m75 = _j.loads(_j.dumps(_spec)); _m75["candidates"][0]["analysis"]["area_m2"] = 114.98; _m75["candidates"][0]["analysis"].pop("pyeong_hint")
+_h75 = render(_m75); check("R75 평형 없으면 생략·소수 면적", "전용 114.98㎡ · " in _h75 and "None" not in _h75)
+_css75 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+check("R75 모바일 비교표 판단 배지 줄바꿈", ".cmp .verdict{white-space:normal" in _css75)
+check("R75 꼬리말 출처 묶음", '<span class=nw>청약: 한국부동산원 청약홈</span>' in _html)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
