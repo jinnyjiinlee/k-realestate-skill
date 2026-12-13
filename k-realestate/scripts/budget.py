@@ -140,7 +140,7 @@ def report(a, region_name=""):
         acq = acq_detail(a.price, first=a.first)
         need = a.price + acq["합계"]
         borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
-        out.update({"price": a.price, "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
+        out.update({"price": round(a.price), "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
                     "acq_cost": acq["합계"], "acq_breakdown": acq,
                     "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
                     "shortfall": max(0, round(need - loan - a.cash)),

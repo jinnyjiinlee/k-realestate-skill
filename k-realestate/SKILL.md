@@ -58,7 +58,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `--price` 결과에 `acq_relief_note`(생애최초 감면 한도)·`bank_note`(2027년 1분기 은행 위험가중치 상향 대상)가 있으면 한 줄씩 그대로 전한다. 한도 숫자는 바뀌지 않는다
    - 초급 첫 예산 답장은 표 + 이유 2개 + 덧붙임(토허·감면·bank_note·85㎡ 초과 추가분) **합쳐 2줄까지**. 나머지는 리포트로 미룬다. 스크립트에 없는 비율(연 상환액÷소득 등)을 손으로 계산해 붙이지 않는다
    - `binding`(대출을 막는 규제)을 쉬운 말로. `rules/loan_rules.json`의 `as_of`가 30일 넘었으면 최신 대책을 검색해 갱신하고 시작
-2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84` → 상위 3~5곳을 사용자와 고른다
+2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84` → 상위 3~5곳을 사용자와 고른다(지역 여러 개면 지역마다 번갈아 나온다)
    - 결과가 `{"results": []}`면 예산 안 단지가 없다는 뜻. `closest_above`(조금 넘는 곳, 몇 % 초과인지)와 `cheaper_options`(더 작은 평형·더 싼 곳)로 「평형을 줄일지, 동네를 넓힐지, 예산을 올릴지」 셋 중 하나를 고르게 한다
    - 지역 이름이 모호하면 `{"error", "candidates"}`가 나온다 → 후보를 번호 보기로 묻는다
    - `land_lease`가 붙은 단지(토지임대부, analyze에도 같은 키)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
@@ -67,7 +67,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `same_name_other_dongs`가 있으면 같은 이름의 다른 단지가 있다는 뜻(송파 「현대」는 송파동·잠실동·문정동 3곳). 어느 동인지 확인하고 `--dong`으로 다시 돌린다
    - `area_note`가 있으면 물어본 평형 거래가 없어 가까운 평형으로 본 것이다. 그 사실을 먼저 말하고 `areas`에서 평형을 다시 고르게 한다
    - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다(임의로 고르지 않는다). `did_you_mean`이 비고 `hint`가 있으면 그 안내대로 단지 이름을 짧게 물어본다
-   - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로
+   - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」고만
    - **단지 없이 동네가 「빠졌다·올랐다」고 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 전체 ㎡당 중간값)는 혼자서 동네 판단의 근거로 쓰지 않고 단지 `price.yoy_pct`와 같이 말한다
    - `volume.last6m`에는 아직 신고 안 된 최근 1~2달 거래가 빠져 있다(계약 후 30일 안 신고). 거래량이 줄었다고 말할 땐 이 점을 같이 말한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
@@ -76,7 +76,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 브라우저로 연다. 형식 `templates/spec_example.json`. 후보의 `analysis`와 `budget`은 스크립트 결과를 손대지 말고 통째로 넣는다(최근 실거래 표·거래 끊김 안내·dsr_note가 거기서 나온다)
    - 저장: 작업 폴더 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 크롬 headless `--print-to-pdf`
-7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 등록 뒤 새로 생긴 신고가·급매·직거래만 알림. 목록 `watch.py list`, 해제 `watch.py remove <단지>`
+7. **관심 단지 감시**: `python3 watch.py add <지역> <단지> <전용㎡>` 후 `python3 watch.py` → 등록 뒤 새로 생긴 신고가·급매·특이(시세보다 20% 넘게 쌈)·직거래만 알림. 목록 `watch.py list`, 해제 `watch.py remove <단지>`
    - add는 이름을 바로 확인한다. 「등록하지 않았어요」+비슷한 이름이면 사용자에게 골라 달라고 하고, 「거래가 한 건도 없어요」면 analyze의 `areas`로 면적을 다시 확인
    - 매주 돌리려면 사용자 동의 후 예약 실행
 

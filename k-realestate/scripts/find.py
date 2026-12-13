@@ -1,7 +1,8 @@
 """예산 안에서 살 수 있는 단지 찾기. 시군구 여러 개 가능.
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
-금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만."""
-import json, statistics
+금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
+지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
+import json, statistics, itertools
 from common import KoParser, man, num
 from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
@@ -21,10 +22,14 @@ def scan(code, name, size):
         by = rs[0].get("buildYear")
         out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
-                    "median": statistics.median(deal_price(r) for r in rs), "n6m": len(rs),
+                    "median": round(statistics.median(deal_price(r) for r in rs)), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
                     **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out
+
+def interleave(lists):
+    """[[a1,a2],[b1]] → [a1,b1,a2]: 지역별로 정렬된 목록을 한 곳씩 번갈아 합친다."""
+    return [x for tier in itertools.zip_longest(*lists) for x in tier if x is not None]
 
 if __name__ == "__main__":
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
@@ -41,13 +46,14 @@ if __name__ == "__main__":
     if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
-    allr = []
+    per_area = []   # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
     for q in areas:
         try: hits = resolve_sgg(q)
         except AmbiguousRegion as e: exit_ambiguous(e)
-        for code, name in hits: allr += scan(code, name, a.size)
-    res = [x for x in allr if a.max * a.min_ratio <= x["median"] <= a.max]
-    res.sort(key=lambda x: (-x["n6m"], -x["median"]))
+        per_area.append([x for code, name in hits for x in scan(code, name, a.size)])
+    allr = [x for rows in per_area for x in rows]
+    res = interleave(sorted((x for x in rows if a.max * a.min_ratio <= x["median"] <= a.max),
+                            key=lambda x: (-x["n6m"], -x["median"])) for rows in per_area)
     if not res:   # 예산 안이 0곳이면 빈 답 대신 가장 가까운 단지를 보여준다
         above = sorted([x for x in allr if x["median"] > a.max], key=lambda x: x["median"])[:5]
         below = sorted([x for x in allr if x["median"] < a.max * a.min_ratio], key=lambda x: -x["median"])[:3]

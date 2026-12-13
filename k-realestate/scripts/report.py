@@ -84,10 +84,13 @@ def deals(rows, n=5):
     """최근 실거래 n건 표. 직거래는 흐리게 두고 시세 계산에서 빠진다고 알려요."""
     rows = [r for r in (rows or []) if r.get("price")][:n]
     if not rows: return ""
-    tr = "".join(f'<tr{" class=direct" if r.get("direct") else ""}><td>{E(str(r.get("when") or "-"))}</td>'
-                 f'<td>{E(str(r.get("floor") or "-"))}층</td><td>{"직거래" if r.get("direct") else "중개"}</td><td>{eok(r["price"])}</td></tr>'
+    kind = lambda r: "직거래" if r.get("direct") else "특이" if r.get("unusual") else "중개"
+    tr = "".join(f'<tr{" class=direct" if kind(r) != "중개" else ""}><td>{E(str(r.get("when") or "-"))}</td>'
+                 f'<td>{E(str(r.get("floor") or "-"))}층</td><td>{kind(r)}</td><td>{eok(r["price"])}</td></tr>'
                  for r in rows)
-    cap = "최근 실거래" + (" - 직거래는 가족 간 거래 등이 섞여 시세 계산에서 빠져요" if any(r.get("direct") for r in rows) else "")
+    notes = ["직거래는 가족 간 거래 등이 섞여 시세 계산에서 빠져요"] * any(r.get("direct") for r in rows)
+    notes += ["특이는 시세와 20% 넘게 차이 나는 거래예요(지분·가족 간·하자 등일 수 있어요)"] * any(r.get("unusual") for r in rows)
+    cap = " - ".join(["최근 실거래"] + notes)
     return f'<table class="deals"><caption>{cap}</caption>{tr}</table>'
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}

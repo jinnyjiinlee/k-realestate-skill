@@ -137,8 +137,14 @@ def broker_rows(rows):
     """중개거래만(직거래는 가족 간 거래가 섞여 시세를 왜곡한다)."""
     return [r for r in rows if not is_direct(r)]
 def deal_price(r):
-    """거래금액(만원)."""
-    return _num(r["dealAmount"])
+    """거래금액(만원). 신고 금액은 만원 단위 정수라 int로 돌려 JSON에 90000.0처럼 찍히지 않게 한다."""
+    v = _num(r["dealAmount"])
+    return int(v) if v.is_integer() else v
+
+UNUSUAL_GAP = 0.2   # 중개거래인데 시세와 20% 넘게 다르면 특이 거래(지분·가족 간·하자 등). analyze·watch 공통
+def is_unusual(price, ref):
+    """시세(ref)보다 20% 넘게 싸거나 비싼 거래인가. 시세를 모르면 False."""
+    return bool(ref) and abs(price / ref - 1) > UNUSUAL_GAP
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 

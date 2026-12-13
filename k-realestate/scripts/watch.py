@@ -8,7 +8,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import json, sys, pathlib
 from rt import (collect, match_complex, _num, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, area_type)
+                sale_rows, broker_rows, deal_price, deal_order, area_type, is_unusual)
 from analyze import pick_names, pick_dong, parse_area
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -33,10 +33,12 @@ def deal_key(r):
     return f'{r["aptNm"]}|{r["dealYear"]}{int(r["dealMonth"]):02d}{int(r["dealDay"]):02d}|{r["floor"]}|{r["dealAmount"]}'
 
 def tag_of(r, peak, ref):
-    """새 거래 하나의 꼬리표: 직거래 · 신고가(지난 최고가 초과) · 급매(최근 시세의 95% 미만) · 거래."""
+    """새 거래 하나의 꼬리표: 직거래 · 신고가(지난 최고가 초과) · 특이(시세보다 20% 넘게 쌈: 지분·가족 간 등 의심)
+    · 급매(최근 시세의 95% 미만) · 거래."""
     p = deal_price(r)
     if is_direct(r): return "직거래"
     if peak and p > peak: return "신고가"
+    if ref and p < ref and is_unusual(p, ref): return "특이"
     if ref and p < ref * CHEAP: return "급매"
     return "거래"
 
@@ -64,11 +66,12 @@ def check(item, seen):
         tag = tag_of(r, peak, ref)
         if not is_direct(r): peak = max(peak, deal_price(r))   # 새 거래끼리도 순서대로 신고가를 따진다
         msgs.append(f'[{tag}] {r["aptNm"]} {area_type(r)}㎡ {r["floor"]}층 '
-                    f'{deal_price(r) / 10000:.2f}억 ({when})')
+                    f'{deal_price(r) / 10000:.2f}억 ({when})' +
+                    (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
 if __name__ == "__main__":
-    USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·직거래 확인\n"
+    USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
              "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명>       → 감시 그만하기")

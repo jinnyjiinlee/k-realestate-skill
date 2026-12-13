@@ -622,5 +622,29 @@ check("R34 SKILL 트리거 영끌·주담대·집값 떨어질까", all(w in ski
 check("R34 SKILL description 1024자 안", len(skill.split("description:")[1].split("\n")[0].strip()) <= 1024)
 check("R34 SKILL 스크립트 경로는 스킬 폴더 기준", "이 스킬 폴더의 `scripts`" in skill and "크롬으로 띄우기" not in skill)
 
+# R35: 스크립트 정확성 - 정수 금액, 짧은 기간 yoy 비움, 특이 거래, 여러 지역 번갈아, 같은 주택형 합산
+check("R35 거래금액은 정수", _rt.deal_price({"dealAmount": "84,000"}) == 84000 and isinstance(_rt.deal_price({"dealAmount": "84,000"}), int))
+check("R35 budget price 정수", isinstance(budget.report(ns(price=90000.0))["price"], int))
+_ms35 = _rt.months_back(12)
+def _d35(i, amt, gbn="중개거래"):
+    y, m = int(_ms35[i][:4]), int(_ms35[i][4:])
+    return {"dealYear": y, "dealMonth": m, "dealDay": 10, "dealAmount": f"{amt:,}", "ym": _ms35[i], "floor": 5, "dealingGbn": gbn, "excluUseAr": "84.9"}
+_rows35 = [_d35(0, 62750), _d35(1, 87000), _d35(2, 88000), _d35(3, 86000), _d35(11, 80000), _d35(10, 79000)]
+_pb35 = _an.price_block(_rows35, _ms35)
+check("R35 12개월이면 yoy 비움(8~11개월 전과 비교 안 함)", _pb35["yoy_pct"] is None and _pb35["year_ago_median"] is None
+      and _an.region_block(_rows35, _ms35)["yoy_pct"] is None)
+check("R35 15개월이면 yoy 나옴", _an.price_block(_rows35, _rt.months_back(15))["yoy_pct"] is not None)
+check("R35 시세와 20% 넘게 다른 중개거래는 unusual", [d.get("unusual", False) for d in _pb35["last_deals"][:2]] == [True, False])
+check("R35 직거래는 unusual 안 붙임", "unusual" not in _an.price_block([_d35(0, 50000, "직거래")] + _rows35[1:], _ms35)["last_deals"][0])
+check("R35 감시 특이(20% 넘게 쌈)", tag_of(r(60000), 95000, 90000) == "특이" and tag_of(r(80000), 95000, 90000) == "급매")
+_s35 = _cp.deepcopy(_spec); _s35["candidates"][0]["analysis"]["price"]["last_deals"] = _pb35["last_deals"]
+check("R35 리포트 특이 거래 표시", "<td>특이</td>" in render(_s35) and "20% 넘게" in render(_s35))
+check("R35 find 지역 번갈아", _fd.interleave([["a1", "a2", "a3"], ["b1"]]) == ["a1", "b1", "a2", "a3"])
+_ty35 = lambda ty, req, sup: {"HOUSE_TY": ty, "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": sup, "REQ_CNT": str(req)}
+check("R35 청약 짧은 이름 겹치면 신청·공급 둘 다 합산", rank1_rates([_ty35("084.9800A", 100, 10), _ty35("084.1200A", 20, 30)]) == {"84A": 3.0})
+check("R35 청약 같은 줄 두 번이면 한 번만", rank1_rates([_ty35("084.9800A", 100, 10)] * 2) == {"84A": 10.0})
+check("R35 문서에 특이 거래", "unusual" in skill and "특이" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+      and "특이 거래" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

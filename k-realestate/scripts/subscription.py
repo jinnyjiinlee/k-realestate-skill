@@ -42,13 +42,16 @@ def notices(region_word, months=6):
 def rank1_rates(rows):
     """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). 청약홈 CMPET_RATE의 '(△478)'은
     경쟁률이 아니라 미달 세대수라서 쓰지 않고, 기타지역 줄(해당지역에서 남은 물량 기준)도 섞지 않는다."""
-    req, sup = {}, {}
+    per_ty = {}   # 원래 주택형(084.9409A)마다 한 줄: 같은 줄이 두 번 와도 두 번 세지 않는다
     for r in rows:
         if str(r.get("SUBSCRPT_RANK_CODE")) != "1" or str(r.get("RESIDE_SECD", "01")).strip() != "01": continue
-        try: q, s = float(str(r.get("REQ_CNT", "")).replace(",", "")), float(r.get("SUPLY_HSHLDCO") or 0)
+        try: q, s = float(str(r.get("REQ_CNT", "")).replace(",", "")), float(str(r.get("SUPLY_HSHLDCO") or 0).replace(",", ""))
         except ValueError: continue
-        t = house_type(r["HOUSE_TY"])
-        req[t] = req.get(t, 0) + q; sup[t] = max(sup.get(t, 0), s)
+        per_ty[str(r["HOUSE_TY"]).strip()] = (q, s)
+    req, sup = {}, {}
+    for ty, (q, s) in per_ty.items():   # 짧은 이름(84A)이 겹치는 주택형은 신청·공급을 둘 다 더한다
+        t = house_type(ty)
+        req[t] = req.get(t, 0) + q; sup[t] = sup.get(t, 0) + s
     return {t: round(req[t] / sup[t], 2) for t in req if sup[t] > 0}
 
 def competition_note(rank1_date, today):

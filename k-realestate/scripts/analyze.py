@@ -6,12 +6,13 @@ import json, sys, statistics, datetime, re
 from common import int_opt, unknown_opts, positionals
 from rt import (collect, match_complex, months_back, _num, locate_complex, resolve_sgg, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
 PYEONG_M2 = 3.3058        # 1평 = 3.3058㎡
 SUPPLY_PER_EXCLUSIVE = 1.33   # 공급면적 ≈ 전용 × 1.33 (34평형 ≈ 전용 84㎡)
+YOY_MIN_MONTHS = 15   # 1년 전 대비는 10~14개월 전 거래와 비교하니 15개월 이상 모아야 한다
 
 def med(xs): return statistics.median(xs) if xs else None
 def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
@@ -45,16 +46,19 @@ def price_block(rows, ms):
     brk6 = window(brk, ms[:6])
     recent_rows = newest(brk6)[:3] or newest(brk)[:3]
     recent = p(recent_rows)
-    ago = p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))
+    # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
+    ago = (p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak = max(brk, key=deal_price) if brk else None
+    ref = p(brk6) or p(brk)   # 특이 거래 판단 기준: 최근 6개월 중개거래 중위(없으면 전체)
     return {"recent_median": recent, "recent_basis": [deal_ym(r) for r in recent_rows],
             "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
             "peak": deal_price(peak) if peak else None,
             "peak_when": deal_ym(peak) if peak else None,
             "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
             "last_deals": [{"when": deal_date(r),
-                            "price": deal_price(r), "floor": r.get("floor"),
-                            "direct": is_direct(r)} for r in newest(rows)[:8]]}
+                            "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
+                            **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}
+                           for r in newest(rows)[:8]]}
 
 def monthly_series(rows, ms):
     """월별 중개거래 중위가(오래된 달 → 최근). 거래 없는 달은 None."""
@@ -71,7 +75,8 @@ def volume_block(rows, ms):
 def region_block(all_rows, ms):
     all_rows = broker_rows(all_rows)   # 단지 시세와 같은 기준: 중개거래만
     ppm = lambda rs: med([deal_price(r) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
-    now, ago = ppm(window(all_rows, ms[:3])), ppm(window(all_rows, ms[10:15]))
+    now = ppm(window(all_rows, ms[:3]))
+    ago = ppm(window(all_rows, ms[10:15])) if len(ms) >= YOY_MIN_MONTHS else None
     return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
 
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
@@ -153,7 +158,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
             "as_of": datetime.date.today().isoformat(), "months": months,
             **({"area_note": area_note} if area_note else {}),
             **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, mine)) else {}),
-            **({"months_note": "1년 전 대비(yoy)는 --months 15 이상이어야 나와요"} if months < 15 else {})}
+            **({"months_note": "1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요"} if months < YOY_MIN_MONTHS else {})}
 
 def parse_area(s):
     """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용 근사) → 전용㎡ 숫자"""
