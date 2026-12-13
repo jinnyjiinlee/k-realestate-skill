@@ -3249,5 +3249,16 @@ check("R298 SKILL 답장 예고 문장 금지", "「이제 답장을 적을게�
 check("R298 갈아타기 assumptions 전부·덧붙임 제한과 따로", "`assumptions`는 줄이지 말고 전부" in _sit298 and "초급 덧붙임 2줄 제한과 따로" in _sit298)
 check("R298 SKILL 17.4KB 이하", len(skill.encode("utf-8")) <= 17400)
 
+# R299 스크립트 정확성: 4층 이상이 더 싸면 저층 안내 없음(창원 무학 56㎡ 5층짜리), subscription 띄어 넣은 지역 합치기(화성 동탄)
+_pb299 = _an.price_block([_d251(0, 49500, 3), _d251(1, 50900, 3), _d251(0, 46300, 1, 7)] + [_d251(3, 46500, 5), _d251(3, 45000, 5, 5), _d251(4, 46500, 4)], _ms251)
+check("R299 4층 이상 중위가 시세보다 싸면 저층 안내 없음", "low_floor_note" not in _pb299)
+import subscription as _sb299
+_seen299, _on299 = [], _sb299.notices
+_sb299.notices = lambda w, m=6: (_seen299.append(w), [])[1]
+try:
+    with contextlib.redirect_stdout(io.StringIO()): _sb299.main(["화성", "동탄", "--months", "3"])
+finally: _sb299.notices = _on299
+check("R299 subscription 따옴표 없이 띄어 넣은 지역을 합침", _seen299 == ["화성 동탄"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

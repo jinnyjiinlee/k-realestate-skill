@@ -244,6 +244,8 @@ def main(argv):
     if not words or not words[0].strip() or {"-h", "--help"} & set(argv):
         usage('사용법: python3 subscription.py "<지역 이름 일부>" [--months 6]  예: python3 subscription.py "성남"', argv)
     months = int_opt(argv, "--months", 6, 1, 36)
+    # 따옴표 없이 「화성 동탄」처럼 띄어 넣으면 낱말이 나뉘어 들어온다: 앞 낱말(화성)만 쓰면 병점·향남까지 섞이니 합친다
+    words = [" ".join(w.strip() for w in words if w.strip())]
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
     for n in out[:MAX_COMPETITION]: attach_competition(n, today)

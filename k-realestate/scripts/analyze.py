@@ -62,12 +62,13 @@ def recent_price(brk, ms):
 LOW_FLOOR = 3   # 1~3층은 보통 몇 % 싸게 거래돼, 최근 3건이 다 여기면 시세가 낮게 잡힌다
 
 def low_floor_note(recent_rows, brk6):
-    """시세에 쓴 최근 거래(2건+)가 모두 1~3층이고 최근 6개월 4층 이상 거래가 3건+면, 그 중위와 같이 보라는 한 줄.
+    """시세에 쓴 최근 거래(2건+)가 모두 1~3층이고 최근 6개월 4층 이상 거래가 3건+이면서 그 중위가 시세보다 높으면, 그 중위와 같이 보라는 한 줄.
     (양평역한라비발디 84㎡ 2026-12: 최근 3건이 2·2·3층이라 시세 4.77억, 4층 이상 6개월 중위 4.95억)"""
     fl = lambda r: to_num(r.get("floor") or 0)
     if len(recent_rows) < 2 or any(fl(r) > LOW_FLOOR for r in recent_rows): return None
     high = [r for r in brk6 if fl(r) > LOW_FLOOR]
-    if len(high) < 3: return None
+    # 4층 이상이 오히려 싸면 「낮게 잡혔다」가 틀린 말(창원 무학 56㎡ 5층짜리: 최근 1·3·3층 4.95억, 4층 이상 4.65억)
+    if len(high) < 3 or med_price(high) <= med_price(recent_rows): return None
     floors = "·".join(str(int(fl(r))) for r in recent_rows)
     return (f"최근 거래 {len(recent_rows)}건이 모두 저층({floors}층)이라 시세가 낮게 잡혔을 수 있어요. "
             f"최근 6개월 4층 이상 {len(high)}건 중위는 {eok(med_price(high))}이에요")   # 억·만 모두 받침이라 「이에요」
