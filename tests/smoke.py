@@ -2065,7 +2065,7 @@ check("R164 결과 출력 줄이 끝에 하나(중간에 있으면 그 뒤 검�
 # R142: SKILL.md 다듬기 - 「이 집 사려면 현금」은 cash_needed까지(situations와 일치), 내부 메모·예고 문장 금지, 트리거 임장
 _s142 = (_root / "SKILL.md").read_text(encoding="utf-8")
 check("R142 가격 정해진 필요 현금도 cash_needed까지", "「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고" in _s142 and "(가격이 정해졌을 때)는 `--price`로 `acq_breakdown`" not in _s142)
-check("R142 답장에 내부 메모·예고 금지", "내부 메모" in _s142 and "「하나씩 여쭤볼게요」" in _s142)
+check("R142 답장에 내부 메모·예고 금지", "내부 메모" in _s142 and "「하나씩(하나만) 여쭤볼게요」" in _s142)
 check("R142 트리거 임장", "임장" in _s142.split("---")[1])
 
 # R143 스크립트 정확성: 청약 0건 안내가 시·도 전체엔 「더 넓게」 대신 기간 늘리기, 구는 실제 상위 지역 이름으로. find 예산과 먼 지역 안내
@@ -2223,7 +2223,7 @@ check("R153 문서에 remove 번호", "`watch.py remove 2`처럼 `list`의 번�
 _d154 = re.search(r"^description: (.*)$", skill, re.M).group(1)
 check("R154 청약 vs 매매는 생년월 먼저·당첨 뒤 경로", "청약 vs 매매" in skill and "첫 질문은 **생년월**" in skill and "「청약 당첨 뒤」" in skill
       and "## 청약 가점(「가점 몇 점이야」「청약 기다릴까 그냥 살까」)" in _sit and "## 청약 당첨 뒤" in _sit)
-check("R154 트리거 당첨 뒤 잔금·집 있는데 하나 더", "청약 당첨됐는데 잔금" in _d154 and "집 있는데 하나 더" in _d154 and len(_d154) <= 1024)
+check("R154 트리거 당첨 뒤 잔금·집 있는데 하나 더", "청약 당첨됐는데 중도금·잔금" in _d154 and "집 있는데 하나 더" in _d154 and len(_d154) <= 1024)
 # R155 스크립트 정확성: 남은 최고가보다 싼 뺀 거래는 peak_note에 안 적음 · 옆 구에 있는 단지 안내(전주 완산 → 덕진)
 _e155 = [_mk59(f"2025{m:02d}", d, 50000 + d * 10) for m in range(1, 7) for d in (5, 20)] + [_mk59(f"2025{m:02d}", d, 62000) for m in range(7, 13) for d in (5, 20)]
 _pb155 = _an.price_block(_e155 + [_mk59("202503", 25, 60000)], [f"2025{m:02d}" for m in range(12, 0, -1)])
@@ -2825,6 +2825,9 @@ with _tf.TemporaryDirectory() as _h:
     try: check("R248 모양 깨진 환율 캐시는 새로 받음", _rs177.get_fx("usd")["krw"] == 1319.6 and "stale" not in _rs177.get_fx("usd"))
     finally: _rs177.urllib.request.urlopen = _ou; _rs177.CACHE_DIR = _oc
 check("R248 금리·환율 캐시 처리 한 곳", (_root / "scripts" / "rates.py").read_text(encoding="utf-8").count("접속하지 못했어요") == 1)
+# R250 SKILL.md 다듬기: 트리거 중도금, 겹치는 「계약하려는데」 뺌, 본문·설명 여유
+check("R250 트리거 중도금·계약하려는데 중복 없음·하나만 여쭤볼게요 예고 금지", "하나만) 여쭤볼게요" in skill and "중도금" in _desc and "\"계약하려는데\"" not in _desc)
+check("R250 SKILL 본문 17.4KB 이하·설명 1020자 이하(여유)", len(skill.encode("utf-8")) <= 17400 and len(_desc) <= 1020)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
