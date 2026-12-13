@@ -788,6 +788,24 @@ with _tf44.TemporaryDirectory() as _d44:
     finally: _wt.CFG = _ocfg
 check("R44 감시 목록 읽기·저장", _e44 == [] and _l44[0]["apt"] == "래미안" and _bad44)
 
+# R45 새 기능: watch.py summary 한 줄 요약(최근 5건 중위·최고가 대비·마지막 거래·직거래 따로), 기준은 안 건드림, README 예약 실행
+_mk45 = lambda ym, d, p, g="중개거래": {"ym": ym, "dealYear": ym[:4], "dealMonth": ym[4:], "dealDay": str(d), "dealAmount": f"{p:,}", "dealingGbn": g}
+_it45 = {"area": "마포구", "apt": "래미안", "size": 84}
+_rows45 = [_mk45("202501", 3, 100000), _mk45("202602", 1, 90000), _mk45("202603", 1, 91000), _mk45("202604", 1, 92000),
+           _mk45("202605", 1, 93000), _mk45("202606", 9, 94000), _mk45("202606", 10, 40000, "직거래")]
+_s45 = _wt.summary_line(_it45, _rows45)
+check("R45 summary 최근 5건 중위·최고가 대비·마지막 중개거래·직거래 따로",
+      "최근 시세 9.20억(최근 5건 중위)" in _s45 and "최고가 10.00억 대비 -8.0%" in _s45
+      and "마지막 거래 2026.6.9 9.40억" in _s45 and "24개월 6건(직거래 1건 따로)" in _s45)
+check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
+check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
+with _tf.TemporaryDirectory() as _h:
+    _r = _run("watch.py", "summary", home=_h); check("R45 summary 빈 목록 안내", _r.returncode != 0 and "없어요" in _r.stderr)
+    _r = _run("watch.py", "--help", home=_h); check("R45 사용법에 summary", "summary" in _r.stderr)
+_rd45 = (_repo / "README.md").read_text(encoding="utf-8")
+check("R45 README summary·예약 실행", "watch.py summary" in _rd45 and "crontab -e" in _rd45 and "data_go_kr.key" in _rd45)
+check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

@@ -286,10 +286,24 @@ python3 subscription.py "성남" --months 6          # 근처 청약 공고·1�
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
 python3 watch.py list                              # 감시 목록 (해제: watch.py remove <단지명>)
+python3 watch.py summary                           # 단지마다 최근 시세·최고가 대비·마지막 거래를 한 줄씩(알림 기준은 그대로)
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
 open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)
 ```
+
+#### 관심 단지를 매일 자동으로 확인하기 (맥·리눅스)
+
+`watch.py`는 돌릴 때만 확인해요. 매일 아침 9시에 저절로 돌게 하려면 터미널에서 `crontab -e`를 열고 아래 한 줄을 넣으세요. 결과는 홈 폴더의 `k-realestate-watch.log`에 쌓여요.
+
+```bash
+0 9 * * * cd ~/.claude/skills/k-realestate/scripts && (date; /usr/bin/python3 watch.py) >> ~/k-realestate-watch.log 2>&1
+```
+
+- `/usr/bin/python3`는 터미널에서 `which python3`로 나온 경로로 바꿔 넣어도 돼요(예약 실행은 PATH가 짧아서 전체 경로가 안전해요)
+- 인증키는 `~/.config/k-realestate/data_go_kr.key` 파일에 넣어 두세요. 예약 실행에는 터미널에서 넣은 `DATA_GO_KR_KEY` 환경변수가 따라가지 않아요
+- 실거래는 계약 뒤 30일 안에 신고돼서, 하루에 한 번이면 충분해요(하루 호출 한도도 아껴요)
+- 그만두려면 `crontab -e`에서 그 줄을 지우면 돼요. 윈도우는 「작업 스케줄러」에서 같은 명령을 매일 실행으로 등록해요
 
 ---
 

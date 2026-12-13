@@ -2,6 +2,7 @@
 관심 목록: ~/.config/k-realestate/watch.json  [{"area":"마포구","apt":"마포래미안푸르지오","size":84}]
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
+       python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래를 한 줄씩
        python3 watch.py list | remove <단지명>
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
@@ -54,8 +55,8 @@ def tag_of(r, peak, ref):
     if ref and p < ref * CHEAP: return "급매"
     return "거래"
 
-def check(item, seen):
-    """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError."""
+def complex_deals(item):
+    """관심 단지 하나의 지난 24개월 매매(해제 뺌, 같은 동·등록 평형 ±3㎡). 이름을 못 찾으면 ValueError."""
     code, _ = locate_complex(item["area"], item["apt"])
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
@@ -65,33 +66,65 @@ def check(item, seen):
     names = pick_names(rows, item["apt"], cands)
     mine = [r for r in rows if apt_name(r) in names]
     dong, _ = pick_dong(mine, item.get("dong"))
-    mine = [r for r in mine if dong_name(r) == dong and abs(_num(r["excluUseAr"]) - item["size"]) <= SIZE_TOL_M2]
+    return [r for r in mine if dong_name(r) == dong and abs(_num(r["excluUseAr"]) - item["size"]) <= SIZE_TOL_M2]
+
+def market(brk):
+    """중개거래(오래된 것 → 최근)로 (최고가, 최근 5건 중위). 최근 5건은 날짜 기준(값 상위 5건 아님)."""
+    peak = max(map(deal_price, brk), default=0)
+    recent = sorted(deal_price(r) for r in brk[-5:])
+    return peak, (recent[len(recent) // 2] if recent else 0)
+
+def eok(v): return f"{v / 10000:.2f}억"
+
+def summary_line(item, mine):
+    """감시 단지 하나를 한 줄로: 최근 시세 · 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)."""
+    head = f'- {item["area"]} {item["apt"]} {item["size"]:g}㎡: '
+    brk = sorted(broker_rows(mine), key=deal_order)
+    if not brk:
+        return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
+    peak, ref = market(brk)
+    last = brk[-1]
+    gap = (ref / peak - 1) * 100
+    return (head + f'최근 시세 {eok(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok(peak)}' +
+            (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
+            f' · 마지막 거래 {last["dealYear"]}.{int(last["dealMonth"])}.{int(last["dealDay"])} {eok(deal_price(last))}'
+            f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else ""))
+
+def check(item, seen):
+    """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError."""
+    mine = complex_deals(item)
     old = [r for r in mine if deal_key(r) in seen]
     new = [r for r in mine if deal_key(r) not in seen]
-    brk_old = sorted(broker_rows(old), key=deal_order)
-    peak = max(map(deal_price, brk_old), default=0)
-    recent = sorted(deal_price(r) for r in brk_old[-5:])   # 최근 5건 중위(값 상위 5건 아님)
-    ref = recent[len(recent) // 2] if recent else 0
+    peak, ref = market(sorted(broker_rows(old), key=deal_order))
     msgs = []
     for r in sorted(new, key=deal_order):
         when = f'{r["dealYear"]}.{int(r["dealMonth"])}.{int(r["dealDay"])}'
         tag = tag_of(r, peak, ref)
         if not is_direct(r): peak = max(peak, deal_price(r))   # 새 거래끼리도 순서대로 신고가를 따진다
         msgs.append(f'[{tag}] {r["aptNm"]} {area_type(r)}㎡ {r["floor"]}층 '
-                    f'{deal_price(r) / 10000:.2f}억 ({when})' +
+                    f'{eok(deal_price(r))} ({when})' +
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
 if __name__ == "__main__":
     USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
              "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
+             "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래 한 줄\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명>       → 감시 그만하기")
     items = load_items()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd not in ("", "add", "list", "remove"): raise SystemExit(USAGE)
+    if cmd not in ("", "add", "list", "remove", "summary"): raise SystemExit(USAGE)
     if cmd == "list":
         print("\n".join(f'- {x["area"]} {x["apt"]} {x["size"]:g}㎡' for x in items) or "감시 중인 단지가 없어요"); sys.exit()
+    if cmd == "summary":   # 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게
+        if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
+        for i, it in enumerate(items):
+            try: print(summary_line(it, complex_deals(it)))
+            except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
+            except SystemExit as e:
+                print(f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {e}'); sys.exit(1)
+        print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요"); sys.exit()
     if cmd == "remove":
         if len(sys.argv) < 3: raise SystemExit("사용법: python3 watch.py remove <단지명>  (목록은 python3 watch.py list)")
         keep = [x for x in items if x["apt"] != sys.argv[2]]
