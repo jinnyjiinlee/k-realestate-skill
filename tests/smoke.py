@@ -3200,5 +3200,9 @@ with _tf.TemporaryDirectory() as _h294:
     _r294 = _run("report.py", str(pathlib.Path(_h294) / "s.json"), str(pathlib.Path(_h294) / "o.html"))
     check("R294 후보가 이름 글자뿐 → 묶음 모양 안내", _r294.returncode == 1 and '1번째 후보가 { ... } 묶음이 아니에요("마포")' in _r294.stderr)
 
+# R295 대화 품질: find 표의 「연한 임박」을 초급엔 풀이(노원 59 5억 답장에서 용어 그대로), glossary 기준(25년)과 같게
+check("R295 초급 age_flag 풀이", "(초급은 「연한 임박(지은 지 25년+)」 풀이)" in skill
+      and "25년 넘으면 「연한 임박」" in (pathlib.Path(__file__).resolve().parent.parent / "k-realestate/rules/glossary.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

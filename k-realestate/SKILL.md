@@ -58,7 +58,7 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
 - 용어 질문("LTV가 뭐야?")은 `rules/glossary.md` 순서(한 줄 → 없으면 생기는 일 → 내 숫자 예시)로 답한다. 「A랑 B 뭐가 나아?」는 말 안 한 상황(첫 집·여유 빠듯함)을 단정하지 말고 「~라면 A」로 나눈다
 
 ## 흐름
-- 스크립트는 이 스킬 폴더의 `scripts`에서 실행. 금액은 만원, budget·find는 `3억`도 된다
+- 스크립트는 이 스킬 폴더의 `scripts`에서 실행. 금액은 만원(budget·find는 `3억`도)
 - 시작 전 `rules/loan_rules.json`의 `as_of`가 30일 넘었으면 최신 대출 대책을 공식 자료로 검색해 고친다(못 하면 `rules_note` 전달)
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - `--price` 없이는 `max_price`만 나온다. 대출·월 상환·`binding`(막는 규제)은 `--price <max_price>`로 한 번 더 돌려 쉬운 말로. 이유 문장까지 빌리는 돈은 `borrow`만(`loan_limit` 같이 X), 현금 줄은 `cash_used`(`cash_needed`는 최소 현금)
@@ -73,8 +73,8 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
    - `max_price`는 현금을 다 쓰는 가격(남는 현금 없음). 이사·수리비는 `--price`를 낮춰
    - 동네를 모르거나 「서울」처럼 넓으면 `rules/situations.md` 「넓은 지역 예산」대로(첫 답장 find X, 「부산 어디든」이면 2단계 시·도 찾기)
 2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84`(34평도 됨, `--areas 부산`처럼 시·도 이름만이면 그 안 전부, 지역 오류는 예산 단계와 같이) → 위에서부터 3~5곳(건너뛰지 않고)을 사용자와 고른다
-   - 평형 안 말하면 표 앞에 「84㎡(34평형) 기준이에요」. 신축이면 `--since 10년`, `build_year`·`age_flag`는 표에 같이
-   - 결과가 비면 `closest_above`(조금 넘는 곳)·`cheaper_options`(더 싼 곳)로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
+   - 평형 안 말하면 표 앞에 「84㎡(34평형) 기준이에요」. 신축이면 `--since 10년`, `build_year`·`age_flag`는 표에 같이(초급은 「연한 임박(지은 지 25년+)」 풀이)
+   - 결과가 비면 `closest_above`·`cheaper_options`로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
    - `land_lease`가 붙은 단지(토지임대부, analyze에도)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] > /tmp/a1.json`
    - 구를 모르면 `부산 엘시티`처럼 시·도만(`rules/regions.md`)
