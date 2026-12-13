@@ -3185,5 +3185,20 @@ check("R293 용어집 전매제한 항목(2023-04-07 수도권 3년·비수도�
 check("R293 용어집 리모델링(15년·15%)", "리모델링: " in _g293 and "15년" in _g293.split("리모델링: ")[1].split("\n")[0])
 check("R293 원칙 어려운 말 풀기", not any(w in _p293 for w in ("마지노선", "전이가", "전조", "무리한 레버리지")) and "(수급)" in _p293)
 
+# R294 에러·예외: Ctrl+C면 Traceback 대신 한 줄, 모르는 옵션 뒤 음수 값(-3)은 옵션으로 안 셈·--debt-payment/--debt-monthly → --debt-yearly, 후보가 이름 글자뿐
+_r294 = _run("-c", "import common; raise KeyboardInterrupt")
+check("R294 Ctrl+C → 한 줄(Traceback X)", "중간에 멈췄어요" in _r294.stderr and "Traceback" not in _r294.stderr)
+_r294 = _run("-c", "import common; raise ValueError('x')")
+check("R294 다른 오류는 Traceback 그대로", "Traceback" in _r294.stderr and "중간에 멈췄어요" not in _r294.stderr)
+_r294 = _run("budget.py", "--cash", "30000", "--income", "8000", "--debt-payment", "-3")
+check("R294 모르는 옵션 뒤 -3은 값", "모르는 옵션이에요: --debt-payment." in _r294.stderr and "혹시 --debt-yearly인가요?" in _r294.stderr)
+_r294 = _run("budget.py", "--cash", "30000", "--income", "8000", "--debt-monthly", "50")
+check("R294 --debt-monthly → 1년 치로", "혹시 --debt-yearly인가요? 달마다 갚는 돈이면 12를 곱한" in _r294.stderr)
+with _tf.TemporaryDirectory() as _h294:
+    _s294 = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8")); _s294["candidates"] = ["마포"]
+    (pathlib.Path(_h294) / "s.json").write_text(_j.dumps(_s294, ensure_ascii=False), encoding="utf-8")
+    _r294 = _run("report.py", str(pathlib.Path(_h294) / "s.json"), str(pathlib.Path(_h294) / "o.html"))
+    check("R294 후보가 이름 글자뿐 → 묶음 모양 안내", _r294.returncode == 1 and '1번째 후보가 { ... } 묶음이 아니에요("마포")' in _r294.stderr)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

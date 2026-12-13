@@ -6,6 +6,15 @@ DATA_DIR = SKILL_DIR / "data"
 CACHE_DIR = pathlib.Path.home() / ".cache" / "k-realestate"
 KEY_FILE = pathlib.Path.home() / ".config" / "k-realestate" / "data_go_kr.key"
 
+STOPPED_MSG = "중간에 멈췄어요. 같은 명령을 다시 실행하면 이미 받은 자료는 저장본으로 빨리 이어져요"
+
+def _excepthook(kind, value, tb, _orig=sys.excepthook):
+    """Ctrl+C로 멈추면 파이썬 오류 덩어리(Traceback) 대신 한 줄. 다른 오류는 그대로(고칠 때 필요)."""
+    if issubclass(kind, KeyboardInterrupt): print("\n" + STOPPED_MSG, file=sys.stderr); return
+    _orig(kind, value, tb)
+
+sys.excepthook = _excepthook   # 스크립트가 모두 common을 불러오니 여기 한 곳에서 건다
+
 def clean_key(raw):
     """붙여넣기 실수를 너그럽게: 앞뒤 빈칸·따옴표, 'serviceKey=' 머리, 빈 줄을 걷어낸 첫 줄."""
     lines = [l.strip() for l in str(raw).splitlines() if l.strip()]
@@ -201,7 +210,10 @@ def _close_hint(bad, known):
     """오타 옵션에 가장 비슷한 옵션 하나(--cahs → --cash, --budget → --max). 없으면 빈 문자열."""
     names = {k.lstrip("-"): k for k in known}   # 앞의 --까지 비교하면 --foo가 --top과 닮아 보인다
     word = bad[0].split("=")[0].lstrip("-").lower()
-    if OPT_SYNONYMS.get(word) in names: return f" 혹시 {names[OPT_SYNONYMS[word]]}인가요?"
+    syn = OPT_SYNONYMS.get(word) or OPT_SYNONYMS.get(word.split("-")[0])   # --debt-payment → debt → --debt-yearly
+    if syn in names:
+        monthly = syn == "debt-yearly" and "month" in word   # 달마다 갚는 돈을 넣으려던 것: 1년 치로 바꿔 넣어야 한다
+        return f" 혹시 {names[syn]}인가요?" + (" 달마다 갚는 돈이면 12를 곱한 1년 치로 넣어 주세요." if monthly else "")
     m = difflib.get_close_matches(word, list(names), n=1, cutoff=0.7)
     return f" 혹시 {names[m[0]]}인가요?" if m else ""
 
@@ -307,7 +319,7 @@ class KoParser(argparse.ArgumentParser):
         elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"
         elif (m := re.search(r"unrecognized arguments: (.+)", message)):
             words = m.group(1).split()
-            bad = [w for w in words if w.startswith("-")]
+            bad = [w for w in words if w.startswith("-") and not re.fullmatch(r"-[\d.,]+.*", w)]   # --debt-payment -3의 「-3」은 값
             if bad: msg = self._unknown_msg(bad)
             else:   # --region 성남 분당, --cash 3억 5천처럼 값에 띄어쓰기가 있어 뒤 단어가 남은 경우
                 msg = (f"'{m.group(1)}' 부분이 어느 옵션 값인지 모르겠어요. 값에 띄어쓰기가 있으면 "

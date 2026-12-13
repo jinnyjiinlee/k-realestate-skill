@@ -429,7 +429,10 @@ def candidates_problem(spec):
     if not isinstance(cands, list): return "spec의 candidates는 후보 목록([ ... ])이어야 해요" + SPEC_HELP
     if not cands: return "spec의 candidates가 비어 있어요. analyze.py로 본 후보를 1곳 이상 넣어 주세요"
     for i, c in enumerate(cands, 1):
-        a = c.get("analysis") if isinstance(c, dict) else None
+        if not isinstance(c, dict):   # ["마포"]처럼 이름만 넣은 경우: analysis를 찾기 전에 모양부터
+            return (f"{i}번째 후보가 {{ ... }} 묶음이 아니에요({json.dumps(c, ensure_ascii=False)[:30]}). "
+                    '{"analysis": analyze.py 결과, "verdict": "한 줄 결론", ...} 모양으로 넣어 주세요. 형식은 templates/spec_example.json을 보세요')
+        a = c.get("analysis")
         if isinstance(a, dict) and "error" in a:
             return f"{i}번째 후보의 analysis가 오류 결과예요({a['error']}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
         if not isinstance(a, dict) or not all(k in a for k in ("region", "apt", "area_m2", "price")):
