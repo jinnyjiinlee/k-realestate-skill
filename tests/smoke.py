@@ -1374,6 +1374,8 @@ _c81 = _sc81.calc(_d81(1985, 1, 1), 0, _d81(2016, 1, 1), spouse_since=_d81(2008,
 check("R81 배우자 통장 절반·3점까지·합계 17점까지", _c81["items"]["청약통장"]["spouse_bonus"] == 3 and _c81["items"]["청약통장"]["score"] == 15)
 _c81 = _sc81.calc(_d81(1980, 1, 1), 3, _d81(2005, 1, 1), spouse_since=_d81(2005, 1, 1), on=_d81(2026, 12, 13))
 check("R81 만점 84 넘지 않음", _c81["items"]["청약통장"]["score"] == 17 and _c81["total"] == 32 + 20 + 17)
+_c239 = _sc81.calc(_d81(1990, 5, 1), 2, _d81(2010, 1, 1), spouse_since=_d81(2015, 1, 1), on=_d81(2026, 12, 14))["items"]["청약통장"]
+check("R239 본인 17점이면 배우자 가점 0점으로 표시(실제 더한 점수)", _c239["own"] == 17 and _c239["spouse_bonus"] == 0 and _c239["score"] == 17)
 _c81 = _sc81.calc(_d81(1980, 1, 1), 3, _d81(2005, 1, 1), own_home=True)
 check("R81 유주택 → 가점제 아님", _c81["total"] is None and "추첨제" in _c81["note"])
 _r = _run("score.py", "--birth", "1990-05", "--married", "2019-10", "--dependents", "2", "--account-since", "2016-03", "--date", "2026-12-13")

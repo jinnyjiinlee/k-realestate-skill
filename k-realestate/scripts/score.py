@@ -87,13 +87,16 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
     if spouse_since:
         sp = min(3, account_score(months_between(spouse_since, on) // 2))   # 배우자 가입기간의 50%로 센 점수, 3점까지
     acc_total = min(17, acc + sp)
+    sp_cut = sp - (acc_total - acc)   # 본인 통장이 이미 17점 가까우면 배우자 점수가 다 못 들어간다
+    sp = acc_total - acc
     total = h_score + dep + acc_total
     if add_years(birth, 19) > on:   # 주택공급에 관한 규칙 제4조: 미성년자는 자녀를 키우거나 형제자매를 부양하는 세대주만 신청
         notes.append("모집공고일에 만 19세가 안 돼요. 미성년자는 자녀를 키우거나 부모가 안 계셔서 형제자매를 부양하는 세대주일 때만 청약할 수 있어요")
     notes.append("부양가족은 같은 주민등록표의 배우자·미혼 자녀, 3년 넘게 같이 올라 있는 부모(부모 중 한 분이라도 집이 있으면 제외)예요. 본인은 세지 않아요")
     if minor_cap: notes.append(f"만 19세 전에 가입한 기간은 {minor_cap}년까지만 쳐 줘서 통장 가입기간을 {acc_m // 12}년 {acc_m % 12}개월로 셌어요"
                                + ("(2024년 7월 1일 청약부터 5년). 2023년 이전 미성년 기간을 어떻게 세는지는 청약홈 계산기로 확인하세요" if minor_cap == 5 else ""))
-    if spouse_since: notes.append("배우자 통장 점수는 배우자 가입기간의 절반으로 센 점수를 3점까지 더해요(특별공급에는 안 써요)")
+    if spouse_since: notes.append("배우자 통장 점수는 배우자 가입기간의 절반으로 센 점수를 3점까지 더해요(특별공급에는 안 써요)"
+                                  + (f". 다만 본인과 합쳐 17점까지라 배우자 점수 중 {sp_cut}점은 더해지지 않았어요" if sp_cut else ""))
     if any(x.day == 1 for x in (birth, account_since)): notes.append("날짜를 1990-03처럼 년-월까지만 넣었다면 그 달 1일로 셌어요. 기간 경계에 걸리면 정확한 날짜로 다시 계산하세요")
     notes.append("모집공고일 기준이라 공고일을 --date로 넣으면 그날 점수가 나와요. 최종 확인은 청약홈 가점 계산기로 하세요")
     summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dep} + 청약통장 {acc_total})"
