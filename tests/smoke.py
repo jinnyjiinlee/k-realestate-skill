@@ -134,6 +134,21 @@ check("R27 가로축은 조회 기간 전체", "2026.01</span>" in _sv and "2026
 check("R27 거래 끊김 문구 마지막 점", "마지막 점은 최근 시세가 아니에요" in _html)
 check("R27 청약 없으면 꼬리말에 청약홈 없음", "청약홈" in _html and "청약홈" not in render({**_one, "subscription": []}))
 
+# R99 결정 리포트 디자인: 가격대가 크게 다르면 후보마다 눈금·직거래 뺀 중개 건수·빈 동·이름표 줄바꿈
+from report import shared_range
+_lo = [{"ym": f"2026{k:02d}", "median": 80000 + k * 300, "n": 1} for k in range(1, 13)]
+_hi = [{"ym": f"2026{k:02d}", "median": 300000 + k * 9000, "n": 1} for k in range(1, 13)]
+_c = lambda m: {"analysis": {"monthly": m}}
+check("R99 가격대 크게 다르면 후보마다 눈금", shared_range([_c(_lo), _c(_hi)]) == "own" and "단지마다 눈금이 달라요" in spark(_lo, rng="own")
+      and "8억 3,600만" in spark(_lo, rng="own"))
+check("R99 비슷한 가격대는 같은 눈금 유지", isinstance(shared_range(_spec["candidates"]), tuple) and shared_range(_spec["candidates"][:1]) is None)
+check("R99 직거래만 있으면 중개 0건 표시", "중개 0건 · 직거래 등 1건" in _html and "중개 2건 · 직거래" not in _html)
+_nd = _j.loads(_j.dumps(_one)); _nd["candidates"][0]["analysis"]["dong"] = None
+check("R99 동 없으면 꼬리 점 없음", "서울특별시 마포구</p>" in render(_nd))
+_rb = _j.loads(_j.dumps(_one)); _rb["candidates"][0]["analysis"]["rebuild"] = {"flag": "재건축 연한 도래(30년+)"}
+check("R99 재건축 이름표 한 덩어리", '<span class="nw">재건축 연한 도래(30년+)</span>' in render(_rb))
+check("R99 예시 spec 근거가 숫자와 맞음", "중개거래 1건" not in _html and "중개거래 0건" in _html)
+
 # R4 설치 경험: README 숫자·명령이 실제와 맞는지, 첫 실행 오류가 친절한지
 import re as _re, subprocess as _sp, tempfile as _tf, os as _os, urllib.error as _ue
 _repo = _root.parent; _readme = (_repo / "README.md").read_text(encoding="utf-8")
@@ -1059,7 +1074,7 @@ check("R63 집값 없는 예산은 최대 가격만", "대출 가능액" not in 
 _m63 = _j.loads(_j.dumps(_spec)); _m63["budget"].update(years=30, years_note="넣은 대출 기간 40년 대신 30년으로 계산했어요", unit_note="--cash 3은 3만 원으로 계산했어요")
 _a63 = _m63["candidates"][1]["analysis"]; _a63["price"]["yoy_pct"] = None; _a63.update(months=12, months_note="1년 전 대비(yoy)를 보려면 --months 15 이상으로 넣어 주세요", area_note="전용 85㎡ 거래가 없어서 가장 가까운 84㎡로 봤어요")
 _h63 = render(_m63)
-check("R63 월 상환에 대출 기간", "4.98% · 30년 · " in _h63)
+check("R63 월 상환에 대출 기간", "4.98% · 30년 ·</span> " in _h63)
 check("R63 만기·단위 안내 표시", "<b>만기</b>" in _h63 and "<b>단위</b>" in _h63)
 check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가까운 84㎡" in _h63 and "12개월만 조회해서" in _h63 and "--months" not in _h63)
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30

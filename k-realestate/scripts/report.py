@@ -25,7 +25,8 @@ def spark(monthly, w=600, h=140, rng=None):
     if len(pts) < 2: return '<p class="muted">거래가 적어 그래프를 그리지 않았어요</p>'
     xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
     lo, hi = min(ys), max(ys)
-    glo, ghi = rng if rng else (lo, hi)
+    own = rng == "own"   # 가격대가 많이 달라 후보마다 자기 눈금
+    glo, ghi = rng if rng and not own else (lo, hi)
     span = (ghi - glo) or 1
     last = (len(monthly) - 1) or 1
     X = lambda i: 6 + i / last * (w - 12)
@@ -41,7 +42,8 @@ def spark(monthly, w=600, h=140, rng=None):
              if idle >= 3 else "")
     when = lambda v: ym(xs[ys.index(v)])
     sep = '<i class="sep"> · </i>'
-    same = f'{sep}<span class="nw">후보끼리 같은 눈금</span>' if rng else ""
+    same = (f'{sep}<span class="nw">가격대가 달라 단지마다 눈금이 달라요</span>' if own
+            else f'{sep}<span class="nw">후보끼리 같은 눈금</span>' if rng else "")
     scale = (f'<span class="yt">{eok(ghi)}</span><span class="yb">{eok(glo)}</span>' if rng else "")
     return (f'<figure class="spark{" scaled" if rng else ""}"><figcaption><b>월별 중위가</b><span><span class="nw">가장 높은 달 {eok(hi)}({when(hi)})</span>{sep}'
             f'<span class="nw">가장 낮은 달 {eok(lo)}({when(lo)})</span>{same}</span></figcaption><div class="plot">{scale}'
@@ -53,11 +55,18 @@ def ym_dot(text):
     """'한국은행 주담대 평균금리 202610' → '... 2026.10'(6자리 연월만 바꿔요)"""
     return re.sub(r"(?<!\d)(20\d\d)(0[1-9]|1[0-2])(?!\d)", r"\1.\2", text or "")
 
+SHARE_MIN = 1 / 3   # 한 후보의 가격 폭이 합친 폭의 이만큼도 안 되면 같은 눈금에서 선이 납작해져요
+
 def shared_range(cands):
-    """후보 2개 이상이면 모든 후보 월별 중위가의 최저·최고(같은 세로 눈금용). 아니면 None."""
+    """후보 2개 이상이면 모든 후보 월별 중위가의 최저·최고(같은 세로 눈금용). 후보 1개면 None.
+    가격대가 크게 달라(노원 8억 vs 강남 34억) 한 후보 선이 납작해지면 "own"(후보마다 자기 눈금)."""
     if len(cands) < 2: return None
-    ys = [m["median"] for c in cands for m in (c["analysis"].get("monthly") or []) if m.get("median")]
-    return (min(ys), max(ys)) if ys else None
+    per = [[m["median"] for m in (c["analysis"].get("monthly") or []) if m.get("median")] for c in cands]
+    ys = [y for v in per for y in v]
+    if not ys: return None
+    span = max(ys) - min(ys)
+    if span and any(len(v) >= 2 and (max(v) - min(v)) / span < SHARE_MIN for v in per): return "own"
+    return (min(ys), max(ys))
 
 def short_name(apt):
     """'마포래미안푸르지오 (4개 단지 합산)' → '마포래미안푸르지오'"""
@@ -117,8 +126,8 @@ def candidate(c, rng=None):
     if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
         thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
     return f'''<section class="cand">
-  <header><div><p class="eyebrow">{E(a["region"])} · {E(str(a.get("dong") or ""))}</p>
-  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" (약 {a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(" · " + E(a["rebuild"]["flag"])) if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
+  <header><div><p class="eyebrow">{E(a["region"])}{" · " + E(str(a["dong"])) if a.get("dong") else ""}</p>
+  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" (약 {a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
@@ -126,16 +135,21 @@ def candidate(c, rng=None):
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
     <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
-    <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v)}</em></div>
+    <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [], rng=rng)}
   {deals(p.get("last_deals"))}
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
 
-def vol_sub(v):
-    """거래량 칸 아랫줄: 직전 6개월 건수, 최근 달이 신고 기한 안이면 신고 끝난 달끼리 비교한 증감도."""
-    sub = "직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건'
+def vol_sub(v, monthly=None):
+    """거래량 칸 아랫줄: 직전 6개월 건수, 최근 달이 신고 기한 안이면 신고 끝난 달끼리 비교한 증감도.
+    거래 수엔 직거래도 들어 있어서, 시세 계산에 쓴 중개거래가 더 적으면 그 수를 앞에 붙여요."""
+    sub = "직전 6개월 자료 없음" if v.get("prev6m") is None else f'<span class="nw">직전 6개월 {v["prev6m"]}건</span>'
+    recent = (monthly or [])[-6:]
+    if v.get("last6m") is not None and len(recent) == 6 and all("n" in m for m in recent):
+        broker = sum(m["n"] for m in recent)
+        if broker < v["last6m"]: sub = f'<span class="nw">중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건</span> · ' + sub
     st = v.get("settled") or {}
     if st.get("change_pct") is not None:
         sub += f' · <span class="nw">신고 끝난 달 기준 {sgn(st["change_pct"])}</span>'
@@ -165,7 +179,7 @@ def budget_block(b, over85=True):
              if len(lim) > 1 else f'<table><caption>대출 한도 계산</caption>{rows}</table>' if rows else "")
     pay = b.get("monthly_payment")
     term = f' · {b["years"]}년' if b.get("years") else ""
-    rate = f'금리 {b["rate_pct"]}%{term} · {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
+    rate = f'<span class="nw">금리 {b["rate_pct"]}%{term} ·</span> {E(ym_dot(b.get("rate_source", "")))}' if b.get("rate_pct") is not None else "금리 정보 없음"
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
         return f'''<section class="budget"><h2>우리 예산</h2>
   <div class="nums one">
