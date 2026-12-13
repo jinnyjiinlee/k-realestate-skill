@@ -840,9 +840,17 @@ check("R47 summary 마지막 거래가 특이면 표시", "특이 거래" in _s4
 _ex47 = lambda a: {"excluUseAr": a}
 check("R47 등록 면적 맞추기(±3 없고 ±5 안)", _wt.snap_size([_ex47("59.9")] * 3, 63) == 59 and _wt.snap_size([_ex47("59.9")], 60) == 60
       and _wt.snap_size([_ex47("84.9")], 63) == 63 and _wt.snap_size([], 63) == 63)
-_wt47 = (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
-check("R47 add 중복 확인이 try 밖(SystemExit가 '등록은 했지만'으로 새지 않게)",
-      _wt47.index("면적을 맞춘 뒤 다시 보면") > _wt47.index('note = f"등록은 했지만'))
+_ocr47, _ost47, _ocf47 = _wt.complex_rows, _wt.STATE, _wt.CFG   # 면적을 맞춘 뒤 겹치면 '이미 감시 중'(R68: cmd_add 함수로 직접)
+with _tf.TemporaryDirectory() as _d47:
+    _wt.STATE, _wt.CFG = pathlib.Path(_d47) / "s.json", pathlib.Path(_d47) / "w.json"
+    _wt.complex_rows = lambda it: [{"excluUseAr": "59.9", "aptNm": "가", "dealYear": "2026", "dealMonth": "1", "dealDay": "1",
+                                    "floor": "3", "dealAmount": "90,000", "dealingGbn": "중개거래", "ym": "202601"}]
+    _items47 = [{"area": "마포구", "apt": "가", "size": 59}]
+    _o47 = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(_o47): _rc47 = _wt.cmd_add(_items47, ["마포구", "가", "63"])
+    finally: _wt.complex_rows, _wt.STATE, _wt.CFG = _ocr47, _ost47, _ocf47
+check("R47 add 면적 맞춘 뒤 중복이면 추가 안 함", _rc47 == 0 and "이미 감시 중" in _o47.getvalue() and len(_items47) == 1)
 try: resolve_sgg("서울"); _m47 = ""
 except AmbiguousRegion as e: _m47 = str(e)
 check("R47 여러 곳 지역은 남은 수·구 이름 안내", "외 17곳" in _m47 and "구·시 이름까지" in _m47)
@@ -1081,6 +1089,28 @@ check("R67 '7단지'로 불러도 '목동신시가지7' 찾기", _rt.match_compl
 check("R67 '1단지'가 11·12단지에 안 걸림", _rt.match_complex(_mc67, "목동신시가지1단지") == [("목동신시가지1", 1)]
       and _rt.match_complex(_mc67, "목동신시가지1") == [("목동신시가지1", 1)])
 check("R67 analyze areas에 고른 평형 포함", "i < 6 or a == area" in (_scripts / "analyze.py").read_text(encoding="utf-8"))
+
+# R68 코드 품질: 정리한 도우미가 같은 답을 내는지
+check("R68 구 있는 시는 코드로도 구로 펼침", [c for c, _ in _rt.find_sgg("41110")] == [c for c, _ in _rt.find_sgg("수원")]
+      and _rt.find_sgg("99999") == [] and len(_rt.find_sgg("41110")) == 4)
+_cnt68 = _sb.rank1_counts(_cr49)
+check("R68 청약 집계 한 번으로 경쟁률·공급 안내", _sb.rank1_rates(_cr49, _cnt68) == _sb.rank1_rates(_cr49)
+      and _sb.small_supply_note(_cr49, _cnt68) == _sb.small_supply_note(_cr49))
+check("R68 재건축 이름표 analyze·find 한 곳", _an.AGE_LABEL["due"] == _fd.age_flag(_y - 31) and _an.rebuild_block(_y - 26, "11440")["flag"] == "연한 임박(25년+)")
+_nf68 = _an.not_found("마포구", "없는단지", 36, [])
+check("R68 못 찾음 결과 모양", _nf68["did_you_mean"] == [] and "hint" in _nf68 and "마포구에서 최근 36개월" in _nf68["error"]
+      and "hint" not in _an.not_found("마포구", "래미", 36, [("래미안", 0)]))
+_obr = budget.R["default_rate_pct"]
+import rates as _rt68
+_og68 = _rt68.get_rates
+try:
+    _rt68.get_rates = lambda: {"mortgage": {"value": 4.1, "month": "202610"}, "stale": True}
+    _p1 = budget.pick_rate()
+    _rt68.get_rates = lambda: (_ for _ in ()).throw(_rt68.RatesError("x"))
+    _p2 = budget.pick_rate()
+finally: _rt68.get_rates = _og68
+check("R68 budget 금리 고르기 도우미", _p1 == (4.1, "한국은행 주담대 평균금리 202610(접속 실패로 지난번 조회값)") and _p2 == (_obr, "기본값(한국은행 조회 실패)"))
+_r = _run("watch.py", "--help"); check("R68 watch main 함수로 나눠도 --help 정상", _r.returncode == 0 and "watch.py add" in _r.stdout)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

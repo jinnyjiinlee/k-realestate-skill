@@ -27,6 +27,8 @@ def age_stage(build_year):
     age = building_age(build_year)
     return "due" if age and age >= REBUILD_AGE else "near" if age and age >= NEAR_AGE else None
 
+AGE_LABEL = {"due": "재건축 연한 도래", "near": "연한 임박"}   # find.py age_flag도 같은 이름표
+
 def pick_area(rows, want):
     by = {}
     for r in rows: by.setdefault(area_type(r), []).append(r)
@@ -121,7 +123,7 @@ REDEV_LINKS = {"11": "서울 정비사업 정보몽땅 https://cleanup.seoul.go.
 
 def rebuild_block(build_year, code):
     stage = age_stage(build_year)
-    flag = {"due": f"재건축 연한 도래({REBUILD_AGE}년+)", "near": f"연한 임박({NEAR_AGE}년+)"}.get(stage)
+    flag = f"{AGE_LABEL[stage]}({REBUILD_AGE if stage == 'due' else NEAR_AGE}년+)" if stage else None
     return {"age": building_age(build_year), "flag": flag, "check_at": REDEV_LINKS.get(code[:2], "시·군·구청 도시정비 담당 부서")}
 
 SUFFIX = re.compile(r"^\(?\d*\)?(단지|차)?$")
@@ -152,6 +154,12 @@ def match_dong(dongs, want):
     if want in dongs: return want
     return next((d for d in dongs if d in (f"{want}동", f"{want}읍", f"{want}면")), None)
 
+def not_found(where, apt_q, months, cands):
+    """단지 이름이 부분일치로도 안 잡혔을 때의 결과: error + did_you_mean(비슷한 이름), 그것도 없으면 hint."""
+    return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
+            "did_you_mean": [n for n, _ in cands],
+            **({} if cands else {"hint": "비슷한 이름도 없어요. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
+
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
     try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
@@ -162,10 +170,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                 "did_you_mean": []}
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
-        where = sgg_name if len(resolve_sgg(area_q)) == 1 else area_q
-        return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
-                "did_you_mean": [n for n, _ in cands],
-                **({} if cands else {"hint": "비슷한 이름도 없어요. 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
+        return not_found(sgg_name if len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands)
     names = pick_names(trades, apt_q, cands)
     mine = [r for r in trades if apt_name(r) in names]
     use_dong, dongs_all = pick_dong(mine, dong)
@@ -175,6 +180,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
                 "dongs": list(dongs_all), "hint": "--dong을 빼거나 dongs에 있는 동 이름으로 다시 넣어 주세요"}
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
     names = [n for n in names if any(apt_name(r) == n for r in mine)]
+    build_year = mine[0].get("buildYear")
     apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
@@ -186,7 +192,7 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
     except SystemExit as e: rents, rent_err = [], str(e)   # 전월세 API 미신청·접속 끊김: 매매 진단은 살리고 전세만 비운다
     return {"region": sgg_name, "region_code": code, "apt": apt, "included_names": names, "dong_used": use_dong, "same_name_other_dongs": [d for d in dongs_all if d != use_dong], "other_names": [c[0] for c in cands if c[0] not in names][:4],
             "area_m2": area, "pyeong_hint": round(area / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE), "areas": [(a, len(r)) for i, (a, r) in enumerate(areas) if i < 6 or a == area],
-            "build_year": mine[0].get("buildYear"), "rebuild": rebuild_block(mine[0].get("buildYear"), code), "dong": mine[0].get("umdNm"),
+            "build_year": build_year, "rebuild": rebuild_block(build_year, code), "dong": mine[0].get("umdNm"),
             "price": price, "monthly": monthly_series(mine_a, ms), "volume": volume_block(mine_a, ms), "region_trend": region_block(trades, ms),
             "jeonse": {**jeonse_block(rents, names, area, price["recent_median"], months_back(6), use_dong,
                                       {r.get("aptSeq") for r in mine if r.get("aptSeq")}),

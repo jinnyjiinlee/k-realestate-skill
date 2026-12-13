@@ -63,15 +63,13 @@ def find_sgg(query):
     toks = _tokens(query)
     if len(toks) == 1 and toks[0].isdigit():   # 시군구 코드(11380). 비슷한 숫자로 넘겨짚지 않는다
         c = toks[0]
-        if c not in sgg: return []
-        kids = [(k, m) for k, m in sgg.items() if k != c and k[:4] == c[:4] and m.startswith(sgg[c] + " ")]
-        return kids or [(c, sgg[c])]
+        return _with_gu(sgg, c, sgg[c]) if c in sgg else []
     if len(toks) == 2 and toks[0].startswith("인천") and (("인천", toks[1]) in RENAMED):
         new = RENAMED[("인천", toks[1])]
         return [(c, n) for c, n in sgg.items() if c[:2] == "28" and n.split()[-1] in new]
     scored = _score(sgg, toks)
+    q = "".join(toks)
     if not scored:
-        q = "".join(toks)
         scored = [(0, c, n) for c, n in sgg.items() if q in n.replace(" ", "")]
     if not scored and len(toks) == 1 and len(q) >= 4:   # 띄어쓰기 없이 붙여 쓴 '수원영통'·'성남분당'·'서울마포'
         for i in range(2, len(q) - 1):
@@ -81,10 +79,14 @@ def find_sgg(query):
     best = max(x[0] for x in scored)
     out = []
     for _, c, n in [x for x in scored if x[0] == best]:
-        kids = [(k, m) for k, m in sgg.items() if k != c and k[:4] == c[:4] and m.startswith(n + " ")]
-        for h in kids or [(c, n)]:
+        for h in _with_gu(sgg, c, n):
             if h not in out: out.append(h)
     return out
+
+def _with_gu(sgg, code, name):
+    """구가 있는 시(수원시 → 수원시 장안구 …)면 그 구들, 아니면 자기 자신 → [(코드, 이름)]."""
+    kids = [(k, m) for k, m in sgg.items() if k != code and k[:4] == code[:4] and m.startswith(name + " ")]
+    return kids or [(code, name)]
 
 def suggest_sgg(word, n=3):
     """오타('강낭구')에 가까운 시·군·구 이름. 자동으로 바꾸지 않고 안내에만 쓴다."""
@@ -237,11 +239,12 @@ def _name_hit(q, key):
 
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터"""
+    hits = lambda q: collections.Counter(n for n in map(apt_name, rows) if _name_hit(q, name_key(n)))
     q = name_key(name)
-    names = collections.Counter(n for n in map(apt_name, rows) if _name_hit(q, name_key(n)))
+    names = hits(q)
     short = re.sub(r"(단지|아파트)$", "", q)
     if not names and short and short != q:   # '목동신시가지7단지'처럼 단지·아파트를 붙여 불렀는데 자료엔 '목동신시가지7'
-        names = collections.Counter(n for n in map(apt_name, rows) if _name_hit(short, name_key(n)))
+        names = hits(short)
     if not names:
         allnames = {apt_name(r) for r in rows}
         return [(n, 0) for n in difflib.get_close_matches(name, allnames, n=5, cutoff=0.4)]

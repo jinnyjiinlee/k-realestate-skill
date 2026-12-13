@@ -61,16 +61,16 @@ def rank1_counts(rows):
         req[t] = req.get(t, 0) + q; sup[t] = sup.get(t, 0) + s
     return req, sup
 
-def rank1_rates(rows):
-    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달)."""
-    req, sup = rank1_counts(rows)
+def rank1_rates(rows, counts=None):
+    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). counts(rank1_counts 결과)를 주면 다시 세지 않는다."""
+    req, sup = counts or rank1_counts(rows)
     return {t: round(req[t] / sup[t], 2) for t in req if sup[t] > 0}
 
 SMALL_SUPPLY = 5   # 공급이 이 세대수 이하인 주택형은 몇 명만 넣어도 경쟁률이 크게 보인다
 
-def small_supply_note(rows):
+def small_supply_note(rows, counts=None):
     """공급이 몇 세대뿐인 주택형: '74A 1세대'처럼 경쟁률을 부풀려 읽지 않게 한 줄. 없으면 None."""
-    _, sup = rank1_counts(rows)
+    _, sup = counts or rank1_counts(rows)
     few = [f"{t} {int(n)}세대" for t, n in sup.items() if 0 < n <= SMALL_SUPPLY]
     return (f"{', '.join(few)}는 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. 동네 수요는 공급이 많은 주택형 경쟁률로 보세요"
             if few else None)
@@ -91,7 +91,8 @@ def undersubscribed_note(rates):
 def competition(pblanc_no):
     """→ (주택형별 1순위 경쟁률, 공급이 아주 적은 주택형 안내 또는 None)"""
     rows = _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1)
-    return rank1_rates(rows), small_supply_note(rows)
+    counts = rank1_counts(rows)   # 경쟁률·공급 안내가 같은 집계를 쓴다(두 번 세지 않게)
+    return rank1_rates(rows, counts), small_supply_note(rows, counts)
 
 if __name__ == "__main__":
     argv = sys.argv[1:]

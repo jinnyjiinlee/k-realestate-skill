@@ -162,65 +162,71 @@ def check(item, seen, mine=None):
                     (" - 시세보다 20% 넘게 싸요. 지분·가족 간 거래일 수 있으니 급매로 보기 전에 확인하세요" if tag == "특이" else ""))
     return msgs, [deal_key(r) for r in mine]
 
-if __name__ == "__main__":
-    USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
-             "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
-             "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래 한 줄\n"
-             "        python3 watch.py list                  → 감시 중인 단지 보기\n"
-             "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
-    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    CMDS = ("add", "list", "remove", "summary")
-    if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
-        if {"-h", "--help"} & set(sys.argv[1:]): usage(USAGE)
-        import difflib
-        near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
-        raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
-    items = load_items()
-    if cmd == "list":
-        print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); sys.exit()
-    if cmd == "summary":   # 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게
-        if not items: raise SystemExit(EMPTY_MSG)
-        for i, it in enumerate(items):
-            try: print(summary_line(it, complex_deals(it)))
-            except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
-            except SystemExit as e: print(stopped_line(items, i, e)); sys.exit(1)
-        print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요"); sys.exit()
-    if cmd == "remove":
-        if len(sys.argv) < 3 or not sys.argv[2].strip():
-            raise SystemExit("사용법: python3 watch.py remove <단지명> [전용㎡]  (목록은 python3 watch.py list)")
-        size = parse_area(sys.argv[3]) if len(sys.argv) > 3 else None
-        keep, gone = remove_items(items, sys.argv[2], size)
-        save_items(keep)
-        st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
-        for x in gone: st.pop(state_key(x), None)
-        save_state(st)
-        print("감시 해제:", ", ".join(f'{x["apt"]} {x["size"]:g}㎡' for x in gone)); sys.exit()
-    if cmd == "add":
-        if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
-        if not sys.argv[2].strip() or not sys.argv[3].strip():
-            raise SystemExit("지역과 단지 이름을 비우지 말고 넣어 주세요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84")
-        it = {"area": sys.argv[2].strip(), "apt": sys.argv[3].strip(), "size": parse_area(sys.argv[4])}
-        if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); sys.exit()
-        try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
-        except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
-        note = ""
-        try:
-            rows = complex_rows(it)
-            size = snap_size(rows, it["size"])
-            if size != it["size"]:
-                note = f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
-                it["size"] = size
-            _, keys = check(it, set(), same_size(rows, size))
-            st = load_state(); st[state_key(it)] = keys; save_state(st)
-            note += (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
-                    f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
-        except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
-        except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
-        if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
-            print(f"이미 감시 중인 단지예요: {label(it)}"); sys.exit()
-        items.append(it)
-        save_items(items)
-        print(f"관심 단지 추가: {label(it)}"); print(note); sys.exit()
+USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
+         "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
+         "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래 한 줄\n"
+         "        python3 watch.py list                  → 감시 중인 단지 보기\n"
+         "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
+CMDS = ("add", "list", "remove", "summary")
+
+def cmd_summary(items):
+    """단지마다 한 줄 요약. 기준(watch_state)은 건드리지 않는다: 요약을 봐도 다음 알림이 사라지지 않게. → 종료코드"""
+    if not items: raise SystemExit(EMPTY_MSG)
+    for i, it in enumerate(items):
+        try: print(summary_line(it, complex_deals(it)))
+        except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
+        except SystemExit as e: print(stopped_line(items, i, e)); return 1
+    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요")
+    return 0
+
+def cmd_remove(items, args):
+    if not args or not args[0].strip():
+        raise SystemExit("사용법: python3 watch.py remove <단지명> [전용㎡]  (목록은 python3 watch.py list)")
+    keep, gone = remove_items(items, args[0], parse_area(args[1]) if len(args) > 1 else None)
+    save_items(keep)
+    st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
+    for x in gone: st.pop(state_key(x), None)
+    save_state(st)
+    print("감시 해제:", ", ".join(f'{x["apt"]} {x["size"]:g}㎡' for x in gone))
+    return 0
+
+def baseline(it):
+    """새로 넣는 단지의 이름·평형을 확인하고 지난 24개월 거래를 기준으로 저장 → 안내 문장.
+    면적은 거래 있는 평형으로 맞춰 it["size"]를 바꿀 수 있다. 이름을 못 찾으면 SystemExit(등록 안 함)."""
+    note = ""
+    try:
+        rows = complex_rows(it)
+        size = snap_size(rows, it["size"])
+        if size != it["size"]:
+            note = f"전용 {it['size']:g}㎡ 거래가 없어서 거래가 있는 {size:g}㎡ 평형으로 등록했어요\n"
+            it["size"] = size
+        _, keys = check(it, set(), same_size(rows, size))
+        st = load_state(); st[state_key(it)] = keys; save_state(st)
+        return note + (f"지난 24개월 거래 {len(keys)}건을 기준으로 저장했어요. 다음부터 새 거래만 알려줘요" if keys else
+                       f"지난 24개월 {it['size']:g}㎡ 거래가 한 건도 없어요. 면적이 맞는지 analyze.py의 areas(평형별 거래 수)로 확인해 주세요")
+    except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
+    except SystemExit as e:   # 키 없음·접속 끊김: 등록은 하고 이름 확인은 처음 실행할 때
+        return f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
+
+def cmd_add(items, args):
+    example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
+    if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
+    if not args[0].strip() or not args[1].strip():
+        raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
+    it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2])}
+    if already_watching(items, it): print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
+    try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
+    except AmbiguousRegion as e: raise SystemExit(f"등록하지 않았어요. {e}")
+    note = baseline(it)
+    if already_watching(items, it):   # 면적을 맞춘 뒤 다시 보면 겹칠 수 있다
+        print(f"이미 감시 중인 단지예요: {label(it)}"); return 0
+    items.append(it)
+    save_items(items)
+    print(f"관심 단지 추가: {label(it)}"); print(note)
+    return 0
+
+def cmd_check(items):
+    """지난 확인 이후 새 거래만 알린다. 처음 보는 단지는 기준만 저장. 중간에 끊기면 본 데까지 저장하고 1."""
     if not items: raise SystemExit(EMPTY_MSG)
     state = load_state()
     out, baselined, stopped = [], [], None
@@ -238,4 +244,22 @@ if __name__ == "__main__":
     if baselined: print("처음 등록이라 기준만 저장했어요:", ", ".join(baselined))
     if stopped: out.append(stopped)
     if out or not baselined: print("\n".join(out) or "새 거래 없음")
-    if stopped: sys.exit(1)
+    return 1 if stopped else 0
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
+        if {"-h", "--help"} & set(argv): usage(USAGE, argv)
+        import difflib
+        near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
+        raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
+    items = load_items()
+    if cmd == "list":
+        print("\n".join("- " + label(x) for x in items) or "감시 중인 단지가 없어요"); return 0
+    if cmd == "summary": return cmd_summary(items)
+    if cmd == "remove": return cmd_remove(items, argv[1:])
+    if cmd == "add": return cmd_add(items, argv[1:])
+    return cmd_check(items)
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

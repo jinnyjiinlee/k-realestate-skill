@@ -191,6 +191,15 @@ def cap_term(a):
     return (f"수도권·규제지역은 주담대 만기가 최대 {cap}년이라(2025년 6·27 대책) "
             f"넣은 대출 기간 {asked}년 대신 {cap}년으로 계산했어요")
 
+def pick_rate():
+    """금리를 안 넣었을 때: 한국은행 최신 주담대 평균(접속 실패면 지난 캐시) → (금리, 출처 한 줄). 다 안 되면 기본값."""
+    from rates import get_rates, RatesError
+    try:
+        g = get_rates(); m = g["mortgage"]
+        return m["value"], f"한국은행 주담대 평균금리 {m['month']}" + ("(접속 실패로 지난번 조회값)" if g.get("stale") else "")
+    except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
+        return R["default_rate_pct"], "기본값(한국은행 조회 실패)"
+
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
                   example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
@@ -219,14 +228,7 @@ if __name__ == "__main__":
     if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
     a.region, region_name = resolve_region(a.region)
     term_note = cap_term(a)
-    if a.rate is None:
-        from rates import get_rates, RatesError
-        try:
-            g = get_rates(); m = g["mortgage"]; a.rate = m["value"]; src = f"한국은행 주담대 평균금리 {m['month']}" + ("(접속 실패로 지난번 조회값)" if g.get("stale") else "")
-        except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
-            a.rate, src = R["default_rate_pct"], "기본값(한국은행 조회 실패)"
-    else:
-        src = "직접 입력"
+    a.rate, src = pick_rate() if a.rate is None else (a.rate, "직접 입력")
     out = report(a, region_name); out["rate_pct"] = a.rate; out["rate_source"] = src
     if unit := unit_note(a): out["unit_note"] = unit
     if term_note: out["years_note"] = term_note

@@ -4,12 +4,12 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
 import argparse, itertools, json, statistics
 from common import KoParser, man, num
-from analyze import parse_area, age_stage, med_won
+from analyze import parse_area, age_stage, med_won, AGE_LABEL
 from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
-    return {"due": "재건축 연한 도래", "near": "연한 임박"}.get(age_stage(build_year), "")
+    return AGE_LABEL.get(age_stage(build_year), "")
 
 def scan(code, name, size):
     """한 시군구의 최근 6개월 중개거래 중 전용 size㎡(±5)를 (단지, 동)별로 묶어 중위가를 낸다. 예산 거르기는 부르는 쪽에서."""

@@ -9,9 +9,8 @@ class RatesError(Exception): pass
 SERIES = {"mortgage": ("121Y006", "BECBLA0302"), "base": ("722Y001", "0101000")}
 
 def latest(stat, item):
-    end = datetime.date.today().strftime("%Y%m")
-    d = datetime.date.today() - datetime.timedelta(days=270)
-    start = d.strftime("%Y%m")
+    today = datetime.date.today()
+    end, start = today.strftime("%Y%m"), (today - datetime.timedelta(days=270)).strftime("%Y%m")   # 최근 9개월 안의 마지막 값
     url = f"https://ecos.bok.or.kr/api/StatisticSearch/{KEY}/json/kr/1/10/{stat}/M/{start}/{end}/{item}"
     with urllib.request.urlopen(url, timeout=20) as r:
         j = json.loads(r.read())
