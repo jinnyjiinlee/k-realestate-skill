@@ -1,5 +1,5 @@
 """근처 청약: 최근·예정 분양(청약홈) + 1순위 경쟁률. usage: python3 subscription.py "성남" [--months 6]
-지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 최근 공고부터 10곳까지 경쟁률을 붙인다.
+지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 성남시분당구처럼 붙여 써도 시군구로 맞춘다. 최근 공고부터 10곳까지 경쟁률을 붙인다.
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped
@@ -46,6 +46,27 @@ def addr_match(word, addr):
     parts, toks = addr_parts(addr), word.split()
     return all(any(p.startswith(v) for v in word_variants(t, toks) for p in parts) for t in toks)
 
+FULL_SUFFIX = ("특별자치시", "특별자치도", "특별시", "광역시")
+
+def name_pieces(part):
+    """'서울특별시' → {'서울특별시', '서울'}, '영통구' → {'영통구', '영통'}: 붙여 쓴 지역 이름을 나눌 때 쓰는 꼴."""
+    out = {part}
+    for suf in FULL_SUFFIX + ("시", "군", "구", "도"):
+        if part.endswith(suf) and len(part) > len(suf) + 1: out.add(part[:-len(suf)]); break
+    return out
+
+def spells(word, parts):
+    """붙여 쓴 word가 시군구 이름 낱말을 차례로(앞 낱말은 건너뛸 수 있게) 이어 붙인 꼴인가: '수원영통' ← 경기도 수원시 영통구."""
+    if not word: return True
+    return any(word.startswith(x) and spells(word[len(x):], parts[i + 1:])
+               for i, p in enumerate(parts) for x in name_pieces(p))
+
+def glued_names(word):
+    """띄어쓰기 없이 붙여 쓴 지역(성남시분당구·서울강남구·수원영통)이면 그 시군구 전체 이름들, 아니면 [].
+    동 이름(여의도 → 영등포구)처럼 이름을 나눠 맞출 수 없으면 넓히지 않는다."""
+    if " " in word.strip(): return []
+    return [n for _, n in find_sgg(word) if spells(word.strip(), n.split())]
+
 def mixed_gwangju_note(word, out):
     """'광주'만 넣으면 경기도 광주시와 옛 광주광역시 공고가 섞인다: 둘 다 나왔을 때 한 줄. 아니면 None."""
     if word.split() != ["광주"]: return None
@@ -68,7 +89,11 @@ def nationwide_empty(j):
 def notices(region_word, months=6):
     since = (datetime.date.today() - datetime.timedelta(days=30 * months)).isoformat()
     rows = _all(DETAIL, {"cond[RCRIT_PBLANC_DE::GTE]": since}, 0.5, check=nationwide_empty)
-    rows = [r for r in rows if addr_match(region_word, r.get("HSSPLY_ADRES") or "")]
+    hit = [r for r in rows if addr_match(region_word, r.get("HSSPLY_ADRES") or "")]
+    if not hit:   # 성남시분당구처럼 붙여 쓰면 주소 낱말과 안 맞는다: 시군구 이름으로 다시 맞춘다
+        names = glued_names(region_word)
+        hit = [r for r in rows if any(addr_match(n, r.get("HSSPLY_ADRES") or "") for n in names)]
+    rows = hit
     rows.sort(key=lambda r: r.get("RCRIT_PBLANC_DE") or "", reverse=True)
     return [{"name": str(r["HOUSE_NM"]).strip(), "addr": str(r["HSSPLY_ADRES"]).strip(), "notice": r["RCRIT_PBLANC_DE"],
              "rank1": r.get("GNRL_RNK1_CRSPAREA_RCPTDE"), "households": r.get("TOT_SUPLY_HSHLDCO"),

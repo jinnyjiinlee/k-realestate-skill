@@ -2617,5 +2617,16 @@ check("R190 트리거 종부세·범위 밖 보유세", "종부세" in _desc and
 check("R190 보유세 질문 뒤 갈아타기 단정 X", "갈아타기로 단정하지 말고" in _sit190 and "세금만 궁금했어요" in _sit190)
 check("R190 원칙 26 보유세 표 손계산 지시 없음", "공시가격 기준 연간 보유세" not in _pr190 and "acq_breakdown" in _pr190)
 
+# R191 청약 지역을 붙여 쓰면(성남시분당구·수원영통) 시군구 이름으로 다시 맞춘다. 동 이름은 넓히지 않음
+import subscription as _sb191
+check("R191 붙여 쓴 지역 → 시군구", _sb191.glued_names("성남시분당구") == ["경기도 성남시 분당구"]
+      and _sb191.glued_names("수원영통") == ["경기도 수원시 영통구"] and _sb191.glued_names("서울강남구") == ["서울특별시 강남구"])
+check("R191 동 이름·띄어 쓴 말은 안 넓힘", _sb191.glued_names("여의도") == [] and _sb191.glued_names("성남 분당구") == [])
+_all191 = _sb191._all
+_sb191._all = lambda *a, **k: [{"HOUSE_NM": "가", "HSSPLY_ADRES": "경기도 성남시 분당구 정자동 1", "RCRIT_PBLANC_DE": "2026-12-01", "PBLANC_NO": "1"},
+                               {"HOUSE_NM": "나", "HSSPLY_ADRES": "경기도 성남시 수정구 신흥동 1", "RCRIT_PBLANC_DE": "2026-12-01", "PBLANC_NO": "2"}]
+try: check("R191 notices 붙여 쓴 지역도 공고 찾음", [n["name"] for n in _sb191.notices("성남시분당구")] == ["가"])
+finally: _sb191._all = _all191
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
