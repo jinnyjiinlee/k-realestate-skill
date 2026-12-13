@@ -994,5 +994,15 @@ check("R60 DSR 평균소득 규칙·용어 일치", all(w in budget.R["dsr_incom
 check("R60 전세대출 제한 규칙·용어 일치", all(w in budget.R["jeonse_loan_note"] and w in _gt for w in ("2027-01-01", "70%", "80%", "만기연장", "배우자")))
 check("R60 SKILL·상황이 새 메모를 가리킴", "dsr_income_note" in _skill60 and "jeonse_loan_note" in _st60)
 check("R60 위험가중치 메모 기존 잔액·출처", "기존 대출 잔액" in budget.R["bank_capital_note"] and any("fsc.go.kr" in u for u in budget.R["sources"]))
+# R61 스크립트 정확성: 붙여 쓴 지역명·수도권 만기 30년·청약 미달 안내
+check("R61 붙여 쓴 지역명", region("수원영통") == ["경기도 수원시 영통구"] and region("성남분당") == ["경기도 성남시 분당구"]
+      and region("서울마포") == ["서울특별시 마포구"] and region("강낭구") == ("모호", []))
+_a61 = ns(years=40); _n61 = budget.cap_term(_a61)
+check("R61 서울 만기 40년 → 30년", _a61.years == 30 and "30년" in (_n61 or ""))
+_b61 = ns(years=40, region="26350")
+check("R61 지방 만기 40년 그대로", budget.cap_term(_b61) is None and _b61.years == 40 and budget.cap_term(ns(years=40, region="")) is None)
+check("R61 청약 미달 안내", "모든 주택형" in (_sb.undersubscribed_note({"84A": 0.07, "84B": 0.5}) or "")
+      and "84B 주택형" in (_sb.undersubscribed_note({"84A": 3.2, "84B": 0.5}) or "") and _sb.undersubscribed_note({"84A": 1.2}) is None)
+check("R61 SKILL years_note·undersubscribed_note", all(w in _skill60 for w in ("years_note", "undersubscribed_note")))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -24,7 +24,8 @@
     "https://www.korea.kr/news/customizedNewsView.do?newsId=148972092",
     "https://www.hankyung.com/article/202609171789i",
     "https://www.fsc.go.kr/no040101?cnId=3374",
-    "https://www.imaeil.com/page/view/2026121013202738372"
+    "https://www.imaeil.com/page/view/2026121013202738372",
+    "https://www.fsc.go.kr/edu/news/84845"
   ],
   "regulated_codes_prefix": [
     "11"
@@ -80,6 +81,7 @@
   "land_permit_note": "토지거래허가구역은 2년 실거주 의무라 전세 끼고 사는 갭투자는 안 됨. 예외: 2026-05-12부터 계속 무주택인 사람은 세입자가 있는 집을 사고 입주를 미루는 「실거주 유예」를 2027-12-31까지 신청 가능(지금 임대차 끝날 때까지, 갱신 1회 최대 2년 포함, 늦어도 2029년엔 입주해 2년 거주. 이때 주담대 6개월 전입 조건과는 같이 못 씀). 지정기간: 서울 전역·경기 12곳은 2026-12-31까지(정부가 12월 안에 연장 여부를 정한다고 밝힌 상태, 2026-12-13 기준 발표 전. 2027년에 계약하면 구청에 지정 여부 확인), 동탄·기흥·구리는 2027-12-31까지.",
   "default_rate_pct": 4.2,
   "default_term_years": 30,
+  "max_term_years_capital_or_regulated": 30,
   "acq_tax_first_home_relief_cap": 200,
   "acq_tax_first_home_relief_price_max": 120000,
   "brokerage_sale": [

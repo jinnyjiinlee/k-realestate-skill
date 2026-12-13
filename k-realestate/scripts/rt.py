@@ -44,11 +44,23 @@ def _tokens(query):
     if len(toks) > 1 and toks[0] == "광주": toks[0] = "전남광주통합특별시"   # '광주 남구' = 옛 광주광역시
     return toks
 
+def _score(sgg, toks):
+    """낱말마다 시군구 이름의 한 낱말과 같으면 2점, 앞부분이 같으면 1점. 하나라도 안 맞으면 뺀다 → [(점수, 코드, 이름)]"""
+    scored = []
+    for c, n in sgg.items():
+        nt, sc = n.split(), 0
+        for t in toks:
+            if t in nt: sc += 2
+            elif any(x.startswith(t) for x in nt): sc += 1
+            else: sc = -1; break
+        if sc > 0: scored.append((sc, c, n))
+    return scored
+
 def find_sgg(query):
     """'분당', '서울 마포', '중구', '수원' → [(코드, 이름)]. 단어 단위로 맞추고(남구≠강남구),
     구가 있는 시(수원·화성·고양 등)는 구 코드로 펼친다(시 코드로는 실거래가 0건)."""
     sgg = load_sgg()
-    toks, scored = _tokens(query), []
+    toks = _tokens(query)
     if len(toks) == 1 and toks[0].isdigit():   # 시군구 코드(11380). 비슷한 숫자로 넘겨짚지 않는다
         c = toks[0]
         if c not in sgg: return []
@@ -57,16 +69,14 @@ def find_sgg(query):
     if len(toks) == 2 and toks[0].startswith("인천") and (("인천", toks[1]) in RENAMED):
         new = RENAMED[("인천", toks[1])]
         return [(c, n) for c, n in sgg.items() if c[:2] == "28" and n.split()[-1] in new]
-    for c, n in sgg.items():
-        nt, sc = n.split(), 0
-        for t in toks:
-            if t in nt: sc += 2
-            elif any(x.startswith(t) for x in nt): sc += 1
-            else: sc = -1; break
-        if sc > 0: scored.append((sc, c, n))
+    scored = _score(sgg, toks)
     if not scored:
         q = "".join(toks)
         scored = [(0, c, n) for c, n in sgg.items() if q in n.replace(" ", "")]
+    if not scored and len(toks) == 1 and len(q) >= 4:   # 띄어쓰기 없이 붙여 쓴 '수원영통'·'성남분당'·'서울마포'
+        for i in range(2, len(q) - 1):
+            scored = _score(sgg, [ALIASES.get(w, w) for w in (q[:i], q[i:])])
+            if scored: break
     if not scored: return []   # 오타는 suggest_sgg로 '혹시 ○○인가요?'만 안내한다(몰래 바꾸지 않는다)
     best = max(x[0] for x in scored)
     out = []

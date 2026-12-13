@@ -20,7 +20,7 @@ def scan(code, name, size):
     out = []
     for (apt, _dong), rs in groups.items():
         by = rs[0].get("buildYear")
-        out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
+        out.append({"region": name, "dong": dong_name(rs[0]), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
                     "median": med_won([deal_price(r) for r in rs]), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),

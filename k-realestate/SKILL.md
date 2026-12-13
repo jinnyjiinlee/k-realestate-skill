@@ -60,7 +60,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - 결과의 `binding`(대출을 막는 규제)을 쉬운 말로 말한다
    - `--region`은 「은평구」「수원 영통」처럼 이름도 된다. 결과 `region`(이름·규제 여부)을 사용자에게 확인시키고, `error`+`candidates`가 나오면 번호 보기로 묻는다(첫 후보로 정하지 않는다). 오타면 error에 「혹시 ○○인가요?」가 붙으니 그대로 물어 확인받는다. 같은 이름의 구·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
-   - 금리는 한국은행 최신 주담대 평균으로 자동(`rate_source`에 연월). 사용자가 은행에서 받은 금리를 알면 `--rate 4.1`, 만기는 `--years`. 지금 금리만 물으면 `python3 rates.py`
+   - 금리는 한국은행 최신 주담대 평균으로 자동(`rate_source`에 연월). 사용자가 은행에서 받은 금리를 알면 `--rate 4.1`, 만기는 `--years`(수도권·규제지역 30년 넘으면 `years_note`). 지금 금리만 물으면 `python3 rates.py`
    - 생애최초는 `--first`만 붙이면 지역에 맞춰 LTV·한도가 계산된다. 비율을 말로 설명할 땐 `rules/loan_rules.json`의 `ltv_note`를 쓴다(기억한 숫자로 말하지 않는다)
    - 취득세·「이 집 사려면 현금 얼마 필요해」(가격이 정해졌을 때)는 `--price`를 넣어 `acq_breakdown`(항목별, 더하면 합계와 맞음)을 그대로 표로 쓴다. 85㎡ 초과면 `acq_over_85_extra`를 더한다. 항목을 손으로 다시 계산하지 않는다
    - 소득이 최근 20% 넘게 올랐으면 `dsr_income_note`(2027년부터 평균 소득)대로 평균 소득으로도 한 번 더 돌린다
@@ -85,7 +85,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `jeonse.note`가 있으면(이 평형 전세 신고 0건) 전세가율은 짐작하지 말고 그 한 줄을 그대로 말한다(다른 평형 전세 건수 포함)
    - `jeonse.error`가 있으면 전월세 자료를 못 받은 것(활용신청 안 함·접속 끊김). 전세가율은 말하지 말고 그 이유와 `doctor.py` 점검을 안내한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
-4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 `competition_note`(접수 전인지, 공공분양처럼 자료에 없는지)를 그대로 말한다. `small_supply_note`가 있으면(공급 5세대 이하 주택형) 그 높은 경쟁률을 동네 수요 신호로 쓰지 말고 그 한 줄을 같이 말한다
+4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). `competition_note`(비었을 때 이유)·`small_supply_note`(공급 5세대 이하라 수요 신호 아님)·`undersubscribed_note`(미달)가 있으면 그 한 줄을 같이 말한다
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 8번 이사 시기에 맞춘 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 브라우저로 연다. 형식 `templates/spec_example.json`. 후보의 `analysis`와 `budget`은 스크립트 결과를 손대지 말고 통째로 넣는다(최근 실거래 표·거래 끊김 안내·dsr_note·감면·bank_note·토허 안내가 거기서 나온다)

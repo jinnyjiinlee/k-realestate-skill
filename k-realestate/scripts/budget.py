@@ -181,6 +181,15 @@ def risk_weight_note(price, borrow, a):
     return (f"{why} 2027년 1분기부터 은행 부담이 커져서 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
             "한도 규칙은 그대로니 은행 사전심사에서 금리를 꼭 비교하세요")
 
+def cap_term(a):
+    """수도권·규제지역 주담대 만기는 30년까지(금융위 6·27 대책, 2025-06-28 시행). 넘게 넣으면 30년으로 줄이고 안내 한 줄."""
+    cap = R["max_term_years_capital_or_regulated"]
+    code = a.region or ""
+    if not code or a.years <= cap or not (is_regulated(code) or is_capital(code)): return None
+    asked, a.years = a.years, cap
+    return (f"수도권·규제지역은 주담대 만기가 최대 {cap}년이라(2025년 6·27 대책) "
+            f"--years {asked} 대신 {cap}년으로 계산했어요")
+
 if __name__ == "__main__":
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
                   example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
@@ -208,6 +217,7 @@ if __name__ == "__main__":
     if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
     if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
     a.region, region_name = resolve_region(a.region)
+    term_note = cap_term(a)
     if a.rate is None:
         from rates import get_rates, RatesError
         try:
@@ -218,4 +228,5 @@ if __name__ == "__main__":
         src = "직접 입력"
     out = report(a, region_name); out["rate_pct"] = a.rate; out["rate_source"] = src
     if unit := unit_note(a): out["unit_note"] = unit
+    if term_note: out["years_note"] = term_note
     print(json.dumps(out, ensure_ascii=False, indent=1))
