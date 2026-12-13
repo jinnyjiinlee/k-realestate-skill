@@ -3390,6 +3390,15 @@ check("R312 계약일 모르면 경과조치 안내·2028 잔금은 X", any("202
       and not any("2026-08-26" in n for n in _sw309.plan(_D(2028, 3, 31), "11200", "", "11350", "", _t309).get("notes", []))
       and "2026-08-26까지 계약" in budget.R["tax_note_2027"] and "2026-08-26까지 계약" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
 
+# R313 스크립트 정확성: switch 매도가 12억 넘으면 고가주택 양도세 안내(가정 문장과 모순 X)
+_a313 = _sw309.plan(_D(2027, 3, 31), "11200", "", "11440", "", _t309, sell_date=_D(2027, 6, 30), sell_price=200000, sell_loan=30000)
+check("R313 매도가 12억 초과: 넘는 몫 양도세·메울 돈에 안 뺐다 안내, 「12억 이하 가정」 X",
+      any("12억 넘는 몫" in n and "안 뺐어요" in n for n in _a313["notes"]) and not any("12억 이하라고 가정" in x for x in _a313["assumptions"]))
+_b313 = _sw309.plan(_D(2027, 3, 31), "11200", "", "11440", "", _t309, sell_date=_D(2027, 2, 1), sell_price=200000)
+_c313 = _sw309.plan(_D(2027, 3, 31), "11200", "", "11440", "", _t309, sell_date=_D(2027, 6, 30), sell_price=90000)
+check("R313 먼저 팔면 메울 돈 말 X·12억 이하면 안내 X", any("12억 넘는 몫" in n and "안 뺐어요" not in n for n in _b313["notes"])
+      and not any("12억 넘는 몫" in n for n in _c313.get("notes", [])) and any("12억 이하라고 가정" in x for x in _c313["assumptions"]))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

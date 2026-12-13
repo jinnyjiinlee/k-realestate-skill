@@ -114,6 +114,12 @@ def plan(new_date, new_code, new_name, old_code, old_name, today, sell_date=None
         if late := [c for c in b.get("checks", []) if not c["ok"]]:
             notes.append("매도 잔금일이 " + ", ".join(f"{c['name']} 기한({c['date']})보다 {c['over_days']}일 늦어요" for c in late)
                          + ". 매도 잔금일을 당기거나 새 집 잔금일을 늦출 수 있는지 먼저 맞춰 보세요")
+    over_cap = bool(sell_price and sell_price > R["one_home_tax_free_cap"])   # 고가주택: 비과세여도 12억 넘는 몫은 과세
+    if over_cap:
+        cap = R["one_home_tax_free_cap"] // 10000
+        notes.append(f"매도가 {eok(sell_price)}원이 {cap}억을 넘어서 1주택 비과세를 받아도 양도차익 중 {cap}억 넘는 몫(매도가에서 {cap}억 넘는 비율)에는 양도세가 붙어요"
+                     + (". 메울 돈 계산엔 이 양도세를 안 뺐어요" if not sell_first and sell_date and sell_date > new_date else "")
+                     + ". 보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
     if not is_regulated(new_code) and not sell_first:
         notes.append("새 집이 조정대상지역이 아니라서 잠깐 두 채가 돼도 새 집 취득세는 1~3% 그대로예요(비조정지역은 3주택부터 중과)")
     if notes: out["notes"] = notes
@@ -121,7 +127,8 @@ def plan(new_date, new_code, new_name, old_code, old_name, today, sell_date=None
         "새 집을 산 날은 잔금일로 봤어요(양도세는 잔금일과 등기 접수일 중 빠른 날, 주담대는 대출 받은 날이 기준이에요)",
         "기한 안에 지금 집은 계약만이 아니라 잔금까지 끝내야 해요",
         "조정대상지역 여부는 지금 지정 기준이에요. " + R["regulated_note"],
-        "양도세 비과세는 지금 집을 2년 보유(살 때 조정대상지역이었으면 2년 거주)했고 12억 이하라고 가정했어요. 내 경우는 세무사나 홈택스 상담으로 확인하세요",
+        "양도세 비과세는 지금 집을 2년 보유(살 때 조정대상지역이었으면 2년 거주)했"
+        + ("다고 가정했어요(12억 넘는 몫은 따로 양도세가 붙어요)" if over_cap else "고 12억 이하라고 가정했어요") + ". 내 경우는 세무사나 홈택스 상담으로 확인하세요",
     ]
     if not loan: out["assumptions"].append("주담대 없이 사는 걸로 봐서 대출 처분 조건(6개월)은 뺐어요")
     return out
