@@ -2687,5 +2687,10 @@ check("R234 find 0건 지역 이름", _fd.area_label([("47940", "경상북도 �
       and _fd.area_label([("41111", "경기도 수원시 장안구"), ("41113", "경기도 수원시 권선구")]) == "수원시"
       and "목록에 없어요" in (_root / "scripts" / "find.py").read_text(encoding="utf-8"))
 
+# R235: 대화 품질 - 외국인 복수국적 한 줄·다음 질문 현금, find 평형 안 말하면 84㎡(34평형) 기준 한 줄
+_sit235 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("**외국인(한국 국적이 아님)**")[1][:1200]
+check("R235 외국인 복수국적·다음 질문 현금", "복수국적" in _sit235 and "3번 현금" in _sit235)
+check("R235 find 평형 가정 한 줄", "「84㎡(34평형) 기준이에요」" in (_root / "SKILL.md").read_text(encoding="utf-8").split("2. **후보 찾기**")[1][:600])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

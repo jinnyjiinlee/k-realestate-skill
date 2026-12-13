@@ -74,24 +74,24 @@ description: K-부동산 매매 스킬. 한국에서 아파트를 사려는 사�
    - `max_price`는 현금을 다 쓰는 가격(남는 현금 없음). 이사·수리비 여유는 `--price`를 낮춰 다시
    - 동네를 모르거나 「서울」처럼 넓으면 `rules/situations.md` 「넓은 지역 예산」대로(find 금지)
 2. **후보 찾기**(후보가 없을 때): `python3 find.py --max <최대가격> --areas "마포구,서대문구" --size 84`(34평처럼 써도 됨) → 상위 3~5곳을 사용자와 고른다
+   - 평형 안 말하면 표 앞에 「84㎡(34평형) 기준이에요」
    - 신축이면 `--since 10년`. `build_year`·`age_flag`는 표에 같이
    - 결과가 비면 `closest_above`(조금 넘는 곳)·`cheaper_options`(더 싼 곳)로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
    - 지역 `error`+`candidates`·오타는 1번과 같이
    - `land_lease`가 붙은 단지(토지임대부, analyze에도 같은 키)는 땅값이 빠진 가격이다. 「싸다」고 권하지 말고 그 문장을 그대로 같이 말한다
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] > /tmp/a1.json`
-   - find 결과로 진단할 땐 `area_m2`와 `dong`을 그대로 넘긴다
+   - find 결과로 진단하면 `area_m2`·`dong`을 그대로
    - 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
    - `same_name_other_dongs`면 같은 이름 단지가 다른 동에도 있다. 어느 동인지 확인해 `--dong`으로 다시. 동끼리 시세를 견줄 땐 같은 평형(`--size`)으로 돌린다(59㎡와 84㎡를 한 표에 섞지 않는다)
-   - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 다시 고르게
-   - `area_auto_note`가 있으면 표 앞에 그대로 한 줄
+   - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 다시 고르게. `area_auto_note`는 표 앞에 그대로
    - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 그게 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시 돌린다. `elsewhere`(옆 구에 있음)면 그 구로. `--dong`이 틀리면 `error`+`dongs`(그 단지 있는 동).
    - 여러 단지(1~4단지)는 합산하고 `included_names`를 보여준다. `price.thin`이면 「거래가 적어 시세가 흔들린다」, 직거래는 `direct_count_12m`로 따로
-   - `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
+   - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 모든 평형, `basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`(언제)과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
    - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 말고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`면 전월세 자료를 못 받은 것이니 이유와 `doctor.py` 점검
    - 「전세 올라?」는 `jeonse.trend`(기간 같이)로
-   - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
+   - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하게
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(1 미만이면 미달). `competition_note`(비었을 때)·`small_supply_note`·`undersubscribed_note`가 있으면 그 한 줄을 같이 말한다
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 몇 년 살지, 자금 여유)에 맞는 쪽과 이유
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 8번 이사 시기에 맞춘 날짜로)
