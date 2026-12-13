@@ -11,7 +11,7 @@ import collections, difflib, json, sys, pathlib
 from common import usage
 from rt import (months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
-from analyze import (pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs,
+from analyze import (recent_price, pick_names, pick_dong, match_dong, parse_area, pyeong_big_hint, pick_area, med_won, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -169,6 +169,11 @@ def market(brk):
     peak = max(map(deal_price, brk), default=0)
     return peak, med_won([deal_price(r) for r in brk[-5:]]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
 
+def summary_ref(brk):
+    """summary의 최근 시세: analyze와 같은 기준(최근 6개월 최신 3건 중위, 없으면 마지막 3건) → (시세, 쓴 거래들).
+    알림의 급매 기준(market, 최근 5건)과는 따로 둔다: 요약 숫자는 리포트와 같아야 한다."""
+    return recent_price(brk, months_back(6))
+
 def eok_dec(v):
     """만원 → 소수 둘째 자리 억(15.38억). 한 줄 요약·알림용(리포트의 report.eok는 「15억 3,800만」)."""
     return f"{v / 10000:.2f}억"
@@ -213,11 +218,12 @@ def summary_line(item, mine, jeonse=None):
     brk = brokered(mine)
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
-    _, ref = market(brk)
+    ref, used = summary_ref(brk)
     top, lone, wait = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
     peak, last = deal_price(top), brk[-1]
     gap = (ref / peak - 1) * 100
-    return (head + f'최근 시세 {eok_dec(ref)}(최근 {min(5, len(brk))}건 중위) · 최고가 {eok_dec(peak)}' +
+    basis = (f"최근 {len(used)}건 중위" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {len(used)}건 중위")
+    return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 최고가 {eok_dec(peak)}' +
             (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
             peak_skip_text(lone, wait) +
             f' · 마지막 거래 {deal_date(last)} {eok_dec(deal_price(last))}'
@@ -255,7 +261,7 @@ def cmd_summary(items):
         try:
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
-            _, ref = market(brokered(mine))
+            ref = summary_ref(brokered(mine))[0] if mine else None
             print(summary_line(it, mine, jeonse_of(code, rows, mine, ref)))
         except (AmbiguousRegion, ValueError) as e: print(f'- [확인 필요] {it["apt"]}: {e}')
         except SystemExit as e: print(stopped_line(items, i, e)); return 1

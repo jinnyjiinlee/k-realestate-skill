@@ -195,6 +195,9 @@ def report(a, region_name=""):
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
     if out["max_price"] == 0:
         out["note"] = "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
+    elif out["max_price"] < TINY["--price"]:   # --cash 100이면 「300만원 집」이 답으로 나와 숫자만 보면 말이 안 된다
+        out["note"] = (f"현금이 적어서 살 수 있는 최대 가격이 {out['max_price']:,}만원뿐이에요. 대출이 안 되는 부분과 "
+                       "취득세·중개보수(집값의 약 1~2%)는 현금으로 내야 해서, 집을 사려면 현금을 더 모아야 해요")
     if a.price: out.update(price_check(a, code))
     return out
 

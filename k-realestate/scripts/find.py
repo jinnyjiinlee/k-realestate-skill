@@ -53,7 +53,11 @@ def pick(per_area, budget, min_ratio, size, top, size_raw=""):
     above = sorted([x for x in allr if x["median"] > budget], key=lambda x: x["median"])[:5]
     below = sorted([x for x in allr if x["median"] < budget * min_ratio], key=lambda x: -x["median"])[:3]
     for x in above: x["over_budget_pct"] = round((x["median"] / budget - 1) * 100, 1)
-    note = (f"최근 6개월 전용 {size:g}㎡±5 중개거래 기준 예산 안 단지가 없어요" if allr else
+    basis = f"최근 6개월 전용 {size:g}㎡±5 중개거래 기준"
+    # 예산보다 싼 단지만 있으면 「예산 안 단지가 없다」가 틀린 말: 거르는 범위(75~100%)에 없을 뿐이다(강남 200㎡ 200억 → 100억 단지만)
+    note = (f"{basis} 예산의 {min_ratio * 100:g}~100% 가격대 단지가 없어요. 더 싼 단지는 cheaper_options에 있어요"
+            + ("(넓은 평형이나 더 좋은 입지도 볼 수 있어요)" if not above else "") if below else
+            f"{basis} 예산 안 단지가 없어요" if allr else
             f"최근 6개월 이 지역에 전용 {size:g}㎡±5 아파트 중개거래가 한 건도 없어요. --size를 바꾸거나 이웃 지역을 넣어 보세요")
     if pyeong_big_hint(size_raw): note += ". " + pyeong_big_hint(size_raw)
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"

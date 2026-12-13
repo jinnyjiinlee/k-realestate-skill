@@ -846,9 +846,15 @@ _it45 = {"area": "마포구", "apt": "래미안", "size": 84}
 _rows45 = [_mk45("202501", 3, 100000), _mk45("202602", 1, 90000), _mk45("202603", 1, 91000), _mk45("202604", 1, 92000),
            _mk45("202605", 1, 93000), _mk45("202606", 9, 94000), _mk45("202606", 10, 40000, "직거래")]
 _s45 = _wt.summary_line(_it45, _rows45)
-check("R45 summary 최근 5건 중위·최고가 대비·마지막 중개거래·직거래 따로",
-      "최근 시세 9.20억(최근 5건 중위)" in _s45 and "최고가 10.00억 대비 -8.0%" in _s45
+check("R45 summary 최근 시세(6개월 안 거래 없으면 마지막 3건 중위)·최고가 대비·마지막 중개거래·직거래 따로",
+      "최근 시세 9.30억(최근 6개월 거래가 없어 마지막 3건 중위)" in _s45 and "최고가 10.00억 대비 -7.0%" in _s45
       and "마지막 거래 2026.06.09 9.40억" in _s45 and "24개월 6건(직거래 1건 따로)" in _s45)
+# R121 summary 최근 시세는 analyze recent_median과 같은 기준(최근 6개월 최신 3건 중위): 대구 수성효성해링턴 84㎡가 summary 6.41억(5건) vs analyze 6.30억(3건)으로 갈렸음
+_ms121 = _wt.months_back(6)
+_r121 = [_mk45(_ms121[5], 1, 70000), _mk45(_ms121[4], 1, 66000), _mk45(_ms121[3], 1, 60000), _mk45(_ms121[2], 1, 61000), _mk45(_ms121[1], 1, 62000)]
+_s121 = _wt.summary_line(_it45, _r121)
+_a121 = _an.price_block(_r121, _wt.months_back(36))["recent_median"]
+check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 3건 중위)" in _s121)
 check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
@@ -1795,5 +1801,14 @@ check("R120 review_by는 as_of 뒤", _dt120.date.fromisoformat(budget.R["review_
 import report as _rp120
 check("R120 리포트에 규칙 안내", "기준이라" in _rp120.budget_notes({"rules_note": "대출·세금 규칙은 2026-12-13 기준이라 31일 지났어요."}))
 check("R120 문서에 rules_note", "rules_note" in skill and "rules_note" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+# R121 find: 예산보다 싼 단지만 있으면 「예산 안 단지가 없어요」 대신 75~100% 가격대가 없다고(강남 200㎡ 200억 → 100억 단지만)
+_n121 = _fd.pick([[{"median": 50000, "n6m": 1}]], 90000, 0.75, 84, 12)["note"]
+_n121b = _fd.pick([[{"median": 95000, "n6m": 1}]], 90000, 0.75, 84, 12)["note"]
+check("R121 find 더 싼 단지만 있을 때 안내", "75~100% 가격대 단지가 없어요" in _n121 and "cheaper_options" in _n121
+      and "예산 안 단지가 없어요" not in _n121 and "예산 안 단지가 없어요" in _n121b)
+# R121 budget: 현금이 아주 적어 최대 가격이 3000만원 아래면(300만원 집) 숫자만 두지 않고 안내
+_b121 = budget.report(types.SimpleNamespace(cash=100, income=3000, debt_yearly=0, region="", first=False, price=None, rate=4.5, years=30))
+check("R121 budget 아주 작은 최대 가격 안내", 0 < _b121["max_price"] < 3000 and "현금을 더 모아야" in _b121.get("note", ""))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

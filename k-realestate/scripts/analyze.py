@@ -47,13 +47,18 @@ def window(rows, months):
 
 def newest(rows): return sorted(rows, key=deal_order, reverse=True)
 
+def recent_price(brk, ms):
+    """중개거래 → (시세, 쓴 거래들): 최근 6개월 최신 3건 중위, 6개월 안에 없으면 전체 최신 3건.
+    watch summary도 이 기준을 써서 같은 단지 시세가 analyze·summary에서 다르게 나오지 않게 한다."""
+    rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
+    return med_won([deal_price(r) for r in rows]), rows
+
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
     brk = broker_rows(rows)
     p = lambda rs: med_won([deal_price(r) for r in rs])
     brk6 = window(brk, ms[:6])
-    recent_rows = newest(brk6)[:3] or newest(brk)[:3]
-    recent = p(recent_rows)
+    recent, recent_rows = recent_price(brk, ms)
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
     ago = (p(window(brk, ms[10:15])) or p(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak, lone, wait = peak_deal(brk)
