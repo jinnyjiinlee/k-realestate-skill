@@ -2964,6 +2964,12 @@ _miss268 = [k for k in _b268 if f"`{k}`" not in _readme and k not in ("as_of_rul
 check(f"R268 budget --price 출력 키가 README에 설명됨 {_miss268}", not _miss268)
 check("R268 README 리포트 예산 칸: 필요한 현금·한도 셋 중 X", "필요한 현금" in _readme.split("## 결정 리포트")[1].split("## 설치")[0] and "셋 중 가장 낮은" not in _readme)
 check("R268 doctor 키 없음 안내에 활용신청", "활용신청부터" in (_root / "scripts/doctor.py").read_text(encoding="utf-8"))
+# R269 용어·원칙: 신축·준신축·구축 용어, 토허 유예 4개월 등기, 인지세 가산세 과장 X
+_g269 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R269 신축/준신축/구축 용어·상급지", "**신축 / 준신축 / 구축**" in _g269 and "상급지" in _g269.split("**급지**")[1].split("\n\n")[0] and "--since 10년" in _g269)
+check("R269 토허 유예 4개월 안 등기", "4개월 안에 잔금·등기까지" in _g269)
+check("R269 인지세 가산세 「몇 배」 단정 없음", "몇 배" not in _g269.split("**인지세")[1].split("\n\n")[0])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
