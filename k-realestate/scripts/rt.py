@@ -332,6 +332,7 @@ def collect(kind, sgg_code, n_months):
 
 PROVINCE_MAX = 30          # 시·도 통째로 훑는 건 시군구 30곳까지(경기 47곳은 API가 너무 많아 시 이름으로 좁혀 달라고 한다)
 PROVINCE_PROBE_MONTHS = 6  # 시·도 안에서 단지 찾을 때 보는 기간(find와 같아서 받은 자료를 같이 쓴다)
+PROVINCE_RETRY_MONTHS = 12 # 6개월에 한 건도 없으면(거래 드문 단지) 한 번만 더 넓혀 본다. 달마다 받아 두니 앞 6개월은 다시 안 부른다
 
 def province_locate(prov, apt, said=None):
     """'부산 엘시티'처럼 시·도 이름만 넣었을 때 그 안 시군구를 훑어 단지가 거래된 구 하나 → (코드, 이름).
@@ -347,20 +348,26 @@ def province_locate(prov, apt, said=None):
     print(f"{prov} {len(hits)}개 시·군·구에서 '{apt}'{josa(apt, '을', '를')} 찾아요. 처음 한 번은 실거래 API를 {calls}번까지 불러요"
           + ("(1~2분 걸릴 수 있어요)" if calls >= 60 else ""), file=sys.stderr)
     ex = lambda n: f"{(said or prov).strip()} {short(n)}"   # 예시는 사용자가 쓴 시·도 이름에 구를 붙여서('부산 동래구')
-    found = []
-    for c, n in hits:
-        k = sum(x for _, x in match_complex(collect("trade", c, PROVINCE_PROBE_MONTHS), apt))
-        if k: found.append((k, c, n))
+    for months in (PROVINCE_PROBE_MONTHS, PROVINCE_RETRY_MONTHS):
+        if months > PROVINCE_PROBE_MONTHS:
+            print(f"최근 {PROVINCE_PROBE_MONTHS}개월엔 '{apt}' 거래가 없어서 {months}개월로 넓혀 한 번 더 찾아요"
+                  f"(API {len(hits) * (months - PROVINCE_PROBE_MONTHS)}번 더)", file=sys.stderr)
+        found = []
+        for c, n in hits:
+            k = sum(x for _, x in match_complex(collect("trade", c, months), apt))
+            if k: found.append((k, c, n))
+        if found: break
     found.sort(key=lambda x: -x[0])
     if len(found) == 1:
-        print(f"참고: {prov} 안에서 '{apt}' 거래는 {short(found[0][2])}에만 있어서 거기서 봐요", file=sys.stderr)
+        print(f"참고: {prov} 안에서 '{apt}' 거래는 {short(found[0][2])}에만 있어서 거기서 봐요"
+              + (f"(최근 {months}개월 {found[0][0]}건, 거래가 드문 단지예요)" if months > PROVINCE_PROBE_MONTHS else ""), file=sys.stderr)
         return found[0][1], found[0][2]
     if found:
         where = ", ".join(f"{short(n)} {k}건" for k, _, n in found[:6]) + (f" 외 {len(found) - 6}곳" if len(found) > 6 else "")
         raise AmbiguousRegion(prov, [(c, n) for _, c, n in found],
-                              msg=f"{prov} 안에서 '{apt}' 거래가 여러 구에 있어요(최근 {PROVINCE_PROBE_MONTHS}개월 {where}). "
+                              msg=f"{prov} 안에서 '{apt}' 거래가 여러 구에 있어요(최근 {months}개월 {where}). "
                                   f"구 이름까지 넣어 주세요(예: {ex(found[0][2])})")
-    raise AmbiguousRegion(prov, hits, msg=f"{prov} 안에서 최근 {PROVINCE_PROBE_MONTHS}개월 '{apt}' 거래를 못 찾았어요. "
+    raise AmbiguousRegion(prov, hits, msg=f"{prov} 안에서 최근 {months}개월 '{apt}' 거래를 못 찾았어요. "
                                           f"단지 이름이 맞는지 보고, 단지가 있는 구·시 이름을 넣어 주세요(예: {ex(hits[0][1])})")
 
 def locate_complex(query_region, apt, probe_months=12):

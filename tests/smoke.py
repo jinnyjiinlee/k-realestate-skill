@@ -3217,5 +3217,31 @@ with contextlib.redirect_stdout(_buf296): _rc296 = _wt.say_watching({"area": "�
 check("R296 이미 감시 중 한 줄·종료코드 0", _rc296 == 0 and _buf296.getvalue().strip() == "이미 감시 중인 단지예요: 마포구 마포래미안푸르지오 84㎡"
       and (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("이미 감시 중인 단지예요") == 1)
 
+# R297 새 기능: 시·도 안 단지 찾기가 6개월 0건이면 12개월로 한 번 더(거래 드문 단지)
+_oc297 = _rt.collect
+_seen297 = []
+def _fake297(kind, code, n):
+    _seen297.append(n)
+    return [{"aptNm": "드문단지"}] if code == "26350" and n >= 12 else []
+_rt.collect = _fake297
+try:
+    import io as _io297, contextlib as _cl297
+    with _cl297.redirect_stderr(_io297.StringIO()) as _er297:
+        _one297 = _rt.locate_complex("부산", "드문단지")
+    check("R297 6개월 0건 → 12개월로 찾음", _one297 == ("26350", "부산광역시 해운대구") and "12개월로 넓혀" in _er297.getvalue()
+          and "거래가 드문 단지" in _er297.getvalue() and set(_seen297) == {6, 12})
+    _seen297.clear()
+    try:
+        with _cl297.redirect_stderr(_io297.StringIO()): _rt.locate_complex("부산", "없는이름"); _n297 = None
+    except _rt.AmbiguousRegion as e: _n297 = str(e)
+    check("R297 12개월도 없으면 12개월로 안내", _n297 and "최근 12개월" in _n297 and "못 찾았어요" in _n297)
+    _rt.collect = lambda kind, code, n: ([{"aptNm": "엘시티"}] if code == "26350" else [])
+    _seen297.clear()
+    with _cl297.redirect_stderr(_io297.StringIO()) as _e2297: _rt.locate_complex("부산", "엘시티")
+    check("R297 6개월에 있으면 넓히지 않음", "넓혀" not in _e2297.getvalue() and "드문" not in _e2297.getvalue())
+finally: _rt.collect = _oc297
+check("R297 README·regions에 12개월 재시도", "12개월까지" in (_root.parent / "README.md").read_text(encoding="utf-8")
+      and "12개월로 한 번 더" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
