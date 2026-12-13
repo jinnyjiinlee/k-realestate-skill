@@ -646,5 +646,13 @@ check("R35 청약 같은 줄 두 번이면 한 번만", rank1_rates([_ty35("084.
 check("R35 문서에 특이 거래", "unusual" in skill and "특이" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
       and "특이 거래" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 
+# R36 대출·세금 최신성: 생애최초 감면 기한·국적 조건이 loan_rules·용어집·스크립트 안내에 같이 있고, 토허 메모가 '지자체에 묻는 중'(낡은 상태)이 아님
+_r36 = budget.report(ns(cash=30000, income=7000, region="11440", first=True, price=90000))
+check("R36 감면 안내에 2028년 말·국적", "2028년 말" in _r36.get("acq_relief_note", "") and "국적" in _r36["acq_relief_note"])
+check("R36 loan_rules·용어집 감면 기한 일치", "2028-12-31" in budget.R["acq_relief_note"] and "2028-12-31" in _gt)
+check("R36 토허 메모 최신(12월 결정 방침)", "지자체에 묻는 중" not in budget.R["land_permit_note"] and "12월 안에" in budget.R["land_permit_note"])
+check("R36 외국인 안내에 감면 국적 조건", "국적" in (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("외국인")[1][:300])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
+

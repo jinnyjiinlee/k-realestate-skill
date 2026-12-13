@@ -149,7 +149,7 @@ def report(a, region_name=""):
         if a.first and a.price <= 120000:
             out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
                                       + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
-                                      + "신고 전에 구청에 확인하세요")
+                                      + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
         if bank_note := risk_weight_note(a.price, borrow, a):
             out["bank_note"] = bank_note
     return out
