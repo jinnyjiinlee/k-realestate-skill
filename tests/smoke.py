@@ -1338,5 +1338,14 @@ check("R86 예측 질문 지역만 있으면 동네 흐름·넓은 이름은 구
 check("R86 동네 흐름 유명 단지 기억으로 고르지 않기", "유명 단지를 기억으로 골라 넣지 않는다" in _sit86)
 check("R86 find 단지 이름 apt 그대로", "단지 이름은 `apt` 그대로, 줄이지 않는다" in skill)
 
+# R87: 결정 리포트 디자인 - 모바일 그래프 축 안내 줄 분리, 근처 청약 줄 형태(글머리표 없음), 모바일 비교표 첫 칸 넓힘
+_css87 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+check("R87 모바일 그래프 점선 안내는 축 아래 한 줄", "order:3;flex-basis:100%" in _css87)
+check("R87 근처 청약 글머리표 없이 줄로", ".plain{list-style:none" in _css87)
+check("R87 모바일 비교표 첫 칸 31%", ".cmp th:first-child{width:31%}" in _css87)
+_rp87 = (_root / "scripts" / "report.py").read_text(encoding="utf-8")
+check("R87 청약 메모는 이름과 따로 흐리게", 'E(s["name"])}</b><span>' in _rp87)
+check("R87 예시 청약 경쟁률 표기", "경쟁률 10:1" in (_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

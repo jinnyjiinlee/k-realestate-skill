@@ -178,7 +178,7 @@ def render(spec):
     rec = spec.get("recommendation", {})
     reasons = "".join(f"<li>{E(r)}</li>" for r in rec.get("reasons", []))
     todo = "".join(f"<li>{E(t)}</li>" for t in spec.get("checklist", []))
-    subs = "".join(f'<li><b>{E(s["name"])}</b> {E(s.get("note", ""))}</li>' for s in spec.get("subscription", []))
+    subs = "".join(f'<li><b>{E(s["name"])}</b><span>{E(s.get("note", ""))}</span></li>' for s in spec.get("subscription", []))
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(spec["date"])}</p><h1>{E(spec["title"])}</h1>
