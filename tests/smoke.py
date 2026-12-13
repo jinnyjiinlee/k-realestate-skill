@@ -1234,7 +1234,7 @@ check("R74 A vs B 질문은 상황 단정 금지", "단정하지 말고" in skil
 _gl74 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R74 용어집 한도는 변동금리 기준", "변동금리 기준(보수적)" in _gl74 and "단정하지 않는다" in _gl74)
 # R75 결정 리포트 디자인: 평형 표기·모바일 비교표 판단 배지 줄바꿈·꼬리말 출처 단위 묶음
-check("R75 후보 머리에 평형", "전용 84㎡ (약 34평형)" in _html)
+check("R75 후보 머리에 평형(R135 「약」 없이)", "전용 84㎡ (34평형)" in _html and "(약 34평형)" not in _html)
 _m75 = _j.loads(_j.dumps(_spec)); _m75["candidates"][0]["analysis"]["area_m2"] = 114.98; _m75["candidates"][0]["analysis"].pop("pyeong_hint")
 _h75 = render(_m75); check("R75 평형 없으면 생략·소수 면적", "전용 114.98㎡ · " in _h75 and "None" not in _h75)
 _css75 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
@@ -1829,7 +1829,7 @@ check("R123 날짜 점 표기", _rp123.date_dot("2026-12-13") == "2026.12.13" an
 check("R123 최고가 칸은 최고 거래", "최고 거래 " in _h123)
 _t123 = "가는 안 됨. 예외: 유예(늦어도 입주. 이때 못 씀). 지정기간: 2026-12-31까지."
 check("R123 안내 문장 나누기(괄호 안은 그대로)", _rp123.sentences(_t123) == ["가는 안 됨.", "예외: 유예(늦어도 입주. 이때 못 씀).", "지정기간: 2026-12-31까지."]
-      and _rp123.note_lines(_t123).count('class="ln"') == 3 and '<span class="nw">2026-12-31</span>' in _rp123.note_lines(_t123)
+      and _rp123.note_lines(_t123).count('class="ln"') == 3 and '<span class="nw">2026.12.31</span>' in _rp123.note_lines(_t123)
       and "안\u00a0됨." in _rp123.note_lines(_t123))
 check("R123 예시 spec 예산이 지금 출력 모양", {"borrow", "years", "acq_breakdown"} <= set(_spec123["budget"]) and "2억 빌릴 때" in _h123 and "30년" in _h123)
 
@@ -1966,5 +1966,12 @@ _sk134 = (_root / "SKILL.md").read_text(encoding="utf-8")
 check("R134 정책대출 범위 밖(조건표·자격 단정 금지)", "**정책대출(신생아 특례" in _sit134 and "자격을 단정하지도 않는다" in _sit134 and "nhuf.molit.go.kr" in _sit134)
 check("R134 경매 범위 밖", "**경매**" in _sit134 and "권리분석" in _sit134)
 check("R134 SKILL 범위 밖·트리거", "정책대출·경매" in _sk134 and "신생아 특례" in _sk134 and "경매 어때" in _sk134)
+
+# R135 결정 리포트 디자인: 평형 「약」 없이(SKILL pyeong_hint 규칙), 안내 날짜 점 표기, 비교표 중개 수, 토허 안내 해요체
+_h135 = _html
+check("R135 토허 안내 날짜 점 표기", "2027.12.31" in _h135 and "2027-12-31" not in _h135)
+check("R135 비교표 직거래만 있으면 (중개 0)", '1건 <span class="sub">(중개 0)</span>' in _h135 and '2건 <span class="sub">' not in _h135)
+check("R135 토허 안내 해요체(음슴체 X)", not any(x in budget.R["land_permit_note"] for x in ("안 됨.", "신청 가능(", "못 씀)")) and "안 돼요" in budget.R["land_permit_note"])
+check("R135 예시 spec 토허 안내 = loan_rules(옛 문장 안 남게)", _json112.loads((_repo / "k-realestate" / "templates" / "spec_example.json").read_text(encoding="utf-8"))["budget"]["land_permit"] == budget.R["land_permit_note"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

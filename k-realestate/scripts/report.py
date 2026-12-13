@@ -112,6 +112,13 @@ def keep_paren(name):
     m = re.match(r"(.*?)(\([^()]*\))$", name)
     return f'{E(m[1])}<span class="nw">{E(m[2])}</span>' if m and m[1] else E(name)
 
+def vol_cell(a):
+    """비교표 거래 수. 중개가 더 적으면 「1건(중개 0)」처럼 시세에 쓴 수를 같이 보여요."""
+    v = a.get("volume") or {}
+    if v.get("last6m") is None: return "-"
+    b = broker_6m(v, a.get("monthly"))
+    return f'{v["last6m"]}건' + (f' <span class="sub">(중개 {b})</span>' if b is not None else "")
+
 def compare(cands):
     """후보 2개 이상일 때 맨 위 한눈에 비교 표. 숫자는 analysis 그대로."""
     if len(cands) < 2: return ""
@@ -119,7 +126,7 @@ def compare(cands):
             ("1년 전 대비", lambda a: sgn(a["price"].get("yoy_pct"))),
             ("최고가 대비", lambda a: sgn(a["price"].get("from_peak_pct"))),
             ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
-            ("최근 6개월 거래", lambda a: "-" if (a.get("volume") or {}).get("last6m") is None else f'{a["volume"]["last6m"]}건'),
+            ("최근 6개월 거래", vol_cell),
             ("준공", lambda a: f'{a["build_year"]}년' if a.get("build_year") else "-")]
     head = "".join(f'<th>{keep_paren(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
     body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
@@ -162,7 +169,7 @@ def candidate(c, rng=None):
         thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])}{" · " + E(str(a["dong"])) if a.get("dong") else ""}</p>
-  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" (약 {a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
+  <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" ({a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
@@ -177,14 +184,19 @@ def candidate(c, rng=None):
   {f'<h3>판단 원칙에 비춰 보기</h3><ul class="checks">{checks}</ul>' if checks else ""}
 </section>'''
 
+def broker_6m(v, monthly=None):
+    """최근 6개월 거래 중 시세 계산에 쓴 중개거래 수. 직거래 등이 섞여 중개가 더 적을 때만 숫자, 아니면 None."""
+    recent = (monthly or [])[-6:]
+    if v.get("last6m") is None or len(recent) != 6 or not all("n" in m for m in recent): return None
+    broker = sum(m["n"] for m in recent)
+    return broker if broker < v["last6m"] else None
+
 def vol_sub(v, monthly=None):
     """거래량 칸 아랫줄: 직전 6개월 건수, 최근 달이 신고 기한 안이면 신고 끝난 달끼리 비교한 증감도.
     거래 수엔 직거래도 들어 있어서, 시세 계산에 쓴 중개거래가 더 적으면 그 수를 앞에 붙여요."""
     lines = ["직전 6개월 자료 없음" if v.get("prev6m") is None else f'직전 6개월 {v["prev6m"]}건']
-    recent = (monthly or [])[-6:]
-    if v.get("last6m") is not None and len(recent) == 6 and all("n" in m for m in recent):
-        broker = sum(m["n"] for m in recent)
-        if broker < v["last6m"]: lines.insert(0, f'중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건')
+    broker = broker_6m(v, monthly)
+    if broker is not None: lines.insert(0, f'중개 {broker}건 · 직거래 등 {v["last6m"] - broker}건')
     st = v.get("settled") or {}
     if st.get("change_pct") is not None:
         lines.append(f'신고 끝난 달 기준 {sgn(st["change_pct"])}')
@@ -216,7 +228,7 @@ def sentences(text):
 
 def note_lines(text):
     """안내 문장을 한 줄에 한 문장씩(토허 안내처럼 긴 글이 한 덩어리로 안 보이게), 날짜는 줄바꿈 없이."""
-    keep = lambda t: re.sub(r"(20\d\d-\d\d-\d\d)", r'<span class="nw">\1</span>', E(t))
+    keep = lambda t: re.sub(r"(20\d\d)-(\d\d)-(\d\d)", r'<span class="nw">\1.\2.\3</span>', E(t))   # 리포트 날짜는 점 표기
     parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for t in sentences(str(text))]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
     return keep(parts[0]) if len(parts) == 1 else "".join(f'<span class="ln">{keep(t)}</span>' for t in parts)
 
