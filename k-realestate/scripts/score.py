@@ -3,7 +3,7 @@
 usage: python3 score.py --birth 1990-05 --dependents 2 --account-since 2016-03 [--married 2019-10] [--homeless-since 2021-03]
                         [--spouse-account-since 2018-06] [--own-home] [--date 2026-12-13]
 날짜는 2016-03, 2016-03-15, 2016.03, 201603 모두 돼요(일을 빼면 그 달 1일로 셉니다)."""
-import datetime, json, re
+import argparse, datetime, json, re
 from common import KoParser, count
 
 SOURCE = "https://www.law.go.kr/법령/주택공급에관한규칙"
@@ -16,14 +16,12 @@ def day(s):
     t = re.sub(r"\s+", "", str(s))
     t = re.sub(r"(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?", lambda g: f"{g[1]}-{g[2]}" + (f"-{g[3]}" if g[3] else ""), t)   # 1990년 5월 (3일)
     if re.fullmatch(r"\d{4}년?", t):
-        import argparse
         raise argparse.ArgumentTypeError(f"월까지 넣어 주세요('{s}'). 예: {t[:4]}-05")
     m = re.fullmatch(r"(\d{4})[-./]?(\d{1,2})(?:[-./]?(\d{1,2}))?\.?", t)
     try:
         if not m: raise ValueError
         return datetime.date(int(m[1]), int(m[2]), int(m[3] or 1))
     except ValueError:
-        import argparse
         raise argparse.ArgumentTypeError(f"날짜를 못 읽었어요('{s}'). 2016-03 또는 2016-03-15처럼 넣어 주세요")
 
 def add_years(d, n):
@@ -84,21 +82,22 @@ def calc(birth, dependents, account_since, married=None, homeless_since=None, sp
         h_score = homeless_score(h_years)
     acc_m, minor_cap = account_months(account_since, birth, on)
     acc = account_score(acc_m)
+    dep = dependents_score(dependents)
     sp = 0
     if spouse_since:
         sp = min(3, account_score(months_between(spouse_since, on) // 2))   # 배우자 가입기간의 50%로 센 점수, 3점까지
     acc_total = min(17, acc + sp)
-    total = h_score + dependents_score(dependents) + acc_total
+    total = h_score + dep + acc_total
     notes.append("부양가족은 같은 주민등록표의 배우자·미혼 자녀, 3년 넘게 같이 올라 있는 부모(부모 중 한 분이라도 집이 있으면 제외)예요. 본인은 세지 않아요")
     if minor_cap: notes.append(f"만 19세 전에 가입한 기간은 {minor_cap}년까지만 쳐 줘서 통장 가입기간을 {acc_m // 12}년 {acc_m % 12}개월로 셌어요"
                                + ("(2024년 7월 1일 청약부터 5년). 2023년 이전 미성년 기간을 어떻게 세는지는 청약홈 계산기로 확인하세요" if minor_cap == 5 else ""))
     if spouse_since: notes.append("배우자 통장 점수는 배우자 가입기간의 절반으로 센 점수를 3점까지 더해요(특별공급에는 안 써요)")
     if any(x.day == 1 for x in (birth, account_since)): notes.append("일을 빼고 넣었다면 그 달 1일로 셌어요. 기간 경계에 걸리면 정확한 날짜로 다시 계산하세요")
     notes.append("모집공고일 기준이라 공고일을 --date로 넣으면 그날 점수가 나와요. 최종 확인은 청약홈 가점 계산기로 하세요")
-    summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dependents_score(dependents)} + 청약통장 {acc_total})"
+    summary = f"총 {total}점 / 84점(무주택기간 {h_score} + 부양가족 {dep} + 청약통장 {acc_total})"
     return {"as_of": on.isoformat(), "total": total, "max": 84, "summary": summary,
             "items": {"무주택기간": {"score": h_score, "max": 32, "start": start.isoformat() if h_years is not None else None, "years": h_years},
-                      "부양가족": {"score": dependents_score(dependents), "max": 35, "count": dependents},
+                      "부양가족": {"score": dep, "max": 35, "count": dependents},
                       "청약통장": {"score": acc_total, "max": 17, "months": acc_m, "own": acc, "spouse_bonus": sp}},
             "notes": notes, "source": SOURCE + (", " + MINOR_SOURCE if minor_cap else "")}
 

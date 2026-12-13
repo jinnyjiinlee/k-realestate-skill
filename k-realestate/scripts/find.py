@@ -2,7 +2,7 @@
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
-import argparse, itertools, json, statistics
+import argparse, itertools, json, statistics, sys
 from common import KoParser, count, man, num
 from analyze import parse_area, age_stage, med_won, AGE_LABEL
 from rt import (resolve_sgg, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
@@ -51,7 +51,19 @@ def pick(per_area, budget, min_ratio, size, top):
     if budget < 10000: note += f". 금액은 만원 단위예요({budget:g} = {budget:g}만원). 10억이면 100000 또는 10억으로 넣어 주세요"
     return {"results": [], "note": note, "closest_above": above, "cheaper_options": below}
 
-if __name__ == "__main__":
+def area_hits(areas):
+    """--areas 낱말마다 시군구 목록 → [[(코드, 이름)], …]. 앞에서 이미 넣은 구는 다시 넣지 않는다
+    ('마포구,마포구'·'수원,수원 영통'이 같은 단지를 두 번 보여 주고 API도 두 번 부르지 않게). 다 겹친 낱말은 뺀다."""
+    seen, out = set(), []
+    for q in areas:
+        try: hits = resolve_sgg(q)
+        except AmbiguousRegion as e: exit_ambiguous(e)
+        hits = [h for h in hits if h[0] not in seen]
+        seen.update(c for c, _ in hits)
+        if hits: out.append(hits)
+    return out
+
+def main():
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
                   example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
     ap.add_argument("--max", type=man, required=True, metavar="만원", help="예산(살 수 있는 최대 가격). 9억처럼 써도 돼요")
@@ -67,9 +79,10 @@ if __name__ == "__main__":
     if a.top < 1: raise SystemExit("--top은 1 이상으로 넣어 주세요")
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
-    per_area = []   # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
-    for q in areas:
-        try: hits = resolve_sgg(q)
-        except AmbiguousRegion as e: exit_ambiguous(e)
-        per_area.append([x for code, name in hits for x in scan(code, name, a.size)])
+    # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
+    per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in area_hits(areas)]
     print(json.dumps(pick(per_area, a.max, a.min_ratio, a.size, a.top), ensure_ascii=False, indent=1))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -2,7 +2,7 @@
 금액 단위는 만원. usage:
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
-import copy, itertools, json
+import copy, itertools, json, sys
 from common import SKILL_DIR, KoParser, count, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
@@ -48,6 +48,10 @@ def max_principal_by_dsr(income, debt_yearly, rate_pct, years):
     if room <= 0: return 0
     unit = monthly_payment(1, rate_pct, years) * 12
     return room / unit
+
+def dsr_cap(a):
+    """스트레스 금리를 빼고 넣은 금리 그대로 본 DSR 대출 한도(만원). 0이면 새 대출이 안 나온다."""
+    return max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years)
 
 def acq_tax_rate(price):
     """1주택 취득세율: 6억 이하 1%, 9억 초과 3%, 그 사이는 (억×2/3 - 3)% 직선 구간."""
@@ -117,7 +121,7 @@ def loan_limit(price, a):
 
 def max_price(a):
     lo = 0
-    hi = a.cash + max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years) + 1   # 대출은 DSR 한도를 넘지 못한다
+    hi = a.cash + dsr_cap(a) + 1   # 대출은 DSR 한도를 넘지 못한다
     for _ in range(60):
         mid = (lo + hi) / 2
         loan = loan_limit(mid, a)[0]
@@ -140,7 +144,7 @@ def report(a, region_name=""):
     out["region"] = {"code": code, "name": region_name, "regulated": bool(code) and is_regulated(code),
                      "capital_area": bool(code) and is_capital(code)}
     if not code: out["region_note"] = "지역을 안 넣어서 지방 비규제 지역 기준으로 계산했어요. 서울·경기·인천이면 한도가 더 낮아요"
-    if a.cash > 0 and max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years) <= 0:
+    if a.cash > 0 and dsr_cap(a) <= 0:
         out["dsr_note"] = ("소득이 0이라 새 대출이 안 나와서 현금만으로 계산했어요" if a.income <= 0 else
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
     if out["max_price"] == 0:
@@ -217,7 +221,7 @@ def check_args(a):
     if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")
     if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
 
-if __name__ == "__main__":
+def main():
     ap = KoParser(description="내 예산 진단(금액 단위 만원, 9억·3억5000처럼 써도 돼요)",
                   example="python3 budget.py --cash 30000 --income 9000 --region 마포구")
     M = "만원"
@@ -240,3 +244,7 @@ if __name__ == "__main__":
     if unit := unit_note(a): out["unit_note"] = unit
     if term_note: out["years_note"] = term_note
     print(json.dumps(out, ensure_ascii=False, indent=1))
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

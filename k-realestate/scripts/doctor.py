@@ -85,7 +85,7 @@ def main(argv):
         denied, checks = 0, api_checks()
         for i, (required, name, url, params) in enumerate(checks):
             err = try_api(url, params)
-            label = f"{API_NAMES[name]}" + ("" if required else " (선택)")
+            label = API_NAMES[name] + ("" if required else " (선택)")
             print(("통과  " if not err else "안 됨 ") + label + ("" if not err else f" - {err}"))
             if err and required: need.append(label)
             denied += err == DENIED

@@ -1399,5 +1399,17 @@ check("R91 빠졌다 질문은 --months 72", "--months 72" in _sit91 and "peak_w
 check("R91 SKILL 최고가 대비에 peak_when", "price.peak_when" in skill)
 check("R91 SKILL LTV만 말해도 사전심사", "LTV·규제 비율만 말한 답장에도" in skill)
 
+# R92: 코드 품질 - find 겹친 지역 한 번만, budget·find main 함수, 함수 안 import 정리, DSR 한도 도우미
+from find import area_hits as _ah92
+_h = _ah92(["수원", "수원 영통", "마포구", "마포구"])
+check("R92 find 겹친 지역은 한 번만", [len(x) for x in _h] == [4, 1] and sum(len(x) for x in _h) == len({c for x in _h for c, _ in x}))
+import types as _ty92
+_a92 = _ty92.SimpleNamespace(income=9000, debt_yearly=0, rate=4.2, years=30)
+check("R92 budget dsr_cap = max_principal_by_dsr", budget.dsr_cap(_a92) == budget.max_principal_by_dsr(9000, 0, 4.2, 30))
+check("R92 budget·find main 함수", callable(getattr(budget, "main", None)) and callable(getattr(_fd42, "main", None)))
+for _f92 in ("score.py", "common.py", "watch.py"):
+    _s92 = (_root / "scripts" / _f92).read_text(encoding="utf-8")
+    check(f"R92 {_f92} 함수 안 import 없음", not any(l.startswith(("        import ", "    import ")) for l in _s92.splitlines()))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

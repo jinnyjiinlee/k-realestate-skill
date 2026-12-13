@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, http.client, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request, hashlib
+import argparse, difflib, hashlib, http.client, json, math, os, pathlib, re, sys, time, urllib.error, urllib.parse, urllib.request
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -113,7 +113,6 @@ def unknown_opts(argv, known, example):
 
 def _close_hint(bad, known):
     """오타 옵션에 가장 비슷한 옵션 하나(--cahs → --cash). 없으면 빈 문자열."""
-    import difflib
     names = {k.lstrip("-"): k for k in known}   # 앞의 --까지 비교하면 --foo가 --top과 닮아 보인다
     m = difflib.get_close_matches(bad[0].split("=")[0].lstrip("-"), list(names), n=1, cutoff=0.7)
     return f" 혹시 {names[m[0]]}인가요?" if m else ""
