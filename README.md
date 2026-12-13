@@ -35,7 +35,7 @@
 
 ### 가장 쉬운 방법: Claude Code에게 맡기기
 
-Claude Code를 열고 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요.
+Claude Code를 열고 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요.
 
 ```text
 https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
@@ -49,14 +49,14 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요.
 
 1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
-2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요. 「아니」면 받지 않고 5번 점검만 해요
+2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요. 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 물어요. 「아니」면 받지 않고 5번 점검만 해요
 3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요. `git pull`이 아래 ZIP 경우 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 그대로 전해요
 
    ```bash
-   cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
+   cd ~ && if [ -d k-realestate-skill/.git ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/
    ```
 
-   `git`이 없거나, 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더라 `git pull`이 「not a git repository」로 실패하면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 처음이면 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기), 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령을 그대로 쳐요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요)
+   `git`이 없거나, 홈 폴더의 `k-realestate-skill`이 예전에 ZIP으로 받은 폴더(안에 `.git`이 없음)라 `git clone`이 「already exists」로 실패하면(옛 안내로 `git pull`이 「not a git repository」가 나와도 같아요) `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip`로 받고 위 줄의 `mkdir`부터 쳐요. 윈도우(PowerShell)는 처음이면 아래 [1. 스킬 폴더에 넣기](#1-스킬-폴더에-넣기), 이미 넣은 적이 있으면 [업데이트](#업데이트)의 PowerShell 명령을 그대로 쳐요(있는 폴더에 `Copy-Item`을 하면 폴더 안에 한 겹 더 들어가요)
 4. `~/.config/k-realestate/data_go_kr.key`가 이미 있으면 5번으로 가요. 없으면 사용자에게 [2단계](#2-공공데이터포털-인증키-받기-무료)의 1~3번(회원가입, 필수 API 4개 활용신청, 일반 인증키 복사)을 안내하고 「키 복사했어」를 기다려요. 그다음 맥은 아래 줄로 저장해요(윈도우는 2단계 4번의 PowerShell 줄. 리눅스는 `wl-paste`나 `xclip -selection clipboard -o`로 같은 파일에 저장하고, 둘 다 없으면 2단계 4번 명령을 사용자가 터미널에서 직접 치게 해요. 그 명령은 키 입력을 기다려서 Claude가 대신 칠 수 없어요). 대화창에 키를 붙여 넣었으면 그 값을 같은 파일에 한 줄로 저장하고, 키를 답장에 다시 적지 않아요
 
    ```bash
@@ -268,7 +268,7 @@ python3 analyze.py "은평구" "역촌센트레빌" 84        # 실거래 키 �
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요). 인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드·스킬 위치만 먼저 볼 수 있어요. `doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. `--offline`으로 돌렸다면 마지막 줄이 「여기까지는 다 됐어요」로 나오니, 인터넷이 되는 곳에서 `python3 doctor.py`를 한 번 더 돌려 API 승인까지 보세요.
+`doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 나머지 세 줄은 건너뛰어도 돼요. 이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
 
 ```
 통과  파이썬 3.12
@@ -286,6 +286,8 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 { "as_of_rules": "2026-12-14", "max_price": 69400, "years": 30, "region": {"code": "11380", "name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
 { "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 84, ... }
 ```
+
+인터넷이 안 되는 곳이면 `python3 doctor.py --offline`으로 파이썬·키 파일·지역 코드·스킬 위치만 먼저 볼 수 있어요. 이때 마지막 줄은 「여기까지는 다 됐어요」로 나오니, 인터넷이 되는 곳에서 `python3 doctor.py`를 한 번 더 돌려 API 승인까지 보세요.
 
 끝이에요. Claude Code를 새로 열고(스킬은 새 대화부터 잡혀요) "집 사고 싶어"라고 말해 보세요.
 
@@ -439,13 +441,15 @@ python3 subscription.py "성남" --months 6          # 근처 청약 공고·1�
 python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --account-since 2016-03   # 청약 가점(84점 만점, 주택공급에 관한 규칙 별표 1 기준. 배우자 통장 --spouse-account-since, 집 판 적 있으면 --homeless-since, 모집공고일 기준이면 --date 2027-03-15)
 python3 watch.py add 마포구 마포래미안푸르지오 84   # 관심 단지 등록(이름 오타면 비슷한 이름을 알려주고 등록 안 함, 이름 일부로 넣으면 실거래 자료의 단지 이름으로 저장, 1~4단지 공통 이름이면 analyze처럼 합쳐서 봄, 같은 이름 단지가 여러 동에 있으면 거래 많은 동으로 고정하고 알려 줌 - 다른 동은 끝에 --dong 사파동)
 python3 watch.py                                   # 등록 뒤 새로 생긴 신고가·급매·특이·직거래만 알림
-python3 watch.py list                              # 번호 붙은 감시 목록 (해제: watch.py remove 2처럼 번호로, 또는 remove [지역] <단지명> [전용㎡], 전용㎡ 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요.
-                                                  #  같은 이름을 여러 지역·동에서 감시 중이면 remove 마포구 래미안 처럼 지역을, 같은 구 다른 동이면 --dong 공덕동을 붙여요)
+python3 watch.py list                              # 번호 붙은 감시 목록
+python3 watch.py remove 2                          # 2번 감시 해제(아래 「감시 해제」 참고)
 python3 watch.py summary                           # 단지마다 최근 시세(analyze와 같은 최근 6개월 최신 3건 중위)·최고가 대비·마지막 거래·전세가율(최근 6개월 새 전세 계약 중위 ÷ 최근 시세)·새 전세 흐름(1년 중 앞 3달 → 최근 3달 새 계약 중위)을 한 줄씩
 python3 report.py ../templates/spec_example.json ~/리포트-예시.html   # 결정 리포트 예시 만들기
 open ~/리포트-예시.html                            # 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 python3 build_sgg.py                               # 지역 코드 최신화(법정동코드 API 필요)
 ```
+
+**감시 해제**: `watch.py remove 2`처럼 `list`의 번호로 빼거나, `remove [지역] <단지명> [전용㎡]`로 빼요. 전용㎡를 빼면 그 단지 평형 전부, add할 때 넣은 일부 이름으로도 돼요. 같은 이름을 여러 지역에서 감시 중이면 `remove 마포구 래미안`처럼 지역을, 같은 구 다른 동이면 `--dong 공덕동`을 붙여요.
 
 **관심 단지를 매일 자동으로 확인하기 (맥·리눅스)**
 

@@ -17,10 +17,10 @@ README는 스킬 폴더에 복사되지 않아서, 설치 뒤에 필요한 안�
 - 저장 뒤 `python3 doctor.py`(scripts 폴더). 「안 됨」 줄의 안내만 전한다. 마지막 줄이 「다 됐어요」면 끝
 
 ## 스킬 업데이트 (「k-realestate 스킬 업데이트해 줘」)
-- 받기 전에 고친 흔적을 본다: `~/.claude/skills/k-realestate`가 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 묻는다. 「아니」면 받지 않고 doctor 점검만
+- 받기 전에 고친 흔적을 본다: `~/.claude/skills/k-realestate`가 링크(`ls -l`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「새 버전으로 바꾸면 고친 내용이 사라져요. 바꿀까요?」라고 묻는다. 「아니」면 받지 않고 doctor 점검만
 - `git pull`이 ZIP 폴더 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 전한다
-- 맥·리눅스: `cd ~ && if [ -d k-realestate-skill ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/`
-- `git pull`이 「not a git repository」로 실패하면(예전에 ZIP으로 받은 폴더) `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip` 뒤 위 줄의 `mkdir`부터
+- 맥·리눅스: `cd ~ && if [ -d k-realestate-skill/.git ]; then git -C k-realestate-skill pull; else git clone https://github.com/jinnyjiinlee/k-realestate-skill.git; fi && mkdir -p ~/.claude/skills && rm -rf ~/.claude/skills/k-realestate && cp -r ~/k-realestate-skill/k-realestate ~/.claude/skills/`
+- 홈 폴더의 `k-realestate-skill`에 `.git`이 없으면(예전에 ZIP으로 받은 폴더) 위 줄의 `git clone`이 「already exists」로 실패한다(`git pull`의 「not a git repository」도 같은 경우). 그러면 `cd ~ && curl -L -o k-realestate-skill.zip https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip && unzip -q k-realestate-skill.zip && rm -rf k-realestate-skill && mv k-realestate-skill-main k-realestate-skill && rm k-realestate-skill.zip` 뒤 위 줄의 `mkdir`부터
 - 윈도우 PowerShell: `cd ~; git -C k-realestate-skill pull; Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"; Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"` (지우지 않고 `Copy-Item`하면 폴더 안에 한 겹 더 들어간다)
 - 키 파일·관심 단지 목록(`~/.config/k-realestate/`)은 그대로 남는다. 끝나면 `python3 doctor.py`를 한 번 돌리고 「Claude Code를 새로 열면 새 버전이 잡혀요」라고 전한다
 

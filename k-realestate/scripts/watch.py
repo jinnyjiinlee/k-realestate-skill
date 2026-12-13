@@ -454,7 +454,7 @@ def main(argv):
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
     if cmd == "list":
-        print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else "감시 중인 단지가 없어요"); return 0
+        print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else EMPTY_MSG); return 0
     if cmd == "summary": return cmd_summary(items)
     if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)

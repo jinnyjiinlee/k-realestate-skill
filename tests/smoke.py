@@ -1592,7 +1592,7 @@ _shipped100 = [f for f in (_root).rglob("*") if f.suffix in (".md", ".py") and "
 check("R100 설치되는 파일은 `README.md`를 열라고 하지 않음(스킬 폴더에 없음)", not [f.name for f in _shipped100 if "`README.md`" in f.read_text(encoding="utf-8")]
       and "rules/setup.md" in skill)
 _inst100 = _qs100.split("### 직접 설치하기")[0]
-check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기·ZIP·키 다시 적지 않기", "if [ -d k-realestate-skill ]" in _inst100
+check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기·ZIP·키 다시 적지 않기", "if [ -d k-realestate-skill/.git ]" in _inst100
       and "fi && mkdir -p ~/.claude/skills && rm -rf" in _inst100 and "->" in _inst100 and "main.zip" in _inst100 and "다시 적지 않아요" in _inst100)
 check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 2)
 
@@ -2208,7 +2208,7 @@ with _tf.TemporaryDirectory() as _h:
           and _r2.returncode == 1 and "9번은 목록에 없어요" in _r2.stderr and "1~5번" in _r2.stderr
           and "감시 해제: 마포구 래미안 84㎡, 부산 중구 신당 59㎡" in _r3.stdout and len(_j.loads((_c / "watch.json").read_text())) == 3
           and _j.loads((_s / "watch_state.json").read_text()) == {})
-check("R153 문서에 remove 번호", "remove 2처럼 번호로" in _readme and "`watch.py remove 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+check("R153 문서에 remove 번호", "`watch.py remove 2`처럼 `list`의 번호로" in _readme and "`watch.py remove 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 # R154: SKILL.md 다듬기 - 청약 vs 매매 경로·새 상황 트리거
 _d154 = re.search(r"^description: (.*)$", skill, re.M).group(1)
 check("R154 청약 vs 매매는 생년월 먼저·당첨 뒤 경로", "청약 vs 매매" in skill and "첫 질문은 **생년월**" in skill and "「청약 당첨 뒤」" in skill
@@ -2228,6 +2228,15 @@ try:
           and _an.sibling_gu_hit("52113", "전북특별자치도 전주시 덕진구", "없는이름") is None)
 finally: _an.load_sgg, _an.collect = _osg155, _oc155
 check("R155 문서에 elsewhere", "`elsewhere`" in skill and "`elsewhere`" in _readme)
+# R160 README·설치: 홈 폴더가 git이어도 ZIP 폴더면 pull이 홈 저장소로 가지 않게 .git 확인, watch list 빈 목록 add 안내, 빠른 시작에 Claude Code 설치 링크
+_rd160 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_su160 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+check("R160 설치 한 줄은 .git 있을 때만 pull(README·setup)", "if [ -d k-realestate-skill/.git ]" in _rd160 and "if [ -d k-realestate-skill/.git ]" in _su160
+      and "if [ -d k-realestate-skill ]" not in _rd160 + _su160 and "「already exists」" in _rd160 and "「already exists」" in _su160)
+check("R160 빠른 시작에 Claude Code 설치 링크", "claude.com/claude-code" in _rd160.split("### 직접 설치하기")[0].split("## 빠른 시작")[1])
+with _tf.TemporaryDirectory() as _h160:
+    check("R160 watch list 빈 목록이면 add 안내", "watch.py add" in _run("watch.py", "list", home=_h160).stdout)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 # R156 대출·세금 최신성: 규제지역(LTV 40%) 지정도 연말 유지 여부 검토 중이라는 안내가 budget 토허 안내·규칙·README·예시 spec에 같이
 _lr156 = budget.R
