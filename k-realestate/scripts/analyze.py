@@ -67,9 +67,7 @@ def price_block(rows, ms):
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
     ago = (med_price(window(brk, ms[10:15])) or med_price(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak, lone, wait = peak_deal(brk)
-    # 뺀 거래 중 남은 최고가보다 싼 것은 안내하지 않는다: 빼지 않았어도 최고가가 아니었다
-    # (수성 캐슬골드파크1단지 84㎡: 최고가 6.2억인데 「가장 비싼 6.17억은 최고가에서 뺐어요」로 보였음)
-    if peak: lone, wait = ([r for r in rs if deal_price(r) > deal_price(peak)] for rs in (lone, wait))
+    # lone·wait는 남은 최고가보다 비싼 것만 온다(수성 캐슬골드파크1단지 84㎡: 최고가 6.2억인데 「가장 비싼 6.17억은 뺐어요」로 보였음)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
     ref = med_price(brk6) if len(brk6) >= 3 else recent
@@ -169,7 +167,7 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     if len(use) < len(rs):
         out["renewals_excluded"] = len(rs) - len(use)
     elif use and len(fresh) < len(rs):
-        out["basis_note"] = (f"새 계약이 {len(fresh)}건뿐이라 5% 상한이 걸린 갱신 계약 {len(rs) - len(fresh)}건도 섞었어요. "
+        out["basis_note"] = ((f"새 계약이 {len(fresh)}건뿐이라" if fresh else "새 계약이 없어서") + f" 5% 상한이 걸린 갱신 계약 {len(rs) - len(fresh)}건도 섞었어요. "
                              "지금 전세 시세는 이보다 조금 높을 수 있어요")
     if not rs and rent_rows:   # 전세가율이 왜 비었는지 + 같은 단지 다른 평형 전세는 있는지
         other = collections.Counter(map(area_type, same))

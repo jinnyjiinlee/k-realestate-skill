@@ -266,7 +266,11 @@ def peak_deal(brk):
                 (skipped if lone else pending).append(r)
             else: keep.append(r)
     # 같은 최고가가 여러 번이면 가장 최근 거래(「2026.07 최고가」보다 「12월에 다시 그 값」이 지금 상황에 맞다)
-    return (max(keep, key=lambda r: (deal_price(r), deal_order(r))) if keep else None), skipped, pending
+    top = max(keep, key=lambda r: (deal_price(r), deal_order(r))) if keep else None
+    # 뺀 거래 중 남은 최고가보다 싼 것은 돌려주지 않는다: 빼지 않았어도 최고가가 아니었다. analyze·watch summary가
+    # 같은 수를 말하게 여기서 거른다(대전 엑스포 84㎡: analyze 「1건 뺌」인데 summary는 최고가보다 싼 것까지 「7건 뺌」)
+    if top: skipped, pending = ([r for r in rs if deal_price(r) > deal_price(top)] for rs in (skipped, pending))
+    return top, skipped, pending
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 

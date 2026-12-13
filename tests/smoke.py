@@ -2638,5 +2638,15 @@ _m193 = _sc81.calc(_d81(2010, 5, 1), 1, _d81(2020, 3, 1), on=_d81(2026, 12, 14))
 check("R193 score 만 19세 전이면 미성년 신청 자격 안내", any("만 19세가 안 돼요" in n for n in _m193)
       and not any("만 19세가 안 돼요" in n for n in _sc81.calc(_d81(1990, 5, 1), 1, _d81(2016, 3, 1), on=_d81(2026, 12, 14))["notes"]))
 
+# R229 스크립트 정확성: 최고가에서 뺀 거래 수 analyze·watch 같게·summary 전세 갱신 섞임 표시
+_rows229 = ([_mk59(f"2025{m:02d}", d, 60000) for m in range(1, 7) for d in (5, 20)] + [_mk59("202503", 25, 70000)]
+            + [_mk59(f"2025{m:02d}", d, 80000) for m in range(7, 13) for d in (5, 20)])
+_t229, _l229, _w229 = _rt.peak_deal(_rows229)
+check("R229 최고가보다 싼 튀는 거래는 뺀 거래로 안 셈", _rt.deal_price(_t229) == 80000 and not _l229 and not _w229
+      and "뺌" not in _wt.peak_skip_text(_l229, _w229))
+_j229 = {"jeonse_median": 109150, "n": 2, "ratio_pct": 36.0, "basis_note": "새 계약이 없어서 …"}
+check("R229 summary 전세 갱신 섞이면 표시", "갱신 계약 섞여" in _wt.jeonse_text(_j229)
+      and "갱신" not in _wt.jeonse_text({**_j229, "basis_note": None}))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
