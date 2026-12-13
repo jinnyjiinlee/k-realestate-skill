@@ -2931,6 +2931,12 @@ check("R263 형제 단지 공통 이름·번호 순", _sg263(["마포래미안�
       == ["마포래미안푸르지오", "마포래미안푸르지오1단지", "마포래미안푸르지오2단지", "마포래미안푸르지오3단지", "마포래미안푸르지오4단지", "마포한강푸르지오"])
 check("R263 괄호 번호 형제·단독 이름", _sg263(["DMC센트럴자이(2단지)", "DMC센트럴자이(1단지)"]) == ["DMC센트럴자이", "DMC센트럴자이(1단지)", "DMC센트럴자이(2단지)"]
       and _sg263(["현대", "현대2차"]) == ["현대", "현대2차"] and _sg263(["래미안", "자이"]) == ["래미안", "자이"])
+# R264 생애최초 기준: 대출은 세대, 취득세는 본인·배우자 / 8·13 불가피 사유 예외는 출처와 함께
+_rd264 = (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
+check("R264 --first 설명: 대출 세대·취득세 본인·배우자", "대출은 같은 세대 모두, 취득세 감면은 본인·배우자" in _rd264
+      and "부부 모두 집을" not in (_root / "scripts" / "budget.py").read_text(encoding="utf-8"))
+check("R264 생애최초 불가피 사유 예외 + 출처", "여신심사위원회" in budget.R["ltv_note"] and "여신심사위원회" in _gt
+      and "https://www.fnnews.com/news/202608130755450095" in budget.R["sources"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

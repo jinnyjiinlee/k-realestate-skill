@@ -298,7 +298,7 @@ def main():
     ap.add_argument("--income", type=man, required=True, metavar=M, help="부부 합산 세전 연소득")
     ap.add_argument("--debt-yearly", type=man, default=0, metavar=M, help="지금 갚는 대출의 1년 원리금(기본 0)")
     ap.add_argument("--region", default="", metavar="지역", help="시군구 이름이나 코드(마포구, 수원 영통, 11380). 빼면 지방 비규제로 계산")
-    ap.add_argument("--first", action="store_true", help="생애최초(부부 모두 집을 가져본 적 없음)")
+    ap.add_argument("--first", action="store_true", help="생애최초(대출은 같은 세대 모두, 취득세 감면은 본인·배우자가 집을 가져본 적 없음)")
     ap.add_argument("--price", type=man, metavar=M, help="이 가격 집을 사면? 대출 한도·월 상환액·모자란 돈")
     ap.add_argument("--rate", type=num, default=None, metavar="금리", help="연 금리 %%(기본: 한국은행 최신 주담대 평균)")
     ap.add_argument("--years", type=count, default=R["default_term_years"], metavar="년", help=f"대출 기간(기본 {R['default_term_years']}년)")
