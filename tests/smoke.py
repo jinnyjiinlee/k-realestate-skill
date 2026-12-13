@@ -2229,4 +2229,9 @@ try:
 finally: _an.load_sgg, _an.collect = _osg155, _oc155
 check("R155 문서에 elsewhere", "`elsewhere`" in skill and "`elsewhere`" in _readme)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
+# R156 대출·세금 최신성: 규제지역(LTV 40%) 지정도 연말 유지 여부 검토 중이라는 안내가 budget 토허 안내·규칙·README·예시 spec에 같이
+_lr156 = budget.R
+check("R156 규제지역 연말 검토 안내(budget 출력·규칙)", "규제지역(투기과열·조정대상) 지정도" in _lr156["land_permit_note"] and "63조의2" in _lr156["regulated_note"] and _lr156["as_of"] >= "2026-12-14")
+check("R156 README 규제지역 연말 검토·기준일", "유지 여부를 검토 중" in (_repo / "README.md").read_text(encoding="utf-8") and f"대출 기준 ({_lr156['as_of']})" in (_repo / "README.md").read_text(encoding="utf-8"))
+
 sys.exit(1 if fails else 0)

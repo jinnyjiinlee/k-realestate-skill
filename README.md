@@ -2,7 +2,7 @@
 
 **「이 아파트 얼마야?」에서 끝나지 않고, 「우리 돈으로, 어느 집을, 지금 사도 될까?」까지 같이 판단해 주는 Claude Code 스킬이에요.**
 
-![Claude Code skill](https://img.shields.io/badge/Claude_Code-skill-0A1334) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB) ![설치할 라이브러리 없음](https://img.shields.io/badge/dependencies-none-2ea44f) ![대출 기준 2026-12-13](https://img.shields.io/badge/대출_기준-2026--12--13-orange) ![MIT](https://img.shields.io/badge/license-MIT-lightgrey)
+![Claude Code skill](https://img.shields.io/badge/Claude_Code-skill-0A1334) ![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776AB) ![설치할 라이브러리 없음](https://img.shields.io/badge/dependencies-none-2ea44f) ![대출 기준 2026-12-14](https://img.shields.io/badge/대출_기준-2026--12--14-orange) ![MIT](https://img.shields.io/badge/license-MIT-lightgrey)
 
 「집 사고 싶어」 한마디로 시작해서, 가족이 같이 펴놓고 보는 결정 리포트 한 장으로 끝나요.
 
@@ -283,7 +283,7 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 
 다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요
 {"mortgage": {"value": 4.98, "month": "202610"}, "base": {"value": 3.25, "month": "202611"}}
-{ "as_of_rules": "2026-12-13", "max_price": 69400, "years": 30, "region": {"code": "11380", "name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
+{ "as_of_rules": "2026-12-14", "max_price": 69400, "years": 30, "region": {"code": "11380", "name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
 { "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 84, ... }
 ```
 
@@ -471,7 +471,7 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 - **판단 원칙**(`rules/principles.md`)은 원칙 30개, 의견이 갈리는 쟁점 8개, 숫자 기준표로 돼 있어요. 한쪽 정답을 강요하지 않고, 몇 년 살지·자금 여유에 맞는 쪽을 고르게 해요
 - **지역 이름**(`rules/regions.md`): 「중구」처럼 여러 도시에 있는 이름은 고르게 하고, 구가 있는 시는 구를 하나 정해 계산해요. 2026년 바뀐 인천·광주 이름과 「경남 김해」「충북 청주」 같은 도 줄임말도 알아들어요
 
-### 지금 들어 있는 대출 기준 (2026-12-13)
+### 지금 들어 있는 대출 기준 (2026-12-14)
 
 | 항목 | 기준 |
 |---|---|
@@ -480,7 +480,7 @@ python3 build_sgg.py                               # 지역 코드 최신화(법
 | 수도권·규제지역 가격별 대출 상한 | 15억 이하 6억 · 15~25억 4억 · 25억 초과 2억 |
 | DSR | 은행 40% |
 | 스트레스 금리 | 수도권·규제지역 +3.0%p · 그 외 +0.75%p(지방 2단계, 2027년 6월 말까지 유지) |
-| 규제지역 | 서울 전역 + 경기 15곳(과천·광명·성남 분당·수정·중원·수원 영통·장안·팔달·안양 동안·용인 수지·의왕·하남, 2026-07-01부터 화성 동탄·용인 기흥·구리) |
+| 규제지역 | 서울 전역 + 경기 15곳(과천·광명·성남 분당·수정·중원·수원 영통·장안·팔달·안양 동안·용인 수지·의왕·하남, 2026-07-01부터 화성 동탄·용인 기흥·구리). 국토부가 연말에 유지 여부를 검토 중 |
 | 토지거래허가구역 | 규제지역과 같은 곳. 서울 전역·경기 12곳은 2026-12-31까지(연장 여부 확인), 동탄·기흥·구리는 2027-12-31까지 |
 
 정책은 자주 바뀌어요. **실제 한도는 반드시 은행 사전심사로 확인**하세요.
