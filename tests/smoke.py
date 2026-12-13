@@ -3409,6 +3409,13 @@ _s315["recommendation"], _s315["checklist"] = {}, []
 _rp159.written_problem(_s315); _h315 = _rp159.render(_s315)
 check("R315 결론·할 일 비면 「결론」·「계약 전에 할 일」 제목 X", 'eyebrow">결론' not in _h315 and "계약 전에 할 일" not in _h315 and "한눈에 비교" in _h315)
 check("R315 표 머리 끝 두 글자 묶기", keep_paren("마포래미안푸르지오") == '마포래미안푸르<span class="nw">지오</span>' and keep_paren("파크뷰") == "파크뷰")
+# R316 README·설치 경험: 빠른 시작 뒤 ## 제목은 전부 목차에, 지역 흐름은 「평균」「구 전체」가 아니라 지역 전체(같은 단지끼리 가운데값)
+_rm316 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_toc316 = set(_r88.findall(r"\]\(#([^)]+)\)", _rm316.split("## 빠른 시작")[0]))
+_h2_316 = [h for h in _r88.findall(r"^## (.+)$", _rm316.split("## 빠른 시작", 1)[1], _r88.M)]
+_miss316 = [h for h in ["빠른 시작"] + _h2_316 if h.strip().lower().replace(" ", "-").translate(str.maketrans("", "", "().,·")) not in _toc316]
+check("R316 README ## 제목 전부 목차에" + (f" (빠짐: {', '.join(_miss316)})" if _miss316 else ""), not _miss316)
+check("R316 README 지역 흐름 설명이 analyze와 같음(동네 평균·구 전체 흐름 X)", "동네 평균" not in _rm316 and "구 전체 흐름" not in _rm316 and "지역 전체" in _h315)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
