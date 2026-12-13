@@ -30,8 +30,9 @@ def add_months(d, n):
 
 def ds(d): return d.isoformat()
 
-def deadlines(new_date, new_code, old_code, loan=True, contract=None):
-    """지금 집을 팔아야 하는 기한 목록. 각 항목 {name, date, rule, why}. 날짜가 빠른 순."""
+def deadlines(new_date, new_code, old_code, loan=True, contract=None, cgt=True):
+    """지금 집을 팔아야 하는 기한 목록. 각 항목 {name, date, rule, why}. 날짜가 빠른 순.
+    cgt=False면(지금 집을 산 지 1년 안에 새 집을 사서 양도세 일시적 2주택이 안 되면) 양도세 기한은 뺀다."""
     new_reg, old_reg = is_regulated(new_code), is_regulated(old_code)
     out = []
     if loan and (new_reg or is_capital(new_code)):
@@ -39,7 +40,7 @@ def deadlines(new_date, new_code, old_code, loan=True, contract=None):
                     "why": "수도권·규제지역 집을 1주택자가 주담대로 사면 대출 받은 날부터 6개월 안에 지금 집을 팔고(처분) 새 집에 들어가 살아야(전입) 해요. 못 지키면 대출을 회수당할 수 있어요. 정확한 날짜는 대출 약정서 기준이에요"})
     both = new_reg and old_reg
     cgt2 = both and new_date >= CGT_2Y_FROM and not (contract and contract <= CGT_OLD_CONTRACT)
-    out.append({"name": "양도세 일시적 2주택", "date": ds(add_years(new_date, 2 if cgt2 else 3)), "rule": "2년" if cgt2 else "3년",
+    if cgt: out.append({"name": "양도세 일시적 2주택", "date": ds(add_years(new_date, 2 if cgt2 else 3)), "rule": "2년" if cgt2 else "3년",
                 "why": ("지금 집·새 집 모두 조정대상지역이고 새 집을 2026-08-04 이후 사서 2년이에요" if cgt2 else
                         "새 집을 산 날부터 3년" + ("(2026-08-03까지 계약하고 계약금을 내서 3년 그대로)" if both and new_date >= CGT_2Y_FROM else ""))
                 + ". 이 안에 지금 집 잔금까지 끝내야 지금 집을 1주택처럼 비과세로 팔 수 있어요(지금 집을 1년 넘게 가진 뒤 새 집을 샀을 때)"})
@@ -66,39 +67,49 @@ def bridge(new_date, sell_date, dl, sell_price=None, sell_loan=0):
         need = sale_plan(sell_price, sell_loan, 0)["net_from_sale"]
         out["bridge_amount"] = max(0, need)
         out["bridge_note"] = (f"지금 집을 팔면 남는 돈 약 {eok(need)}원(매도가 - 남은 대출·보증금 - 중개보수)을 새 집 잔금 때는 아직 못 받아요. "
-                              f"이 돈을 {gap}일 동안 메워야 해요" if need > 0 else "지금 집을 팔아도 남는 돈이 없어서 메울 돈은 따로 없어요")
+                              f"이 돈을 {gap}일 동안 메워야 해요" if need > 0 else
+                              "지금 집을 팔아도 남는 돈이 없어서 새 집 잔금 때 메울 돈은 따로 없어요" if need == 0 else
+                              f"남은 대출·보증금과 중개보수가 매도가보다 {eok(-need)}원 많아서, 지금 집을 팔 때 그만큼 내 돈을 더 넣어야 갚을 수 있어요. "
+                              "매도가나 남은 대출이 맞는지 다시 확인해 주세요")
     return out
 
 def plan(new_date, new_code, new_name, old_code, old_name, today, sell_date=None, old_date=None, contract=None,
          loan=True, sell_price=None, sell_loan=0):
-    dl = deadlines(new_date, new_code, old_code, loan, contract)
+    sell_first = bool(sell_date and sell_date <= new_date)
+    cgt_ok = not (old_date and new_date < add_years(old_date, 1))   # 지금 집을 산 지 1년 지나서 새 집을 사야 일시적 2주택
+    dl = deadlines(new_date, new_code, old_code, loan, contract, cgt_ok)
     for d in dl: d["days_left"] = (datetime.date.fromisoformat(d["date"]) - today).days
-    first = dl[0]
     out = {"new_date": ds(new_date), "today": ds(today),
            "new_region": {"code": new_code, "name": new_name, "regulated": is_regulated(new_code), "capital_area": is_capital(new_code)},
            "old_region": {"code": old_code, "name": old_name, "regulated": is_regulated(old_code), "capital_area": is_capital(old_code)},
            "deadlines": dl,
-           "summary": f"지금 집은 {first['date']}까지 팔아야 해요({first['name']}, 새 집 잔금 {ds(new_date)}부터 {first['rule']})."}
-    if first["days_left"] < 0: out["summary"] += f" 이 날짜는 이미 {-first['days_left']}일 지났어요"
+           "summary": ""}
+    if dl:
+        first = dl[0]
+        out["summary"] = f"지금 집은 {first['date']}까지 팔아야 해요({first['name']}, 새 집 잔금 {ds(new_date)}부터 {first['rule']})."
+        if first["days_left"] < 0: out["summary"] += f" 이 날짜는 이미 {-first['days_left']}일 지났어요"
+    else:
+        out["summary"] = "날짜로 정해진 처분 기한은 없어요. 다만 두 채인 채로 지금 집을 팔면 1주택 비과세를 못 받아 양도세가 붙어요."
     notes = []
-    if old_date:
+    if old_date and not cgt_ok and not sell_first:
         held = add_years(old_date, 1)
-        if new_date < held:
-            notes.append(f"지금 집을 산 지 1년이 안 돼서({ds(old_date)} 취득) 새 집을 사면 양도세 일시적 2주택 비과세가 안 돼요. "
-                         f"새 집 잔금을 {ds(held)}이 지난 뒤로 잡으면 돼요")
+        notes.append(f"지금 집을 산 지 1년이 안 돼서({ds(old_date)} 취득) 새 집을 사면 양도세 일시적 2주택 비과세가 안 돼요. 그래서 양도세 기한은 뺐어요"
+                     + (f". 새 집 잔금을 {ds(held)} 이후로 잡으면 돼요" if new_date > today else ""))
+    if old_date:
         own2 = add_years(old_date, 2)
         if sell_date and sell_date < own2:
             notes.append(f"{ds(sell_date)}에 팔면 지금 집 보유가 2년이 안 돼서 1주택 비과세를 못 받아요(2년 보유는 {ds(own2)}에 채워져요)")
-    if sell_date and sell_date <= new_date:
+    if sell_first:
         out["summary"] = (f"지금 집을 {ds(sell_date)}에 " + ("새 집 잔금과 같은 날" if sell_date == new_date else "먼저") +
-                          " 팔면 두 채가 되는 기간이 없어서 아래 기한은 걸리지 않아요. 매도 잔금이 밀리면 " + out["summary"])
+                          (" 팔면 두 채가 되는 기간이 없어서 아래 기한은 걸리지 않아요. 매도 잔금이 밀리면 " + out["summary"] if dl else
+                           " 팔면 두 채가 되는 기간이 없어요."))
     if sell_date:
         b = bridge(new_date, sell_date, dl, sell_price, sell_loan)
         out["bridge"] = b
         if late := [c for c in b.get("checks", []) if not c["ok"]]:
             notes.append("매도 잔금일이 " + ", ".join(f"{c['name']} 기한({c['date']})보다 {c['over_days']}일 늦어요" for c in late)
                          + ". 매도 잔금일을 당기거나 새 집 잔금일을 늦출 수 있는지 먼저 맞춰 보세요")
-    if not is_regulated(new_code):
+    if not is_regulated(new_code) and not sell_first:
         notes.append("새 집이 조정대상지역이 아니라서 잠깐 두 채가 돼도 새 집 취득세는 1~3% 그대로예요(비조정지역은 3주택부터 중과)")
     if notes: out["notes"] = notes
     out["assumptions"] = [

@@ -3342,9 +3342,11 @@ _D = _sw309.datetime.date
 _t309 = _D(2026, 12, 14)
 _a309 = _sw309.plan(_D(2027, 3, 31), "11200", "성동구", "11350", "노원구", _t309, sell_date=_D(2027, 11, 30),
                     old_date=_D(2026, 6, 1), sell_price=90000, sell_loan=30000)
-check("R309 규제→규제: 6개월·양도세 2년·취득세 2년", [(d["name"], d["date"]) for d in _a309["deadlines"]] ==
+check("R309 규제→규제: 6개월·양도세 2년·취득세 2년", [(d["name"], d["date"]) for d in _sw309.plan(_D(2027, 3, 31), "11200", "", "11350", "", _t309)["deadlines"]] ==
       [("주담대 처분 조건", "2027-09-30"), ("양도세 일시적 2주택", "2029-03-31"), ("취득세 일시적 2주택", "2029-03-31")]
       and _a309["summary"].startswith("지금 집은 2027-09-30까지"))
+check("R311 산 지 1년 안에 새 집이면 양도세 기한 빼기", [d["name"] for d in _a309["deadlines"]] == ["주담대 처분 조건", "취득세 일시적 2주택"]
+      and any("양도세 기한은 뺐어요. 새 집 잔금을 2027-06-01 이후로" in n for n in _a309["notes"]))
 check("R309 늦게 팔면 기한 넘김·메울 돈·1년/2년 보유 안내", _a309["bridge"]["days"] == 244 and _a309["bridge"]["checks"][0]["over_days"] == 61
       and _a309["bridge"]["bridge_amount"] == 90000 - 30000 - _sw309.sale_plan(90000, 30000, 0)["sell_brokerage"]
       and any("1년이 안 돼서" in n for n in _a309["notes"]) and any("2년 보유는 2028-06-01" in n for n in _a309["notes"]))
@@ -3352,7 +3354,8 @@ _b309 = _sw309.plan(_D(2026, 9, 15), "11200", "", "11350", "", _t309, contract=_
 check("R309 2026-08-03까지 계약·10-01 전 취득이면 3년", [d["rule"] for d in _b309["deadlines"]] == ["6개월", "3년", "3년"])
 _c309 = _sw309.plan(_D(2027, 3, 31), "26350", "", "26500", "", _t309, sell_date=_D(2027, 3, 1))
 check("R309 지방 비규제: 대출·취득세 기한 없음·먼저 팔면 두 채 아님", [d["name"] for d in _c309["deadlines"]] == ["양도세 일시적 2주택"]
-      and any("3주택부터" in n for n in _c309["notes"]) and _c309["bridge"]["order"] == "먼저 팔기" and "걸리지 않아요" in _c309["summary"])
+      and not any("3주택부터" in n for n in _c309.get("notes", [])) and _c309["bridge"]["order"] == "먼저 팔기" and "걸리지 않아요" in _c309["summary"]
+      and any("3주택부터" in n for n in _sw309.plan(_D(2027, 3, 31), "26350", "", "26500", "", _t309)["notes"]))
 check("R309 --no-loan이면 6개월 빼기·말일 맞춤", "주담대 처분 조건" not in [d["name"] for d in _sw309.deadlines(_D(2027, 3, 31), "11200", "11350", loan=False)]
       and _sw309.add_months(_D(2027, 8, 31), 6) == _D(2028, 2, 29))
 _r = _run("switch.py", "--new-date", "2027-03", "--new-region", "성동구", "--old-region", "노원구")
@@ -3361,6 +3364,16 @@ _r = _run("switch.py", "--new-date", "2027년 3월 31일", "--new-region", "성�
 check("R309 한글 날짜·실행", _r.returncode == 0 and '"2027-09-30"' in _r.stdout)
 _r = _run("switch.py", "--new-date", "2027-03-31", "--new-region", "성동구", "--old-region", "노원구", "--sell-price", "9억")
 check("R309 메울 돈은 매도 잔금일 같이", _r.returncode != 0 and "--sell-date" in _r.stderr)
+# R311 스크립트 정확성: switch 1년 안 갈아타기·먼저 팔기·매도가보다 대출이 많을 때
+_e311 = _sw309.plan(_D(2027, 1, 10), "26350", "", "26500", "", _t309, old_date=_D(2026, 3, 1))
+check("R311 기한이 하나도 없으면 summary 안내(죽지 않음)", _e311["deadlines"] == [] and "정해진 처분 기한은 없어요" in _e311["summary"])
+_f311 = _sw309.plan(_D(2027, 1, 10), "26350", "", "26500", "", _t309, sell_date=_D(2027, 1, 5), old_date=_D(2026, 3, 1))
+check("R311 먼저 팔면 1년 일시적 2주택 안내 X·2년 보유 안내 O", not any("1년이 안 돼서" in n for n in _f311["notes"])
+      and any("2년 보유는 2028-03-01" in n for n in _f311["notes"]) and _f311["summary"].endswith("두 채가 되는 기간이 없어요."))
+_g311 = _sw309.plan(_D(2026, 10, 15), "11440", "", "11440", "", _t309, old_date=_D(2025, 10, 20))
+check("R311 이미 지난 잔금일엔 잔금 미루라는 말 X", any("양도세 기한은 뺐어요" in n and "이후로" not in n for n in _g311["notes"]))
+_h311 = _sw309.bridge(_D(2027, 3, 31), _D(2027, 6, 30), [], 150000, 200000)
+check("R311 매도가보다 대출이 많으면 더 넣을 돈 안내", _h311["bridge_amount"] == 0 and "내 돈을 더 넣어야" in _h311["bridge_note"])
 check("R309 SKILL·situations·README에 switch.py", "switch.py" in skill and "switch.py" in _readme
       and "switch.py" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "언제 팔아야 해" in skill)
 
