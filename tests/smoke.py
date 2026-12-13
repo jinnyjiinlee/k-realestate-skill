@@ -2610,5 +2610,12 @@ check("R189 pending 없거나 기간 밖이면 칸 없음", "pend" not in spark(
 _x189 = float(re.search(r'class="pend" x="([\d.]+)"', _sv189)[1])
 check("R189 칸은 11월 점 반 칸 앞부터", abs(_x189 - (6 + 9.5 / 11 * 588)) < 0.2)
 
+# R190: SKILL.md 다듬기 - 보유세·양도세 금액은 계산 안 함(트리거·범위 밖·원칙 26 손계산 지시 제거)
+_sit190 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_pr190 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R190 트리거 종부세·범위 밖 보유세", "종부세" in _desc and "보유세·양도세 금액" in skill and "보유세(재산세·종부세)·양도세 금액" in _sit190)
+check("R190 보유세 질문 뒤 갈아타기 단정 X", "갈아타기로 단정하지 말고" in _sit190 and "세금만 궁금했어요" in _sit190)
+check("R190 원칙 26 보유세 표 손계산 지시 없음", "공시가격 기준 연간 보유세" not in _pr190 and "acq_breakdown" in _pr190)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
