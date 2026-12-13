@@ -3,7 +3,7 @@
 usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거래 없음')
        python3 watch.py add 마포구 마포래미안푸르지오 84
        python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래를 한 줄씩
-       python3 watch.py list | remove <단지명>
+       python3 watch.py list | remove <단지명> [전용㎡]  (전용㎡ 없이 넣으면 그 단지의 평형 전부)
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
@@ -46,6 +46,19 @@ def already_watching(items, it):
 def stopped_line(items, i, err):
     """인터넷 끊김·한도 초과로 i번째부터 못 본 단지들을 한 줄로."""
     return f'[중단] 확인하지 못한 단지: {", ".join(x["apt"] for x in items[i:])}. 이유: {err}'
+
+def remove_items(items, name, size=None):
+    """감시 목록에서 단지 이름(앞뒤 빈칸 무시)이 같은 것을 뺀다. size(전용㎡)를 주면 그 평형(±3㎡)만.
+    → (남길 목록, 뺀 목록). 없으면 지금 목록이나 그 단지의 평형을 알려주며 끝낸다."""
+    name = name.strip()
+    same = [x for x in items if x["apt"] == name]
+    if not same:
+        raise SystemExit(f"감시 목록에 없는 단지예요: {name}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
+    gone = [x for x in same if size is None or abs(x["size"] - size) <= SIZE_TOL_M2]
+    if not gone:
+        raise SystemExit(f"{name} {size:g}㎡는 감시 목록에 없어요. 감시 중인 평형: "
+                         + ", ".join(f'{x["size"]:g}㎡' for x in same))
+    return [x for x in items if x not in gone], gone
 
 def save_items(items):
     CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -142,7 +155,7 @@ if __name__ == "__main__":
              "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
              "        python3 watch.py summary               → 단지마다 지금 시세·최고가 대비·마지막 거래 한 줄\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
-             "        python3 watch.py remove <단지명>       → 감시 그만하기")
+             "        python3 watch.py remove <단지명> [전용㎡] → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부)")
     items = load_items()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd not in ("", "add", "list", "remove", "summary"): raise SystemExit(USAGE)
@@ -156,13 +169,15 @@ if __name__ == "__main__":
             except SystemExit as e: print(stopped_line(items, i, e)); sys.exit(1)
         print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요"); sys.exit()
     if cmd == "remove":
-        if len(sys.argv) < 3: raise SystemExit("사용법: python3 watch.py remove <단지명>  (목록은 python3 watch.py list)")
-        keep = [x for x in items if x["apt"] != sys.argv[2]]
-        if len(keep) == len(items):
-            raise SystemExit(f"감시 목록에 없는 단지예요: {sys.argv[2]}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
+        if len(sys.argv) < 3 or not sys.argv[2].strip():
+            raise SystemExit("사용법: python3 watch.py remove <단지명> [전용㎡]  (목록은 python3 watch.py list)")
+        size = parse_area(sys.argv[3]) if len(sys.argv) > 3 else None
+        keep, gone = remove_items(items, sys.argv[2], size)
         save_items(keep)
-        gone = len(items) - len(keep)   # 같은 단지를 평형마다 넣었으면 모두 뺀다
-        print("감시 해제:", sys.argv[2] + (f" ({gone}개 평형)" if gone > 1 else "")); sys.exit()
+        st = load_state()   # 지운 단지의 지난 기준도 같이 지워서, 다시 등록하면 처음부터 기준을 잡게
+        for x in gone: st.pop(state_key(x), None)
+        save_state(st)
+        print("감시 해제:", ", ".join(f'{x["apt"]} {x["size"]:g}㎡' for x in gone)); sys.exit()
     if cmd == "add":
         if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
         if not sys.argv[2].strip() or not sys.argv[3].strip():

@@ -163,6 +163,21 @@ with _tf.TemporaryDirectory() as _h:
     _run("watch.py", "add", "마포구", "마포래미안푸르지오", "84", home=_h)
     _r = _run("watch.py", "remove", "마포래미안푸르지오", home=_h); check("watch remove", "해제" in _r.stdout)
     _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", "사용법" in _r.stderr)
+# R57 watch remove <단지명> [전용㎡]: 같은 단지 다른 평형은 남기고, 지운 단지의 기준도 같이 지운다
+import watch as _wt
+_wl = [{"area": "성남시 분당구", "apt": "현대", "size": 84.9}, {"area": "성남시 분당구", "apt": "현대", "size": 59.8}, {"area": "마포구", "apt": "마포", "size": 84.5}]
+_k, _g = _wt.remove_items(_wl, " 현대 ", 84); check("R57 remove 평형만", [x["size"] for x in _g] == [84.9] and len(_k) == 2)
+_k, _g = _wt.remove_items(_wl, "현대"); check("R57 remove 평형 없으면 전부", len(_g) == 2 and _k == _wl[2:])
+try: _wt.remove_items(_wl, "현대", 74); check("R57 remove 없는 평형 → 평형 안내", False)
+except SystemExit as e: check("R57 remove 없는 평형 → 평형 안내", "84.9㎡, 59.8㎡" in str(e) and "현대은" not in str(e))
+with _tf.TemporaryDirectory() as _h:
+    _c = pathlib.Path(_h) / ".config" / "k-realestate"; _c.mkdir(parents=True); (_c / "watch.json").write_text(_j.dumps(_wl[:2]), encoding="utf-8")
+    _s = pathlib.Path(_h) / ".cache" / "k-realestate"; _s.mkdir(parents=True)
+    (_s / "watch_state.json").write_text(_j.dumps({"성남시 분당구|현대|84.9": ["a"], "성남시 분당구|현대|59.8": ["b"]}), encoding="utf-8")
+    _r = _run("watch.py", "remove", "현대", "34평", home=_h)
+    check("R57 remove CLI 평형만·기준 정리", "현대 84.9㎡" in _r.stdout and _j.loads((_s / "watch_state.json").read_text()) == {"성남시 분당구|현대|59.8": ["b"]}
+          and "59.8" in _run("watch.py", "list", home=_h).stdout)
+check("R57 문서에 remove 평형", "remove <단지> [전용㎡]" in (_root / "SKILL.md").read_text(encoding="utf-8") and "remove <단지명> [전용㎡]" in _readme)
 
 # R6 에러·예외: 트레이스백 대신 한 줄 안내
 _q22 = '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"SERVICE ERROR","returnAuthMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR","returnReasonCode":"22"}}}'
