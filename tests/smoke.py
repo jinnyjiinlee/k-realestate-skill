@@ -2350,5 +2350,12 @@ check("R165 문서: 사용법·situations·README에 summary 번호", "summary [
       and "`watch.py summary 2`" in (_root / "rules" / "situations.md").read_text(encoding="utf-8")
       and "python3 watch.py summary 2 " in (_repo / "README.md").read_text(encoding="utf-8"))
 
+# R166 SKILL.md 다듬기: description 빈 트리거(포기·가계약금·신축·영어), 포기할까 → 매수 시점
+_s166 = (_root / "SKILL.md").read_text(encoding="utf-8")
+_d166 = re.search(r"^description: (.*)$", _s166, re.M).group(1)
+check("R166 트리거 포기·가계약금·신축·영어(1024자 안)", all(w in _d166 for w in ("내 집 마련 포기할까", "가계약금 돌려받을", "신축 아파트", "buy a home in Korea")) and len(_d166) <= 1024)
+_sit166 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R166 포기할까 → 매수 시점(단정 X)", "포기할까" in _sit166.split("## 매수 시점")[1].split("\n## ")[0] and "「포기할까」" in _s166.split("매수 시점")[1][:40])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
