@@ -37,6 +37,21 @@ def max_principal_by_dsr(income, debt_yearly, rate_pct, years):
     unit = monthly_payment(1, rate_pct, years) * 12
     return room / unit
 
+def acq_detail(price, area_over_85=False, first=False):
+    """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등 0.7% 항목별(만원).
+    누적값을 반올림해 차이로 나누므로 항목을 더하면 합계(=acq_cost)와 정확히 맞는다"""
+    eok = price / 10000
+    base = 0.01 if eok <= 6 else 0.03 if eok > 9 else (eok * 2 / 3 - 3) / 100
+    acq, edu = price * base, price * base * 0.1
+    agri = price * 0.002 if area_over_85 else 0
+    tax = acq + edu + agri
+    relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and eok <= 12) else 0
+    steps = [acq, acq + edu, tax, tax - relief, tax - relief + price * 0.007]
+    r = [round(x) for x in steps]
+    return {"취득세율_pct": round(base * 100, 2), "취득세": r[0], "지방교육세": r[1] - r[0],
+            "농어촌특별세": r[2] - r[1], "생애최초_감면": r[3] - r[2], "세금_합계": r[3],
+            "중개보수_법무_등": r[4] - r[3], "합계": r[4]}
+
 def acq_cost(price, area_over_85=False, first=False):
     """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등 0.7%"""
     eok = price / 10000
@@ -79,7 +94,9 @@ def report(a, region_name=""):
         loan, binding, limits, reg = loan_limit(a.price, a)
         need = a.price + acq_cost(a.price, first=a.first)
         out.update({"price": a.price, "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
-                    "acq_cost": acq_cost(a.price, first=a.first), "cash_needed": max(0, round(need - loan)),
+                    "acq_cost": acq_cost(a.price, first=a.first),
+                    "acq_breakdown": acq_detail(a.price, first=a.first),
+                    "acq_over_85_extra": round(a.price * 0.002), "cash_needed": max(0, round(need - loan)),
                     "shortfall": max(0, round(need - loan - a.cash)),
                     "monthly_payment": round(monthly_payment(min(loan, max(0, need - a.cash)), a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})

@@ -86,6 +86,17 @@ check("SKILL 금액은 숫자로", "구간 보기를 만들지 말고" in skill)
 check("SKILL 가계약 경로", "어느 단지·얼마에 계약" in skill)
 check("SKILL 트리거 가계약", "가계약" in skill.split("---")[1])
 check("SKILL 은행 사전심사", "은행 사전심사가 최종" in skill)
+# R7: 계산 막는 질문 먼저, 갈아타기 경로
+check("SKILL 질문 순서 계산 우선", "계산을 막고 있는 것부터" in skill)
+for _p in (30000, 59200, 75000, 80000, 95000, 130000):
+    for _f in (False, True):
+        for _o in (False, True):
+            _d = budget.acq_detail(_p, _o, _f)
+            check(f"R7 취득세 항목 합=합계 {_p}/{_f}/{_o}", _d["합계"] == budget.acq_cost(_p, _o, _f)
+                  and _d["취득세"] + _d["지방교육세"] + _d["농어촌특별세"] + _d["생애최초_감면"] == _d["세금_합계"]
+                  and _d["세금_합계"] + _d["중개보수_법무_등"] == _d["합계"])
+check("SKILL 취득세는 acq_breakdown 그대로", "acq_breakdown" in skill)
+check("SKILL 갈아타기 남은 대출 먼저", "지금 집에 남은 대출" in skill and "`--first`는 붙이지 않는다" in skill)
 
 # R3: 결정 리포트 렌더(예시 spec·빈 값·음수)
 import json as _j
