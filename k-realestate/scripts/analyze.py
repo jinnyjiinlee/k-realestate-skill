@@ -387,12 +387,12 @@ def pyeong_mixup_hint(raw, areas):
     return f". 전용 {n:g}㎡를 말한 거면 '평' 없이 {n:g}로 넣어 주세요({n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡예요)"
 
 def parse_area(s):
-    """'84', '84㎡', '84m2', '34평'(공급 평형 → 전용, pyeong_to_m2) → 전용㎡ 숫자"""
-    m = re.match(r"^\s*(\d+(?:\.\d+)?)\s*(평형|평|㎡|m2|제곱미터)?\s*$", s or "")
-    if not m and re.match(r"^\s*-\s*\d", s or ""): raise SystemExit(f"전용면적은 0보다 큰 숫자로 넣어 주세요('{s}'). 예: 84 또는 34평")
+    """'84', '84㎡', '84m2', '전용84', '84A'·'84B타입'(분양 타입), '34평'·'34py'(공급 평형 → 전용, pyeong_to_m2) → 전용㎡ 숫자"""
+    m = re.match(r"^\s*(?:전용\s*)?(\d+(?:\.\d+)?)\s*(평형|평|py|㎡|m2|제곱미터)?\s*(?:[A-Za-z]?\s*(?:타입|형)?)\s*$", s or "", re.I)
+    if not m and re.match(r"^\s*(?:전용\s*)?-\s*\d", s or ""): raise SystemExit(f"전용면적은 0보다 큰 숫자로 넣어 주세요('{s}'). 예: 84 또는 34평")
     if not m: raise SystemExit(f"전용면적 '{s}'를 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
-    if m.group(2) in ("평", "평형"): v = pyeong_to_m2(v)
+    if (m.group(2) or "").lower() in ("평", "평형", "py"): v = pyeong_to_m2(v)
     if not 10 <= v <= 300: raise SystemExit(f"전용면적 값('{s}')이 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
     return v
 
@@ -426,7 +426,10 @@ def main(raw):
     if len(a) < 2 or {"-h", "--help"} & set(argv): usage(USAGE, raw)
     unknown_opts(argv, ("--dong", "--months", "--size"), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
-    if len(a) > 3 or (len(a) == 3 and not re.match(r"^\s*-?\d", a[2])):   # '창원 의창 유니시티 84'처럼 따옴표 없이 띄어 쓴 이름
+    if len(a) == 3 and not re.match(r"^\s*(?:전용\s*)?-?\d", a[2]):   # 'abc'처럼 숫자가 아닌 세 번째 칸
+        raise SystemExit(f"세 번째 칸은 전용면적 자리인데 '{a[2]}'를 못 읽었어요. 84 또는 34평처럼 넣어 주세요. "
+                         '지역이나 단지 이름에 띄어쓰기가 있었다면 따옴표로 묶어 주세요. 예: python3 analyze.py "창원 의창" 유니시티 84')
+    if len(a) > 3:   # '창원 의창 유니시티 84'처럼 따옴표 없이 띄어 쓴 이름
         raise SystemExit(f"지역·단지 이름·전용㎡ 세 가지만 넣어 주세요(지금 {len(a)}개: {' / '.join(a)}). "
                          '이름에 띄어쓰기가 있으면 따옴표로 묶어 주세요. 예: python3 analyze.py "창원 의창" 유니시티 84')
     r = analyze(a[0], a[1], parse_area(a[2]) if len(a) > 2 else None, int_opt(argv, "--months", 36, 1, 120), opt("--dong"))

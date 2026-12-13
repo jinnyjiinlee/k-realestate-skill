@@ -114,6 +114,11 @@ def area_hits(areas):
         if hits: out.append(hits)
     return out
 
+def area_label(hits):
+    """[(코드, '경상북도 울릉군')] → '울릉군'(여러 구로 펼쳐진 시는 '수원시'처럼 앞 이름)."""
+    names = [n.split()[-1] if len(hits) == 1 else " ".join(n.split()[:2]).split()[-1] for _, n in hits]
+    return names[0]
+
 def main():
     ap = KoParser(description="예산 안 단지 찾기(금액 단위 만원, 9억처럼 써도 돼요)",
                   example='python3 find.py --max 90000 --areas "마포구,서대문구" --size 84')
@@ -134,8 +139,14 @@ def main():
     areas = [q.strip() for q in a.areas.split(",") if q.strip()]
     if not areas: raise SystemExit('--areas에 지역 이름을 넣어 주세요. 예: --areas "마포구,서대문구"')
     # 넣은 지역마다 따로: 거래 많은 지역이 top을 다 차지하지 않게 번갈아 보여준다
-    per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in area_hits(areas)]
+    hit_groups = area_hits(areas)
+    per_area = [[x for code, name in hits for x in scan(code, name, a.size)] for hits in hit_groups]
     scanned = per_area
+    empty = [area_label(hits) for hits, rows in zip(hit_groups, scanned) if not rows]
+    if empty and any(scanned):   # 여러 지역 중 일부만 0건: 결과 목록(stdout)엔 안 보이니 한 줄 알린다(울릉군,마포구 → 마포구 단지만)
+        names = "·".join(empty)
+        print(f"{names}{'은' if (ord(names[-1]) - 0xAC00) % 28 else '는'} 최근 6개월 전용 {a.size:g}㎡±5 중개거래가 없어서 목록에 없어요. 나머지 지역 단지만 보여 줘요",
+              file=sys.stderr)
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
     if a.since and isinstance(out, dict) and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
@@ -144,7 +155,7 @@ def main():
     elif a.since and isinstance(out, dict) and any(per_area):
         out["note"] += f"({a.since}년 이후 준공 단지만 봤어요)"
     if isinstance(out, dict) and not any(scanned):   # 이 평형만 없는지, 아파트 거래 자체가 없는지 알려 준다(울릉군 84㎡ → 47㎡ 1건뿐)
-        out["note"] += other_sizes_text(size_counts([code for hits in area_hits(areas) for code, _ in hits]))
+        out["note"] += other_sizes_text(size_counts([code for hits in hit_groups for code, _ in hits]))
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 

@@ -2677,5 +2677,15 @@ check("R233 청약통장 1순위·인정액", "**청약통장 / 1순위 / 경쟁
       and "투기과열지구 2년" in _gl233 and "competition_rank1" in _gl233)
 check("R233 방공제 개정일·확정일자 전월세 신고", "2023-02-21" in _gl233 and "전월세 신고(군 지역 빼고" in _gl233)
 
+# R234 에러·예외: 분양 타입·전용 붙인 면적, 숫자 아닌 세 번째 칸, find 일부 지역 0건 안내
+check("R234 면적 84A·전용84·34py 읽기", [parse_area(x) for x in ("84A", "84B타입", "전용84", "전용 59㎡", "84형")] == [84, 84, 84, 59, 84]
+      and parse_area("34py") == 84 and parse_area("34평형") == 84)
+try: _an.main(["마포구", "래미안", "abc"]); _m234 = ""
+except SystemExit as e: _m234 = str(e)
+check("R234 숫자 아닌 세 번째 칸은 면적 자리라고", "세 번째 칸은 전용면적 자리" in _m234 and "'abc'" in _m234 and "지금 3개" not in _m234)
+check("R234 find 0건 지역 이름", _fd.area_label([("47940", "경상북도 울릉군")]) == "울릉군"
+      and _fd.area_label([("41111", "경기도 수원시 장안구"), ("41113", "경기도 수원시 권선구")]) == "수원시"
+      and "목록에 없어요" in (_root / "scripts" / "find.py").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
