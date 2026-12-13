@@ -3300,6 +3300,17 @@ check("R305 원칙 지역 1년 흐름 정의(시·군)·구 전체 반복 X", "�
 check("R305 계약 전 중개사 등록·매도인 본인 확인", "국가공간정보포털" in _c305 and "매도인 본인 확인" in _c305 and "인감증명서" in _c305)
 check("R305 situations 용어 참조 이름이 용어집 제목과 같음", all(f"**{n}" in _g305 for n in re.findall(r"「([^」]+)」", " ".join(re.findall(r"glossary\.md`((?:[ ·]?「[^」]+」)+)", _s305 + _c305)))))
 
+# R306 에러·예외: 주소처럼 동·읍·면까지 쓴 지역('마포구 아현동')은 그 시·군·구로(전엔 「혹시 안동시?」), 동 이름만이면 시·군·구를 달라고, 긴 입력은 30글자로 줄여 되풀이
+def _err306(q):
+    try: resolve_sgg(q); return ""
+    except AmbiguousRegion as e: return str(e)
+check("R306 동·읍·면까지 쓴 지역 → 시·군·구", [resolve_sgg(q)[0][0] for q in ("마포구 아현동", "서울 마포구 아현동", "분당구 정자동", "남양주 진접읍", "서울 중구 을지로3가")] == ["11440", "11440", "41135", "41360", "11140"]
+      and resolve_sgg("안동")[0][0] == "47170")
+import watch as _w306
+check("R306 감시 목록도 '마포구 아현동' = '마포구'(중복 감시 X)", _w306.region_key("마포구 아현동") == _w306.region_key("마포구") == ("11440",))
+check("R306 동 이름만이면 시·군·구 안내(안동시 짐작 X)·여의도 동네 안내 유지", "동·읍·면 이름 같아요" in _err306("아현동") and "안동" not in _err306("아현동") and "송파구" in _err306("잠실동"))
+check("R306 긴 입력은 30글자+…로 되풀이", "…' 지역을 못 찾았어요" in _err306("가" * 100) and len(_err306("서울 마포구 아현동 래미안 사고 싶은데 어때요 정말로 궁금해요")) < 120)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

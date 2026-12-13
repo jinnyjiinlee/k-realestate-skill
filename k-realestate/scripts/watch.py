@@ -13,7 +13,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 import collections, difflib, json, re, sys, pathlib
 from common import usage, split_lumped, josa, ro, apt_word
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
-                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg)
+                sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
 
@@ -73,7 +73,7 @@ def load_items():
 
 def region_key(area):
     """지역 이름 → 같은 곳이면 같은 값('노원구'·'서울 노원구' 둘 다 11350). 못 찾으면 넣은 글자 그대로."""
-    return tuple(sorted(c for c, _ in find_sgg(area))) or area.strip()
+    return tuple(sorted(c for c, _ in find_sgg_addr(area))) or area.strip()
 
 def already_watching(items, it):
     """같은 지역(이름이 달라도 같은 구면 같음)·단지·면적·동이 이미 목록에 있나."""

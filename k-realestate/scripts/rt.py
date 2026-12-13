@@ -45,7 +45,11 @@ def guess_text(query, guess):
         where = ", ".join(guess)
         return (f"'{words[-1]}'(동네 이름) 대신 시·군·구로 넣어 주세요. "
                 + (f"{where}에 있어요" if len(guess) == 1 else f"{where}에 걸쳐 있으니 이 중 하나로 넣어 주세요"))
-    return f"'{query}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+    return f"'{short_query(query)}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+
+def short_query(query, n=30):
+    """안내에 되풀이할 입력: 너무 길면 앞 30글자 + 「…」."""
+    return query if len(query) <= n else query[:n] + "…"
 
 # 2026-07 인천 행정구역 개편: 옛 이름 → 새 구
 RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"): ["제물포구", "영종구"], ("인천", "동구"): ["제물포구"]}
@@ -53,11 +57,12 @@ RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"
 class AmbiguousRegion(Exception):
     def __init__(self, query, cands, note="", guess=(), msg=None):
         self.cands = cands
+        full, query = query, short_query(query)   # 문장을 통째로 넣었을 때 안내가 화면을 덮지 않게
         # JSON candidates에 낼 이름: 겹치는 지역들, 없으면 오타 짐작(「혹시 마포구?」라고 하고 candidates가 비면 보기를 못 만든다)
         self.names = [n for _, n in cands] or list(guess)
         if msg: pass   # 부르는 쪽이 문장을 다 만든 경우(시·도 안 단지 찾기)
         elif not query.strip(): msg = "지역 이름이 비어 있어요. 예: 마포구, 분당, 수원 영통"
-        elif guess: msg = guess_text(query, guess)   # 오타 짐작(이때 cands는 늘 비어 있다)
+        elif guess: msg = guess_text(full, guess)   # 오타 짐작(이때 cands는 늘 비어 있다)
         elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
                            + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8
                               # 제주시·서귀포시처럼 같은 시·도 안이면 시·도를 붙여도 못 가른다
@@ -128,6 +133,18 @@ def find_sgg(query):
             if h not in out: out.append(h)
     return out
 
+def find_sgg_addr(query):
+    """find_sgg에 더해 주소처럼 동까지 쓴 '마포구 아현동'·'남양주 진접읍'도 그 시·군·구로.
+    (청약 검색은 동 주소로 공고를 따로 찾으니 find_sgg를 그대로 쓴다)"""
+    hits = find_sgg(query)
+    words = query.split()
+    if not hits and len(words) > 1 and is_dong_word(words[-1]): hits = find_sgg(" ".join(words[:-1]))
+    return hits
+
+def is_dong_word(word):
+    """'아현동'·'정자1동'·'진접읍'·'신북면'·'을지로3가'처럼 시·군·구 아래 동네 이름 모양이면 True."""
+    return 2 <= len(word) <= 8 and word[-1] in "동읍면리가" and not word.endswith(("시", "군", "구"))
+
 def _with_gu(sgg, code, name):
     """구가 있는 시(수원시 → 수원시 장안구 …)면 그 구들, 아니면 자기 자신 → [(코드, 이름)]."""
     kids = [(k, m) for k, m in sgg.items() if k != code and k[:4] == code[:4] and m.startswith(name + " ")]
@@ -154,8 +171,11 @@ def resolve_sgg(query):
     """한 지역(또는 한 시의 여러 구)으로 정해지면 [(코드, 이름)], 서로 다른 곳이 섞이면 AmbiguousRegion."""
     toks = _tokens(query)
     if not toks: raise AmbiguousRegion(query, [])
-    hits = find_sgg(query)
+    hits = find_sgg_addr(query)
     if not hits:
+        if len(toks) == 1 and is_dong_word(toks[0]) and not neighborhood_guess(toks[0]):   # '아현동'에 「혹시 안동시?」라고 하지 않게
+            raise AmbiguousRegion(query, [], msg=f"'{toks[0]}'{josa(toks[0], '은', '는')} 동·읍·면 이름 같아요. "
+                                  "그 동네가 있는 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당구, 수원 영통)")
         raise AmbiguousRegion(query, [], guess=suggest_sgg(toks[-1]))
     if toks == ["광주"]:
         hits = hits + [(c, n) for c, n in find_sgg("전남광주통합특별시") if c[:2] == "12" and n.endswith("구")]
