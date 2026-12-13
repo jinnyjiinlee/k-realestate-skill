@@ -300,7 +300,9 @@ def is_generic_name(name):
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터. '아파트'처럼 이름이 아닌 말이면 빈 목록"""
     if is_generic_name(name): return []
-    hits = lambda q: collections.Counter(n for n in map(apt_name, rows) if _name_hit(q, name_key(n)))
+    counts = collections.Counter(map(apt_name, rows))   # 거래 수천 건이라도 이름은 수백 개: 이름마다 한 번만 견준다
+    keys = {n: name_key(n) for n in counts}
+    hits = lambda q: [(n, c) for n, c in counts.items() if _name_hit(q, keys[n])]
     q = name_key(name)
     names = hits(q)
     short = re.sub(r"(단지|아파트)$", "", q)
@@ -310,9 +312,9 @@ def match_complex(rows, name):
         # 비슷한 이름은 끝의 '아파트'를 떼고 견준다('없는이름아파트'가 '현대아파트'와 닮아 보이지 않게)
         bare = lambda k: re.sub(r"아파트$", "", k) or k
         allnames = {}
-        for n in map(apt_name, rows): allnames.setdefault(bare(name_key(n)), n)
+        for n in counts: allnames.setdefault(bare(keys[n]), n)
         return [(allnames[k], 0) for k in difflib.get_close_matches(bare(q), allnames, n=5, cutoff=0.4)]
-    return names.most_common()   # 같은 수면 처음 나온 순서(sorted와 같음)
+    return sorted(names, key=lambda x: -x[1])   # 같은 수면 처음 나온 순서(Counter.most_common과 같음)
 
 if __name__ == "__main__":
     USAGE = ('사용법: python3 rt.py <지역>                 → 시군구 코드 찾기  예: python3 rt.py 마포\n'

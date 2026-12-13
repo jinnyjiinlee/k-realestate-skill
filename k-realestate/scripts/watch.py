@@ -173,10 +173,11 @@ def complex_pick(item):
     cands = match_complex(rows, item["apt"])
     if not any(c for _, c in cands):
         alt = sibling_gu_hit(code, load_sgg().get(code, ""), item["apt"])   # 에코시티를 완산구로 넣음 → 덕진구에 있다고
-        raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' +
-                         (f". 같은 {alt['region'].split()[-2]}의 {alt['region'].split()[-1]}에 '{alt['apt']}' 거래가 있어요. "
-                          f"지역을 '{' '.join(alt['region'].split()[-2:])}'로 넣어 다시 add 해 주세요" if alt else
-                          f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""))
+        if alt:
+            city, gu = alt["region"].split()[-2:]
+            more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
+        else: more = f' (비슷한 이름: {", ".join(n for n, _ in cands[:3])})' if cands else ""
+        raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' + more)
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
     if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
     if item.get("dong"): item["dong"] = dong   # '사파'로 넣었으면 실제 이름 '사파동'으로

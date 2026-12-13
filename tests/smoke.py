@@ -2051,6 +2051,7 @@ check("R140 watch가 analyze narrow를 같이 씀", _wt.narrow is _an.narrow and
 check("R140 doctor main 쪼개기", callable(getattr(_dc, "api_status", None)) and callable(getattr(_dc, "rates_line", None)))
 _src140 = pathlib.Path(__file__).read_text(encoding="utf-8")
 check("R140 smoke 끝 줄 뒤에 검사가 없음(sys.exit 뒤 검사는 안 돈다)", _src140.rstrip().endswith("sys.exit(1 if fails else 0)"))
+check("R164 결과 출력 줄이 끝에 하나(중간에 있으면 그 뒤 검사가 실패해도 0건으로 찍힌다)", _src140.rstrip().split("\n")[-2].startswith('print(f"smoke: ') and sum(l.startswith('print(f"smoke: ') for l in _src140.split("\n")) == 1)
 
 # R142: SKILL.md 다듬기 - 「이 집 사려면 현금」은 cash_needed까지(situations와 일치), 내부 메모·예고 문장 금지, 트리거 임장
 _s142 = (_root / "SKILL.md").read_text(encoding="utf-8")
@@ -2237,7 +2238,6 @@ check("R160 빠른 시작에 Claude Code 설치 링크", "claude.com/claude-code
 with _tf.TemporaryDirectory() as _h160:
     check("R160 watch list 빈 목록이면 add 안내", "watch.py add" in _run("watch.py", "list", home=_h160).stdout)
 
-print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 # R156 대출·세금 최신성: 규제지역(LTV 40%) 지정도 연말 유지 여부 검토 중이라는 안내가 budget 토허 안내·규칙·README·예시 spec에 같이
 _lr156 = budget.R
 check("R156 규제지역 연말 검토 안내(budget 출력·규칙)", "규제지역(투기과열·조정대상) 지정도" in _lr156["land_permit_note"] and "63조의2" in _lr156["regulated_note"] and _lr156["as_of"] >= "2026-12-14")
@@ -2303,4 +2303,28 @@ check("R163 built_since 준공 모름은 뺌", _fd163.built_since([[{"build_year
 check("R163 SKILL 신축 --since·regions 나뉜 구 표기", "--since 10년" in (_root / "SKILL.md").read_text(encoding="utf-8")
       and "검단구(옛 서구)」처럼 붙이지 않는다" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
 
+# R164 코드 품질: 단지 이름 견주기는 이름마다 한 번(거래마다 X), watch 옆 구 안내 정리
+import rt as _rt164, analyze as _an164, watch as _wt164
+_r164 = lambda n, d="가동": {"aptNm": n, "umdNm": d}
+_rows164 = [_r164("목동신시가지7"), _r164("래미안1단지"), _r164("래미안2단지"), _r164("래미안1단지"), _r164("래미안2단지"), _r164("래미안3단지", "나동")] * 50
+_calls164, _nk164 = [], _rt164.name_key
+_rt164.name_key = lambda x: (_calls164.append(x), _nk164(x))[1]
+try: _m164 = _rt164.match_complex(_rows164, "래미안")
+finally: _rt164.name_key = _nk164
+check("R164 match_complex 이름마다 한 번만 정규화", len(_calls164) <= 6 and _m164 == [("래미안1단지", 100), ("래미안2단지", 100), ("래미안3단지", 50)])
+check("R164 match_complex 단지 붙인 이름·비슷한 이름", _rt164.match_complex(_rows164, "목동신시가지7단지") == [("목동신시가지7", 50)]
+      and all(c == 0 for _, c in _rt164.match_complex(_rows164, "래미얀1단지")))
+check("R164 pick_names 동 겹침 그대로", _an164.pick_names(_rows164, "래미안", _rt164.match_complex(_rows164, "래미안")) == ["래미안1단지", "래미안2단지"])
+_o164 = (_wt164.locate_complex, _wt164.collect, _wt164.sibling_gu_hit, _wt164.load_sgg)
+_wt164.locate_complex = lambda a, b: ("52111", "")
+_wt164.collect = lambda k, c, n: [_r164("효자현대")]
+_wt164.load_sgg = lambda: {}
+_wt164.sibling_gu_hit = lambda c, n, a: {"region": "전북특별자치도 전주시 덕진구", "apt": "에코시티더샵", "n": 3}
+try:
+    try: _wt164.complex_pick({"area": "완산구", "apt": "에코시티", "size": 84}); _e164 = ""
+    except ValueError as e: _e164 = str(e)
+finally: _wt164.locate_complex, _wt164.collect, _wt164.sibling_gu_hit, _wt164.load_sgg = _o164
+check("R164 watch 옆 구 안내", _e164 == "완산구에서 '에코시티' 거래를 못 찾았어요. 같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요. 지역을 '전주시 덕진구'로 넣어 다시 add 해 주세요")
+
+print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

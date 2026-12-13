@@ -199,7 +199,9 @@ def pick_names(trades, q, cands):
     exact = [c for c in hit if name_key(c) == qn]
     if exact: return exact[:1]   # 정확히 같은 이름이 있으면 그 단지만('현대'와 '현대2'는 다른 단지)
     base = hit[0]
-    dongs_of = lambda name: {dong_name(r) for r in trades if apt_name(r) == name}
+    dongs = {}   # 이름 → 거래 있는 동들(후보마다 구 전체 거래를 다시 훑지 않게 한 번에)
+    for r in trades: dongs.setdefault(apt_name(r), set()).add(dong_name(r))
+    dongs_of = lambda name: dongs.get(name, set())
     dong = dongs_of(base)
     bk = name_key(base)   # 줄기 = base에서 물은 말이 끝나는 데까지('래미안푸르지오' → '마포래미안푸르지오', 1~4단지를 같이 본다)
     stem = bk[:bk.index(qn) + len(qn)] if qn in bk else bk
