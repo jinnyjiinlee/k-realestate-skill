@@ -1137,7 +1137,7 @@ check("R63 다른 평형·짧은 기간 이유(명령어 없이)", "가장 가�
 check("R63 budget years 키·years_note에 옵션 이름 없음", budget.report(ns(years=30))["years"] == 30
       and "--years" not in (budget.cap_term(ns(years=40, region="11440")) or "--years"))
 # R64 README·설치 경험: --help는 모든 스크립트에서 정상 종료(0, stdout), 잘못 넣으면 오류(1) / watch 추가·중복 안내에 지역·평형 / README 사전 조건·출력 예시
-_bad64 = [_sc for _sc in ("analyze.py", "subscription.py", "watch.py", "report.py", "rt.py", "doctor.py", "rates.py", "build_sgg.py", "budget.py", "find.py", "score.py")
+_bad64 = [_sc for _sc in ("analyze.py", "subscription.py", "watch.py", "report.py", "rt.py", "doctor.py", "rates.py", "build_sgg.py", "budget.py", "find.py", "score.py", "switch.py")
           if (lambda r: r.returncode != 0 or "사용법" not in r.stdout or r.stderr.strip())(_run(_sc, "--help"))]
 check("R64 --help 전부 exit 0·stdout" + (f" ({', '.join(_bad64)})" if _bad64 else ""), not _bad64)
 check("R64 잘못된 사용은 여전히 오류", all(_run(*a).returncode != 0 for a in (("analyze.py",), ("rates.py", "x"), ("doctor.py", "--x"), ("report.py",))))
@@ -3335,6 +3335,34 @@ check("R308 _province_scan 많은 순·6개월 없으면 12개월", _f308 == ([(
 _on308 = _sc308.datetime.date(2026, 12, 14)
 check("R308 with_spouse 17점 막힘·배우자 3점", _sc308.with_spouse(16, _sc308.datetime.date(2010, 1, 1), _on308) == (17, 1, 2)
       and _sc308.with_spouse(5, None, _on308) == (5, 0, 0))
+
+# R309 새 기능: 갈아타기 기한 달력 switch.py(주담대 처분 6개월·양도세/취득세 일시적 2주택 2~3년, 매도 잔금일 대조·메울 돈)
+import switch as _sw309
+_D = _sw309.datetime.date
+_t309 = _D(2026, 12, 14)
+_a309 = _sw309.plan(_D(2027, 3, 31), "11200", "성동구", "11350", "노원구", _t309, sell_date=_D(2027, 11, 30),
+                    old_date=_D(2026, 6, 1), sell_price=90000, sell_loan=30000)
+check("R309 규제→규제: 6개월·양도세 2년·취득세 2년", [(d["name"], d["date"]) for d in _a309["deadlines"]] ==
+      [("주담대 처분 조건", "2027-09-30"), ("양도세 일시적 2주택", "2029-03-31"), ("취득세 일시적 2주택", "2029-03-31")]
+      and _a309["summary"].startswith("지금 집은 2027-09-30까지"))
+check("R309 늦게 팔면 기한 넘김·메울 돈·1년/2년 보유 안내", _a309["bridge"]["days"] == 244 and _a309["bridge"]["checks"][0]["over_days"] == 61
+      and _a309["bridge"]["bridge_amount"] == 90000 - 30000 - _sw309.sale_plan(90000, 30000, 0)["sell_brokerage"]
+      and any("1년이 안 돼서" in n for n in _a309["notes"]) and any("2년 보유는 2028-06-01" in n for n in _a309["notes"]))
+_b309 = _sw309.plan(_D(2026, 9, 15), "11200", "", "11350", "", _t309, contract=_D(2026, 7, 30))
+check("R309 2026-08-03까지 계약·10-01 전 취득이면 3년", [d["rule"] for d in _b309["deadlines"]] == ["6개월", "3년", "3년"])
+_c309 = _sw309.plan(_D(2027, 3, 31), "26350", "", "26500", "", _t309, sell_date=_D(2027, 3, 1))
+check("R309 지방 비규제: 대출·취득세 기한 없음·먼저 팔면 두 채 아님", [d["name"] for d in _c309["deadlines"]] == ["양도세 일시적 2주택"]
+      and any("3주택부터" in n for n in _c309["notes"]) and _c309["bridge"]["order"] == "먼저 팔기" and "걸리지 않아요" in _c309["summary"])
+check("R309 --no-loan이면 6개월 빼기·말일 맞춤", "주담대 처분 조건" not in [d["name"] for d in _sw309.deadlines(_D(2027, 3, 31), "11200", "11350", loan=False)]
+      and _sw309.add_months(_D(2027, 8, 31), 6) == _D(2028, 2, 29))
+_r = _run("switch.py", "--new-date", "2027-03", "--new-region", "성동구", "--old-region", "노원구")
+check("R309 일 없는 날짜 안내", _r.returncode == 2 and "일까지 넣어 주세요" in _r.stderr)
+_r = _run("switch.py", "--new-date", "2027년 3월 31일", "--new-region", "성동구", "--old-region", "노원구", "--today", "2026-12-14")
+check("R309 한글 날짜·실행", _r.returncode == 0 and '"2027-09-30"' in _r.stdout)
+_r = _run("switch.py", "--new-date", "2027-03-31", "--new-region", "성동구", "--old-region", "노원구", "--sell-price", "9억")
+check("R309 메울 돈은 매도 잔금일 같이", _r.returncode != 0 and "--sell-date" in _r.stderr)
+check("R309 SKILL·situations·README에 switch.py", "switch.py" in skill and "switch.py" in _readme
+      and "switch.py" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "언제 팔아야 해" in skill)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
