@@ -3025,6 +3025,11 @@ check("R275 24 → 59㎡, 대표 평형 아니면 없음", "24평(전용 약 59�
 check("R275 find·watch가 안내를 씀", "pyeong_small_hint(size_raw)" in (_root / "scripts" / "find.py").read_text(encoding="utf-8")
       and "pyeong_small_hint(args[2])" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
 
+# R276 대출·세금 규칙 최신성: 위험가중치 상향은 내부등급법(자체 위험 모형) 은행만 대상(세계일보·비즈워치 2026-12-10) - 규칙·용어·budget 안내가 같게
+_rw276 = budget.risk_weight_note(20000, 15140, ns(cash=5000, income=4000, region="", price=20000, debt_yearly=0, rate=4.98, years=30))
+check("R276 위험가중치 내부등급법 은행만", "내부등급법" in budget.R["bank_capital_note"] and "내부등급법" in _g132
+      and _rw276 and "자체 위험 모형" in _rw276 and "두 곳 이상" in _rw276 and any("segye.com/newsView/20261210509156" in u for u in budget.R["sources"]))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
