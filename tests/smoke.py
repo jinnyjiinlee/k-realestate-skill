@@ -3081,5 +3081,10 @@ finally:
     if _oe282 is None: _os.environ.pop("DATA_GO_KR_KEY", None)
     else: _os.environ["DATA_GO_KR_KEY"] = _oe282
 
+# R283 대화 품질: 「갈아타려는데 양도세」 → 일시적 2주택 한 줄 + 남은 대출, 청약 당첨 표 앞 줄글 반복 X
+_sit283 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R283 갈아타기 양도세 → 일시적 2주택·남은 대출", "「갈아타려는데 양도세」" in _sit283 and "「일시적 2주택」 한 줄" in _sit283 and "**일시적 2주택**" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+check("R283 청약 당첨 표 앞 줄글 반복 X", "표 앞에 같은 순서를 줄글로 한 번 더 쓰지 않는다" in _sit283)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
