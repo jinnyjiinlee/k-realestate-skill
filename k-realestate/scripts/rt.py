@@ -48,6 +48,11 @@ def find_sgg(query):
     구가 있는 시(수원·화성·고양 등)는 구 코드로 펼친다(시 코드로는 실거래가 0건)."""
     sgg = load_sgg()
     toks, scored = _tokens(query), []
+    if len(toks) == 1 and toks[0].isdigit():   # 시군구 코드(11380). 비슷한 숫자로 넘겨짚지 않는다
+        c = toks[0]
+        if c not in sgg: return []
+        kids = [(k, m) for k, m in sgg.items() if k != c and k[:4] == c[:4] and m.startswith(sgg[c] + " ")]
+        return kids or [(c, sgg[c])]
     if len(toks) == 2 and toks[0].startswith("인천") and (("인천", toks[1]) in RENAMED):
         new = RENAMED[("인천", toks[1])]
         return [(c, n) for c, n in sgg.items() if c[:2] == "28" and n.split()[-1] in new]
@@ -61,8 +66,7 @@ def find_sgg(query):
     if not scored:
         q = "".join(toks)
         scored = [(0, c, n) for c, n in sgg.items() if q in n.replace(" ", "")]
-    if not scored:
-        return [(c, sgg[c]) for c in difflib.get_close_matches("".join(toks), sgg, n=3)]
+    if not scored: return []   # 오타는 suggest_sgg로 '혹시 ○○인가요?'만 안내한다(몰래 바꾸지 않는다)
     best = max(x[0] for x in scored)
     out = []
     for _, c, n in [x for x in scored if x[0] == best]:
@@ -75,7 +79,11 @@ def suggest_sgg(word, n=3):
     """오타('강낭구')에 가까운 시·군·구 이름. 자동으로 바꾸지 않고 안내에만 쓴다."""
     jamo = lambda t: unicodedata.normalize("NFD", t)   # 자모로 풀어 비교: 강낭구 → 강남구가 강서구보다 가깝다
     names = load_sgg().values()
-    last = {jamo(x.split()[-1]): x.split()[-1] for x in names}
+    last = {}
+    for x in names:   # '강낭'처럼 구·시·군 없이 넣어도 찾게 끝말을 뗀 이름도 비교한다
+        w = x.split()[-1]
+        last[jamo(w)] = w
+        if len(w) > 2 and word[-1:] not in "구시군": last.setdefault(jamo(w[:-1]), w)
     close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n, cutoff=0.75)]
     return [m for w in close for m in names if m.split()[-1] == w][:n]
 

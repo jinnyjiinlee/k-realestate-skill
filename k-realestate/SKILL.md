@@ -68,7 +68,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `area_note`가 있으면 물어본 평형 거래가 없어 가까운 평형으로 본 것이다. 그 사실을 먼저 말하고 `areas`에서 평형을 다시 고르게 한다
    - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다(임의로 고르지 않는다). `did_you_mean`이 비고 `hint`가 있으면 그 안내대로 단지 이름을 짧게 물어본다
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로 / `last_deals`의 `unusual`(시세와 20% 넘게 차이)은 시세 판단에서 빼고 「지분·가족 간 거래일 수 있다」고만
-   - **단지 없이 동네가 「빠졌다·올랐다」고 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 전체 ㎡당 중간값)는 혼자서 동네 판단의 근거로 쓰지 않고 단지 `price.yoy_pct`와 같이 말한다
+   - **단지 없이 동네가 「빠졌다·올랐다」고 물으면** `rules/situations.md` 「동네 흐름」대로. `region_trend.yoy_pct`(구 안 단지들의 1년 변화 중간값, `complexes`곳 비교)는 단지 `price.yoy_pct`와 같이 말한다
    - `volume.last6m`에는 아직 신고 안 된 최근 1~2달 거래가 빠져 있다(계약 후 30일 안 신고). 거래량이 줄었다고 말할 땐 이 점을 같이 말한다
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
 4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 `competition_note`(접수 전인지, 공공분양처럼 자료에 없는지)를 그대로 말한다

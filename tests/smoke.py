@@ -653,6 +653,28 @@ check("R36 loan_rules·용어집 감면 기한 일치", "2028-12-31" in budget.R
 check("R36 토허 메모 최신(12월 결정 방침)", "지자체에 묻는 중" not in budget.R["land_permit_note"] and "12월 안에" in budget.R["land_permit_note"])
 check("R36 외국인 안내에 감면 국적 조건", "국적" in (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("외국인")[1][:300])
 
+# R37 스크립트 정확성: 지역 흐름은 같은 단지끼리 비교(구성 효과로 부호 뒤집힘 방지), 금액 중위 정수, 코드 입력, 오타 짐작, 입주 연월
+_ms37 = _rt.months_back(15)
+def _d37(apt, i, amt, area="84.9"):
+    y, m = int(_ms37[i][:4]), int(_ms37[i][4:])
+    return {"aptNm": apt, "umdNm": "가동", "dealYear": y, "dealMonth": m, "dealDay": 10, "dealAmount": f"{amt:,}",
+            "ym": _ms37[i], "floor": 5, "dealingGbn": "중개거래", "excluUseAr": area}
+# 1년 전엔 비싼 신축(A)이 많이 팔렸고 지금은 싼 구축(B~F)만 팔림: ㎡당 중간값은 떨어져 보이지만 단지마다는 10% 올랐다
+_rows37 = [_d37("A", 12, 200000)] * 9 + [_d37("A", 1, 220000)]
+for _n in "BCDEF": _rows37 += [_d37(_n, 12, 50000), _d37(_n, 1, 55000), _d37(_n, 2, 55000)]
+_rg37 = _an.region_block(_rows37, _ms37)
+check("R37 지역 흐름은 같은 단지끼리(구성 바뀌어도 +10%)", _rg37["yoy_pct"] == 10.0 and _rg37["complexes"] == 6)
+check("R37 비교 단지 5곳 미만이면 지역 흐름 비움", _an.region_block(_rows37[:13], _ms37)["yoy_pct"] is None)
+_pb37 = _an.price_block([_d37("A", 1, 70000), _d37("A", 2, 69500), _d37("A", 12, 69000), _d37("A", 12, 70500)], _ms37)
+check("R37 금액 중위는 정수(69750.0 아님)", type(_pb37["year_ago_median"]) is int and _pb37["year_ago_median"] == 69750)
+check("R37 시군구 코드로 지역 찾기", region("11380") == ["서울특별시 은평구"] and region("11381") == ("모호", [])
+      and len(region("41130")) == 3)
+check("R37 구 없이 오타도 짐작", "서울특별시 강남구" in _rt.suggest_sgg("강낭"))
+import subscription as _sb
+check("R37 입주 연월 2030-05", _sb.ym_dash("203005") == "2030-05" and _sb.ym_dash("") is None)
+check("R37 문서 지역 흐름 설명 갱신", "㎡당" not in (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 동네 흐름")[1][:600]
+      and "complexes" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

@@ -15,6 +15,10 @@ SUPPLY_PER_EXCLUSIVE = 1.33   # 공급면적 ≈ 전용 × 1.33 (34평형 ≈ �
 YOY_MIN_MONTHS = 15   # 1년 전 대비는 10~14개월 전 거래와 비교하니 15개월 이상 모아야 한다
 
 def med(xs): return statistics.median(xs) if xs else None
+def med_won(xs):
+    """금액(만원) 중위: 짝수 개면 두 값 평균이 69750.0처럼 찍히니 정수로 반올림한다."""
+    m = med(xs)
+    return None if m is None else int(round(m))
 def pct(a, b): return round((a / b - 1) * 100, 1) if a and b else None
 def building_age(build_year): return datetime.date.today().year - int(build_year) if build_year else None
 
@@ -42,7 +46,7 @@ def newest(rows): return sorted(rows, key=deal_order, reverse=True)
 def price_block(rows, ms):
     """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
     brk = broker_rows(rows)
-    p = lambda rs: med([deal_price(r) for r in rs])
+    p = lambda rs: med_won([deal_price(r) for r in rs])
     brk6 = window(brk, ms[:6])
     recent_rows = newest(brk6)[:3] or newest(brk)[:3]
     recent = p(recent_rows)
@@ -64,7 +68,7 @@ def monthly_series(rows, ms):
     """월별 중개거래 중위가(오래된 달 → 최근). 거래 없는 달은 None."""
     by_month = {}
     for r in broker_rows(rows): by_month.setdefault(r["ym"], []).append(deal_price(r))
-    return [{"ym": m, "median": med(by_month.get(m, [])), "n": len(by_month.get(m, []))} for m in reversed(ms)]
+    return [{"ym": m, "median": med_won(by_month.get(m, [])), "n": len(by_month.get(m, []))} for m in reversed(ms)]
 
 def volume_block(rows, ms):
     if len(ms) < 6: return {"last6m": None, "prev6m": None, "change_pct": None}   # 6개월 미만으로 모으면 6개월 거래 수를 모름
@@ -72,12 +76,24 @@ def volume_block(rows, ms):
     b = len(window(rows, ms[6:12])) if len(ms) >= 12 else None   # 12개월 미만으로 모았으면 직전 6개월은 모름(0건 아님)
     return {"last6m": a, "prev6m": b, "change_pct": pct(a, b) if b else None}
 
+REGION_MIN_COMPLEXES = 5   # 비교할 단지가 이보다 적으면 지역 흐름을 내지 않는다
+
 def region_block(all_rows, ms):
+    """구 전체 1년 변화: 같은 단지·같은 동·같은 평형끼리 최근 3개월 중위가 ÷ 10~14개월 전 중위가를 구하고
+    그 변화율들의 중간값. 구 전체 ㎡당 중간값은 어떤 단지가 많이 팔렸는지에 따라 부호까지 뒤집혀서 쓰지 않는다
+    (은평구 2026-12: ㎡당 -5.7% vs 같은 단지끼리 +11.2%)."""
     all_rows = broker_rows(all_rows)   # 단지 시세와 같은 기준: 중개거래만
-    ppm = lambda rs: med([deal_price(r) / _num(r["excluUseAr"]) for r in rs if _num(r["excluUseAr"])])
-    now = ppm(window(all_rows, ms[:3]))
-    ago = ppm(window(all_rows, ms[10:15])) if len(ms) >= YOY_MIN_MONTHS else None
-    return {"yoy_pct": pct(now, ago), "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
+    out = {"yoy_pct": None, "complexes": 0, "trades_last6m": len(window(all_rows, ms[:6])) if len(ms) >= 6 else None}
+    if len(ms) < YOY_MIN_MONTHS: return out
+    now, ago, groups = set(ms[:3]), set(ms[10:15]), {}
+    for r in all_rows:
+        side = 0 if r["ym"] in now else 1 if r["ym"] in ago else None
+        if side is not None:
+            groups.setdefault((apt_name(r), dong_name(r), area_type(r)), ([], []))[side].append(deal_price(r))
+    ratios = [med(a) / med(b) for a, b in groups.values() if a and b]
+    out["complexes"] = len(ratios)
+    if len(ratios) >= REGION_MIN_COMPLEXES: out["yoy_pct"] = round((med(ratios) - 1) * 100, 1)
+    return out
 
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금. 전월세 자료는 단지 이름이 매매와 다를 수 있어
@@ -85,7 +101,7 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     rs = [r for r in window(rent_rows, ms[:6]) if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
           and (not dong or dong_name(r) == dong)
           and area_type(r) == area and _num(r.get("monthlyRent", 0)) == 0]
-    dep = med([_num(r["deposit"]) for r in rs])
+    dep = med_won([_num(r["deposit"]) for r in rs])
     return {"jeonse_median": dep, "n": len(rs), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
 
 REDEV_LINKS = {"11": "서울 정비사업 정보몽땅 https://cleanup.seoul.go.kr",

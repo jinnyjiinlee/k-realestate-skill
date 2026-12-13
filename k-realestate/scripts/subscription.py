@@ -3,6 +3,7 @@
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import call_json, int_opt, unknown_opts, positionals
+from rt import LAND_LEASE_NOTE, find_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
@@ -35,9 +36,15 @@ def notices(region_word, months=6):
     rows = _all(DETAIL, {"cond[RCRIT_PBLANC_DE::GTE]": since}, 0.5)
     rows = [r for r in rows if addr_match(region_word, r.get("HSSPLY_ADRES") or "")]
     rows.sort(key=lambda r: r.get("RCRIT_PBLANC_DE") or "", reverse=True)
-    return [{"name": r["HOUSE_NM"], "addr": r["HSSPLY_ADRES"], "notice": r["RCRIT_PBLANC_DE"],
+    return [{"name": str(r["HOUSE_NM"]).strip(), "addr": str(r["HSSPLY_ADRES"]).strip(), "notice": r["RCRIT_PBLANC_DE"],
              "rank1": r.get("GNRL_RNK1_CRSPAREA_RCPTDE"), "households": r.get("TOT_SUPLY_HSHLDCO"),
-             "move_in": r.get("MVN_PREARNGE_YM"), "no": r["PBLANC_NO"], "url": r.get("PBLANC_URL")} for r in rows]
+             "move_in": ym_dash(r.get("MVN_PREARNGE_YM")), "no": r["PBLANC_NO"], "url": r.get("PBLANC_URL"),
+             **({"land_lease": LAND_LEASE_NOTE} if "토지임대부" in str(r["HOUSE_NM"]) else {})} for r in rows]
+
+def ym_dash(ym):
+    """입주 예정 '203005' → '2030-05'(공고일 2026-12-11과 같은 꼴). 모르는 꼴이면 그대로."""
+    s = str(ym or "").strip()
+    return f"{s[:4]}-{s[4:]}" if re.fullmatch(r"\d{6}", s) else (s or None)
 
 def rank1_rates(rows):
     """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). 청약홈 CMPET_RATE의 '(△478)'은
@@ -74,5 +81,9 @@ if __name__ == "__main__":
         n["competition_rank1"] = competition(n["no"])
         if not n["competition_rank1"]: n["competition_note"] = competition_note(n.get("rank1"), today)
     if not out:
-        out = {"results": [], "note": f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"}
+        note = f"최근 {months}개월 '{words[0]}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"
+        last = words[0].split()[-1]
+        if not find_sgg(words[0]) and (guess := suggest_sgg(last)):   # 지역 이름 오타면 결과 0건 대신 짐작을 같이
+            note = f"'{words[0]}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+        out = {"results": [], "note": note}
     print(json.dumps(out, ensure_ascii=False, indent=1))
