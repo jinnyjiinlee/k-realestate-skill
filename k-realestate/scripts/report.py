@@ -261,7 +261,8 @@ def budget_notes(b, over85=True):
     items = [("규칙", b.get("rules_note")), ("단위", b.get("unit_note")), ("대출", b.get("dsr_note")), ("금리", b.get("rate_note")), ("금리", b.get("stress_type_note")), ("만기", b.get("years_note")), ("지역", b.get("region_note")), ("현금", b.get("note")),
              ("매도", sale.get("note")), ("양도세", sale.get("tax_note")), ("은행", b.get("bank_note")),
              ("취득세", b.get("acq_relief_note")),
-             ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요(위 금액엔 빠져 있어요)"
+             ("취득세", f"전용 85㎡가 넘는 집이면 농어촌특별세 {b['acq_over_85_extra']:,}만 원이 더 붙어요("
+              + ("감면받은 취득세의 20% 포함, " if (b.get("acq_breakdown") or {}).get("생애최초_감면") else "") + "위 금액엔 빠져 있어요)"
               if b.get("acq_over_85_extra") and over85 else None),
              ("토지거래허가", b.get("land_permit"))]
     groups = {}   # 같은 이름표(취득세 감면 + 85㎡ 초과 농특세, 금리 둘)는 한 칸에 모아요. 이름표가 두 번 나란히 서지 않게

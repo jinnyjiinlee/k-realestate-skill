@@ -8,6 +8,7 @@ from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_cand
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 AGRI_RATE = 0.002   # 전용 85㎡ 초과 농어촌특별세(집값의 0.2%)
+RELIEF_AGRI_RATE = 0.2   # 85㎡ 초과 집이 취득세를 감면받으면 감면액의 20%도 농어촌특별세(농어촌특별세법 5조 1항 1호, 85㎡ 이하 서민주택은 4조로 비과세)
 RELIEF_PRICE_MAX = R["acq_tax_first_home_relief_price_max"]   # 생애최초 취득세 감면은 이 값(12억) 이하 집만
 # 2027년 1분기 은행 위험가중치 상향 대상(금융위 2026-12-10): LTV 60%(15억 초과 집은 40%) 초과, 또는 대출 4억+DSR 35% 초과
 RW_PRICE_SPLIT, RW_LTV_LOW, RW_LTV_HIGH, RW_DSR = 150000, 0.6, 0.4, 0.35
@@ -70,11 +71,12 @@ def acq_detail(price, area_over_85=False, first=False):
     누적값을 반올림해 차이로 나누므로 항목을 더하면 합계(=acq_cost)와 정확히 맞는다"""
     base = acq_tax_rate(price)
     acq, edu = price * base, price * base * 0.1
-    agri = price * AGRI_RATE if area_over_85 else 0
-    tax = acq + edu + agri
     # 생애최초 감면은 취득세에서 한도까지 빼고, 지방교육세도 같은 감면율만큼 줄어든다(지방세법 151조 1항 1호 다목).
     # 2억 집이면 취득세 200만 원이 전부 면제라 지방교육세도 0(예전엔 지방교육세 20만 원이 남는 것처럼 계산했음)
     cut = min(acq, R["acq_tax_first_home_relief_cap"]) if (first and price <= RELIEF_PRICE_MAX and acq > 0) else 0
+    # 85㎡ 초과면 집값의 0.2%에 감면받은 취득세의 20%가 더 붙는다(200만 원 감면이면 40만 원)
+    agri = price * AGRI_RATE + cut * RELIEF_AGRI_RATE if area_over_85 else 0
+    tax = acq + edu + agri
     relief = cut + (edu * cut / acq if cut else 0)
     # 12억 넘으면 중개보수 상한(0.66%·0.77%)만으로 0.7%가 거의 다 차서 등기 비용이 0으로 빠지던 것: 등기 몫을 따로 더한다
     misc = max(price * MISC_RATE, brokerage_fee(price) + price * REGISTRY_RATE)
@@ -147,7 +149,7 @@ def max_price(a):
 TINY = {"--cash": 100, "--income": 500, "--price": 3000}
 
 # 취득세·감면·중개보수 계산 근거(답장 출처 줄에 그대로 쓴다, 지어낸 출처 방지)
-ACQ_SOURCE = "지방세법·지방세특례제한법·공인중개사법 시행규칙(법제처 law.go.kr)"
+ACQ_SOURCE = "지방세법·지방세특례제한법·농어촌특별세법·공인중개사법 시행규칙(법제처 law.go.kr)"
 
 # 인구감소지역(행정안전부 89곳)이 한 곳도 없는 시·도: 서울·광주·울산·세종·제주. 여기선 300만 원 안내가 헛말이라 뺀다
 NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
@@ -163,7 +165,7 @@ def price_check(a, code):
     borrow = min(loan, max(0, need - a.cash))   # 실제로 빌릴 돈: 한도 안에서 모자란 만큼만
     out = {"price": round(a.price), "loan_limit": loan, "binding": binding, "limits": limits, "regulated": reg,
            "acq_cost": acq["합계"], "acq_breakdown": acq, "acq_source": ACQ_SOURCE, "brokerage_cap": brokerage_fee(a.price),
-           "acq_over_85_extra": round(a.price * AGRI_RATE), "cash_needed": max(0, round(need - loan)),
+           "acq_over_85_extra": acq_detail(a.price, True, a.first)["합계"] - acq["합계"], "cash_needed": max(0, round(need - loan)),
            "shortfall": max(0, round(need - loan - a.cash)),
            "borrow": round(borrow), "cash_used": round(need - borrow),   # 이 가격에서 내 현금으로 내는 돈(borrow와 더하면 집값+세금·복비)
            "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),

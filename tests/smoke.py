@@ -3260,5 +3260,15 @@ try:
 finally: _sb299.notices = _on299
 check("R299 subscription 따옴표 없이 띄어 넣은 지역을 합침", _seen299 == ["화성 동탄"])
 
+# R300: 85㎡ 초과 집이 생애최초 감면을 받으면 감면액의 20%도 농특세(농어촌특별세법 5조 1항 1호)
+_d300a, _d300b = budget.acq_detail(50000, True, True), budget.acq_detail(50000, True, False)
+check("R300 85㎡ 초과+생애최초 5억 농특세 = 0.2% + 감면 200만의 20%", _d300a["농어촌특별세"] == 100 + 40 and _d300b["농어촌특별세"] == 100)
+check("R300 85㎡ 이하는 감면받아도 농특세 0", budget.acq_detail(50000, False, True)["농어촌특별세"] == 0)
+_r300 = budget.report(ns(cash=30000, income=8000, region="11440", first=True, price=80000))
+check("R300 acq_over_85_extra에 감면분 농특세 포함(8억 160+40)", _r300["acq_over_85_extra"] == 200
+      and budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=80000))["acq_over_85_extra"] == 160)
+check("R300 리포트 85㎡ 안내에 감면분 20% 포함·loan_rules 메모", "농어촌특별세 200만 원이 더 붙어요(감면받은 취득세의 20% 포함" in budget_block(_r300, over85=True)
+      and "20%를 농어촌특별세" in budget.R["acq_relief_note"] and "감면받은 취득세의 20%" not in budget_block(budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=80000)), over85=True))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
