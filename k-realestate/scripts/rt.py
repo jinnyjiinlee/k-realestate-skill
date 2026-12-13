@@ -16,6 +16,37 @@ ALIASES = {"광주광역시": "전남광주통합특별시", "전라남도": "�
            "경남": "경상남도", "경북": "경상북도", "충남": "충청남도", "충북": "충청북도",
            "강원도": "강원특별자치도", "전라북도": "전북특별자치도"}
 
+# 시·군·구가 아닌 잘 알려진 동네·신도시 이름 → 그 동네가 있는 시군구(못 찾았을 때 「혹시 ○○인가요?」 안내에만 쓴다)
+NEIGHBORHOODS = {
+    "여의도": ["서울특별시 영등포구"], "잠실": ["서울특별시 송파구"], "문정": ["서울특별시 송파구"], "가락": ["서울특별시 송파구"],
+    "목동": ["서울특별시 양천구"], "반포": ["서울특별시 서초구"], "잠원": ["서울특별시 서초구"], "방배": ["서울특별시 서초구"],
+    "압구정": ["서울특별시 강남구"], "대치": ["서울특별시 강남구"], "도곡": ["서울특별시 강남구"], "개포": ["서울특별시 강남구"],
+    "청담": ["서울특별시 강남구"], "마곡": ["서울특별시 강서구"], "상암": ["서울특별시 마포구"], "공덕": ["서울특별시 마포구"],
+    "성수": ["서울특별시 성동구"], "왕십리": ["서울특별시 성동구"], "옥수": ["서울특별시 성동구"], "이촌": ["서울특별시 용산구"],
+    "한남": ["서울특별시 용산구"], "상계": ["서울특별시 노원구"], "중계": ["서울특별시 노원구"], "신도림": ["서울특별시 구로구"],
+    "고덕": ["서울특별시 강동구"], "둔촌": ["서울특별시 강동구"], "흑석": ["서울특별시 동작구"], "은평뉴타운": ["서울특별시 은평구"],
+    "판교": ["경기도 성남시 분당구"], "위례": ["서울특별시 송파구", "경기도 성남시 수정구", "경기도 하남시"],
+    "광교": ["경기도 수원시 영통구", "경기도 용인시 수지구"], "평촌": ["경기도 안양시 동안구"], "산본": ["경기도 군포시"],
+    "미사": ["경기도 하남시"], "다산": ["경기도 남양주시"], "운정": ["경기도 파주시"],
+    "송도": ["인천광역시 연수구"], "청라": ["인천광역시 서해구"], "센텀": ["부산광역시 해운대구"],
+}
+
+def neighborhood_guess(word):
+    """'여의도'·'잠실동'·'판교신도시'·'목동역' → 그 동네가 있는 시군구 이름들. 모르면 []."""
+    w = word.strip()
+    for t in (w, w.removesuffix("신도시"), w.removesuffix("역"), w.removesuffix("동")):
+        if t in NEIGHBORHOODS: return NEIGHBORHOODS[t]
+    return []
+
+def guess_text(query, guess):
+    """못 찾은 지역 이름 한 줄: 동네 이름(여의도)이면 어느 구에 있는지, 아니면 오타 짐작."""
+    words = query.split()
+    if words and neighborhood_guess(words[-1]):
+        where = ", ".join(guess)
+        return (f"'{words[-1]}'(동네 이름) 대신 시·군·구로 넣어 주세요. "
+                + (f"{where}에 있어요" if len(guess) == 1 else f"{where}에 걸쳐 있으니 이 중 하나로 넣어 주세요"))
+    return f"'{query}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+
 # 2026-07 인천 행정구역 개편: 옛 이름 → 새 구
 RENAMED = {("인천", "서구"): ["서해구", "검단구"], ("인천", "중구"): ["제물포구", "영종구"], ("인천", "동구"): ["제물포구"]}
 
@@ -28,7 +59,7 @@ class AmbiguousRegion(Exception):
         elif cands: msg = (f"'{query}'에 해당하는 지역이 여러 곳이에요: " + ", ".join(n for _, n in cands[:8])
                            + (f" 외 {len(cands) - 8}곳. 구·시 이름까지 넣어 주세요(예: 마포구, 수원 영통)" if len(cands) > 8 else ""))
         else: msg = f"'{query}' 지역을 못 찾았어요. 시·군·구 이름으로 넣어 주세요(예: 마포구, 분당, 수원 영통)"
-        if guess: msg = f"'{query}' 지역을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+        if guess: msg = guess_text(query, guess)
         super().__init__(msg + (f" ({note})" if note else ""))
 
 @functools.lru_cache(maxsize=1)
@@ -47,6 +78,9 @@ def _tokens(query):
     toks = [ALIASES.get(t, t) for t in query.split()]
     toks = [t[:-1] if t.endswith(("구청", "시청", "군청")) else t for t in toks]
     if len(toks) > 1 and toks[0] == "광주": toks[0] = "전남광주통합특별시"   # '광주 남구' = 옛 광주광역시
+    if len(toks) == 1:   # 붙여 쓴 '인천서구'·'인천광역시중구'도 개편 안내를 받게 '인천 서구'로 나눈다
+        for head in ("인천광역시", "인천"):
+            if toks[0].startswith(head) and ("인천", toks[0][len(head):]) in RENAMED: return ["인천", toks[0][len(head):]]
     return toks
 
 def _score(sgg, toks):
@@ -94,7 +128,9 @@ def _with_gu(sgg, code, name):
     return kids or [(code, name)]
 
 def suggest_sgg(word, n=3):
-    """오타('강낭구')에 가까운 시·군·구 이름. 자동으로 바꾸지 않고 안내에만 쓴다."""
+    """오타('강낭구')에 가까운 시·군·구 이름. 자동으로 바꾸지 않고 안내에만 쓴다. 동네 이름(여의도·판교)이면 그 시군구."""
+    near = neighborhood_guess(word)
+    if near: return near[:n]
     jamo = lambda t: unicodedata.normalize("NFD", t)   # 자모로 풀어 비교: 강낭구 → 강남구가 강서구보다 가깝다
     names = load_sgg().values()
     last = {}

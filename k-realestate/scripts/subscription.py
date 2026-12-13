@@ -3,7 +3,7 @@
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
 from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped
-from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, load_sgg, suggest_sgg
+from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, guess_text, load_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
@@ -158,8 +158,8 @@ def empty_note(word, months):
     """공고 0건일 때 한 줄. 지역 이름 오타면 결과 0건 대신 짐작을 같이."""
     hits = find_sgg(word)
     guess = suggest_sgg(word.split()[-1]) if not hits else []
-    if guess: return f"'{word}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
-    if not hits:   # 위례·광교처럼 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
+    if guess: return guess_text(word, guess)
+    if not hits:   # 에코델타처럼 동네 표에 없는 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
         toks = word.split()
         if len(toks) > 1 and find_sgg(toks[0]):
             return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'로 넓혀 보세요"

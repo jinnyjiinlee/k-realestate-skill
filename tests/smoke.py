@@ -2025,7 +2025,7 @@ from analyze import merged_label as _ml
 check("R138 합산 이름은 실제 공통 이름", _ml([r["aptNm"] for r in rows[:4]], "푸르지오") == "마포래미안푸르지오"
       and _ml(["목동신시가지7", "목동신시가지7단지"], "목동7") == "목동신시가지7" and _ml(["가", "나"], "래미안") == "래미안")
 from subscription import empty_note as _en
-check("R138 청약 0건: 모르는 이름은 「공고 없음」 단정 X", "시·군·구를 못 찾았고" in _en("위례", 6) and "'강남구'로 넓혀" in _en("강남구 역삼동", 6))
+check("R138 청약 0건: 모르는 이름은 「공고 없음」 단정 X", "시·군·구를 못 찾았고" in _en("에코델타", 6) and "'강남구'로 넓혀" in _en("강남구 역삼동", 6))
 _r = _run("rt.py", "구", "래미안", "3"); check("R138 rt.py 단지 훑기도 지역 모호 → 후보(첫 곳 몰래 X)", _r.returncode == 2 and "구로구" in _r.stdout)
 
 # R139: 대화 품질 - 금리 예측 첫 문장·초급 풀이, 가족 의견 판정 예고 X, 전세 만기 맞춰 사기
@@ -2356,6 +2356,22 @@ _d166 = re.search(r"^description: (.*)$", _s166, re.M).group(1)
 check("R166 트리거 포기·가계약금·신축·영어(1024자 안)", all(w in _d166 for w in ("내 집 마련 포기할까", "가계약금 돌려받을", "신축 아파트", "buy a home in Korea")) and len(_d166) <= 1024)
 _sit166 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R166 포기할까 → 매수 시점(단정 X)", "포기할까" in _sit166.split("## 매수 시점")[1].split("\n## ")[0] and "「포기할까」" in _s166.split("매수 시점")[1][:40])
+
+# R167 스크립트 정확성: 붙여 쓴 「인천서구」도 개편 안내, 동네 이름(여의도·위례)은 어느 구인지 안내
+from rt import resolve_sgg as _rs167, AmbiguousRegion as _AR167, NEIGHBORHOODS as _NB167, load_sgg as _ls167
+def _e167(q):
+    try: _rs167(q); return None
+    except _AR167 as e: return e
+_e = _e167("인천서구")
+check("R167 붙여 쓴 인천서구·인천광역시중구도 새 구 안내", _e is not None and _e.names == ["인천광역시 서해구", "인천광역시 검단구"] and "개편" in str(_e)
+      and _e167("인천광역시중구").names == ["인천광역시 제물포구", "인천광역시 영종구"])
+check("R167 동네 이름 → 그 구(여의도·잠실동·판교신도시·목동역)", _e167("여의도").names == ["서울특별시 영등포구"] and "동네 이름" in str(_e167("여의도"))
+      and _e167("잠실동").names == ["서울특별시 송파구"] and _e167("판교신도시").names == ["경기도 성남시 분당구"] and _e167("목동역").names == ["서울특별시 양천구"])
+check("R167 여러 구에 걸친 위례는 셋 다", _e167("위례").names == ["서울특별시 송파구", "경기도 성남시 수정구", "경기도 하남시"] and "걸쳐" in str(_e167("위례")))
+check("R167 동네 표의 시군구 이름이 sgg.json에 다 있음", set(n for v in _NB167.values() for n in v) <= set(_ls167().values()))
+check("R167 오타 짐작은 그대로(강낭구)", "혹시 서울특별시 강남구" in str(_e167("강낭구")) and _e167("마포구") is None)
+from subscription import empty_note as _en167
+check("R167 청약 0건도 동네 이름 안내", "서울특별시 영등포구에 있어요" in _en167("여의도", 6))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
