@@ -879,5 +879,23 @@ check("R51 표 머리 괄호 묶기", keep_paren("상계주공7(고층)") == '�
 _d51 = _deals51([{"when": "2026.11.01", "floor": 3, "price": 50000, "direct": True}])
 check("R51 실거래 주석은 표 아래 따로", "<caption>최근 실거래</caption>" in _d51 and '<p class="foot">직거래는' in _d51)
 
+# R52 README·설치: argparse 오타 옵션도 목록·비슷한 옵션, rt.py 옵션은 사용법, run50 숫자 아닌 값, README 예시 숫자
+_r = _run("budget.py", "--cash", "3억", "--income", "9천", "--cahs", "3")
+check("R52 budget 오타 옵션 → 비슷한 옵션·목록(값은 빼고)", _r.returncode == 2 and "모르는 옵션이에요: --cahs." in _r.stderr
+      and "혹시 --cash인가요?" in _r.stderr and "쓸 수 있는 옵션: --cash" in _r.stderr and "--help" not in _r.stderr)
+_r = _run("find.py", "--max", "9억", "--areas", "마포구", "--foo")
+check("R52 닮지 않은 오타는 짐작 안 함", "모르는 옵션이에요: --foo." in _r.stderr and "혹시" not in _r.stderr and "--min-ratio" in _r.stderr)
+_r = _run("analyze.py", "마포구", "래미안", "84", "--month", "6")
+check("R52 손 파싱 스크립트도 비슷한 옵션", "혹시 --months인가요?" in _r.stderr)
+_r = _run("rt.py", "--x"); check("R52 rt.py 옵션 → 사용법", "사용법" in _r.stderr and "지역을 못 찾았어요" not in _r.stdout)
+for _a in (("--only", "a"), ("--from", "x"), ("--only", "1,")):
+    _r = _sp.run([sys.executable, str(pathlib.Path(_scripts).parent.parent / "tests" / "run50.py"), *_a], capture_output=True, text=True)
+    check(f"R52 run50 {' '.join(_a)} → 사용법", _r.returncode != 0 and "사용법" in _r.stderr and "Traceback" not in _r.stderr)
+_rd = (pathlib.Path(_scripts).parent.parent / "README.md").read_text(encoding="utf-8")
+_ex = _rd[_rd.index("> **사용자:**"):_rd.index("이렇게 말을 걸면")]
+check("R52 README 대화 예시는 질문 하나·수준 안 묻기·사전심사", _ex.count("?") == 1 and "얼마나 아세요" not in _ex and "사전심사" in _ex)
+_r = _run("budget.py", "--cash", "2억", "--income", "7천", "--region", "해운대구", "--first", "--rate", "4.98")
+check("R52 README 대화 예시 숫자(5억 9,200만)와 budget 결과 일치", '"max_price": 59200' in _r.stdout and "5억 9,200만 원" in _ex)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -90,7 +90,14 @@ def unknown_opts(argv, known, example):
     """손으로 argv를 읽는 스크립트용: 모르는 --옵션(오타 --month 등)이 조용히 무시되지 않게 한 줄로 끝낸다."""
     bad = [a for a in argv if a.startswith("--") and a not in known]
     if bad:
-        raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}. 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
+        raise SystemExit(f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}\n예: {example}")
+
+def _close_hint(bad, known):
+    """오타 옵션에 가장 비슷한 옵션 하나(--cahs → --cash). 없으면 빈 문자열."""
+    import difflib
+    names = {k.lstrip("-"): k for k in known}   # 앞의 --까지 비교하면 --foo가 --top과 닮아 보인다
+    m = difflib.get_close_matches(bad[0].split("=")[0].lstrip("-"), list(names), n=1, cutoff=0.7)
+    return f" 혹시 {names[m[0]]}인가요?" if m else ""
 
 WON_SUSPECT = 10_000_000   # 만원 단위로 1000억: 이 이상이면 원 단위로 넣은 실수로 본다
 AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
@@ -128,6 +135,10 @@ class KoParser(argparse.ArgumentParser):
         self.add_argument("-h", "--help", action="help", help="이 사용법을 보여줘요")
     def format_usage(self): return super().format_usage().replace("usage:", "사용법:", 1)
     def format_help(self): return super().format_help().replace("usage:", "사용법:", 1)
+    def _unknown_msg(self, bad):
+        """모르는 옵션(값은 빼고) + 쓸 수 있는 옵션 목록 + 가장 비슷한 옵션 하나."""
+        known = [o for a in self._actions for o in a.option_strings if o.startswith("--") and o != "--help"]
+        return f"모르는 옵션이에요: {' '.join(bad)}.{_close_hint(bad, known)} 쓸 수 있는 옵션: {', '.join(known)}"
     def error(self, message):
         m = re.search(r"required: (.+)", message)
         if m: msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
@@ -136,7 +147,8 @@ class KoParser(argparse.ArgumentParser):
         elif (m := re.match(r"argument ([^:]+): (.+)", message)): msg = f"{m.group(1).split('/')[-1]}: {m.group(2)}"
         elif (m := re.search(r"unrecognized arguments: (.+)", message)):
             words = m.group(1).split()
-            if any(w.startswith("-") for w in words): msg = f"모르는 옵션이에요: {m.group(1)}"
+            bad = [w for w in words if w.startswith("-")]
+            if bad: msg = self._unknown_msg(bad)
             else:   # --region 성남 분당, --cash 3억 5천처럼 값에 띄어쓰기가 있어 뒤 단어가 남은 경우
                 msg = (f"'{m.group(1)}' 부분이 어느 옵션 값인지 모르겠어요. 값에 띄어쓰기가 있으면 "
                        f"따옴표로 묶어 주세요(예: --region \"성남 분당\", --cash \"3억 5천\")")
