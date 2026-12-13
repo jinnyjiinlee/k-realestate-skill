@@ -134,5 +134,21 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "remove", "마포래미안푸르지오", home=_h); check("watch remove", "해제" in _r.stdout)
     _r = _run("watch.py", "--help", home=_h); check("watch --help → 사용법", "사용법" in _r.stderr)
 
+# R5 용어·원칙: 문서 속 예시 숫자가 계산식·loan_rules와 맞는지
+_gt = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_ct = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_mw = lambda p, r: round(budget.monthly_payment(p, r, 30))   # 만원
+check("용어 원리금 예시", f"월 약 {_mw(40000, 5)}만 원" in _gt)
+check("원칙 금리 예시", f"4%면 월 약 {_mw(30000, 4)}만 원" in _pr and f"6%면 약 {_mw(30000, 6)}만 원" in _pr)
+_caps = budget.R["cap_by_price_capital_or_regulated"]
+check("용어 가격별 상한 = loan_rules", f"15억 이하 {_caps[0][1]//10000}억" in _gt and f"25억 초과 {_caps[2][1]//10000}억" in _gt)
+check("용어 스트레스 = loan_rules", f"{budget.R['stress_add_pct']['capital_or_regulated']:g}%p를 더한" in _gt
+      and f"+{budget.R['stress_add_pct']['other']:g}%p" in _gt)
+check("용어 생애최초 감면 = loan_rules", f"최대 {budget.R['acq_tax_first_home_relief_cap']}만 원" in _gt)
+check("용어 LTV 생애최초 = loan_rules", f"70%, 그 밖의 지방 {round(budget.R['ltv']['first_home_noncapital']*100)}%" in _gt)
+check("용어 취득세 예시 = 계산", round(100000 * 0.03 * 1.1) == 3300 and "3,300만 원" in _gt)
+check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
+check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
