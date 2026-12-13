@@ -139,7 +139,8 @@ def pick_dong(rows, want=None):
     return (want or max(counts, key=counts.get)), counts
 
 def analyze(area_q, apt_q, want_area=None, months=36, dong=None):
-    try: code, sgg_name = locate_complex(area_q, apt_q)
+    # 구가 여러 곳이면 단지가 있는 구를 고르려고 거래를 미리 받는다. 진단 기간보다 길게 받으면 그만큼 API만 더 부르니 맞춘다
+    try: code, sgg_name = locate_complex(area_q, apt_q, probe_months=min(12, months))
     except AmbiguousRegion as e: return {"error": str(e), "candidates": [n for _, n in e.cands]}
     trades = sale_rows(collect("trade", code, months))
     if not trades:

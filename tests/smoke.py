@@ -384,7 +384,7 @@ with _tf.TemporaryDirectory() as _h:
         except _rs.RatesError as e: check("R18 ECOS 접속 실패 안내", "접속하지 못했어요" in str(e))
     finally: _rs.urllib.request.urlopen = _ou; _rs.CACHE_DIR = _oc
 _oc = _an.collect; _an.collect = lambda *a, **k: []
-_ol = _an.locate_complex; _an.locate_complex = lambda *a: ("47940", "경상북도 울릉군")
+_ol = _an.locate_complex; _an.locate_complex = lambda *a, **k: ("47940", "경상북도 울릉군")
 try: check("R18 analyze 지역 거래 0건 안내", "한 건도 없어요" in _an.analyze("울릉군", "아파트", months=3)["error"])
 finally: _an.collect, _an.locate_complex = _oc, _ol
 
@@ -716,7 +716,7 @@ def _col42(kind, *a, **k):
     if kind == "rent": raise SystemExit("공공데이터포털이 인증키를 받아주지 않았어요")
     return _tr42
 _oc, _ol = _an.collect, _an.locate_complex
-_an.collect, _an.locate_complex = _col42, (lambda *a: ("11440", "서울특별시 마포구"))
+_an.collect, _an.locate_complex = _col42, (lambda *a, **k: ("11440", "서울특별시 마포구"))
 try:
     _a42 = _an.analyze("마포구", "가", 84, months=3)
     check("R42 전월세 실패해도 매매 진단", _a42.get("apt") == "가" and _a42["price"]["recent_median"] == 100000
@@ -757,6 +757,36 @@ _r = _run("budget.py", "--cash", "0", "--income", "8000", "--region", "성남", 
 check("R43 띄어쓴 값은 따옴표 안내", _r.returncode == 2 and "따옴표로 묶어" in _r.stderr and "모르는 옵션" not in _r.stderr)
 _r = _run("budget.py", "--cash", "0", "--income", "8000", "--region", "마포구", "--cahs", "3")
 check("R43 오타 옵션은 그대로 모르는 옵션", _r.returncode == 2 and "모르는 옵션이에요: --cahs" in _r.stderr)
+
+# R44 코드 품질: 입력을 바꾸지 않기, 모듈 이름 가리지 않기, 미리 받는 거래 기간, 감시 목록 저장 도우미
+_a44 = ns(cash=5000, sell_price=90000, sell_loan=30000)
+budget.report(_a44, "")
+check("R44 budget.report가 a.cash를 바꾸지 않음", _a44.cash == 5000)
+check("R44 감면 가격 상한은 규칙 파일 값", budget.RELIEF_PRICE_MAX == 120000
+      and budget.acq_detail(120000, first=True)["생애최초_감면"] < 0 == budget.acq_detail(120001, first=True)["생애최초_감면"])
+_rp = _ast.parse((_root / "scripts" / "report.py").read_text(encoding="utf-8"))
+check("R44 report.py가 html 모듈 이름을 덮지 않음", not any(isinstance(n, _ast.Name) and n.id == "html" and isinstance(n.ctx, _ast.Store) for n in _ast.walk(_rp)))
+_seen44 = {}
+_oc, _ol = _an.collect, _an.locate_complex
+_an.collect = lambda *a: []
+_an.locate_complex = lambda *a, **k: (_seen44.update(k), ("11440", "서울특별시 마포구"))[1]
+try:
+    _an.analyze("마포구", "래미안", None, 6); _p6 = _seen44.get("probe_months")
+    _an.analyze("마포구", "래미안", None, 36); _p36 = _seen44.get("probe_months")
+finally: _an.collect, _an.locate_complex = _oc, _ol
+check("R44 구 고르기용 거래는 진단 기간까지만", (_p6, _p36) == (6, 12))
+import tempfile as _tf44
+_ocfg = _wt.CFG
+with _tf44.TemporaryDirectory() as _d44:
+    _wt.CFG = pathlib.Path(_d44) / "sub" / "watch.json"
+    try:
+        _e44 = _wt.load_items()
+        _wt.save_items([{"area": "마포구", "apt": "래미안", "size": 84}])
+        _l44 = _wt.load_items()
+        _wt.CFG.write_text('{"a": 1}', encoding="utf-8")
+        _bad44 = exits(_wt.load_items)
+    finally: _wt.CFG = _ocfg
+check("R44 감시 목록 읽기·저장", _e44 == [] and _l44[0]["apt"] == "래미안" and _bad44)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

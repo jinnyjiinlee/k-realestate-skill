@@ -2,6 +2,8 @@
 usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib, re
 
+E = html.escape
+
 def eok(man):
     """만원 → '15억 3,800만'. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""
     if man is None: return "-"
@@ -73,8 +75,6 @@ def compare(cands):
     body += '<tr class="vd"><td>판단</td>' + "".join(
         f'<td><span class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
     return f'<table class="cmp"><caption>한눈에 비교</caption><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>'
-
-E = html.escape
 
 def basis(dates):
     """최근 시세 근거 거래 날짜들 → '2026.08~2026.11 중개 2건'"""
@@ -182,13 +182,13 @@ if __name__ == "__main__":
         err = c["analysis"].get("error") if isinstance(c, dict) and isinstance(c.get("analysis"), dict) else None
         raise SystemExit(f"{bad[0]}번째 후보의 analysis가 " + (f"오류 결과예요({err}). 그 단지는 빼거나 이름·지역을 고쳐 analyze.py를 다시 돌려 주세요"
                          if err else "비었거나 일부만 있어요. analyze.py가 error 없이 낸 결과를 그대로 넣어 주세요"))
-    try: html = render(spec)
+    try: page = render(spec)
     except (KeyError, TypeError, AttributeError, ValueError, IndexError) as e:
         what = f"(빠지거나 모양이 다른 항목: {e.args[0]})" if isinstance(e, KeyError) else ""
         raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
                          "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
     try:
-        dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(html, encoding="utf-8")
+        dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(page, encoding="utf-8")
     except OSError as e:
         raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
     print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)")

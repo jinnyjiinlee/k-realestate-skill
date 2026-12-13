@@ -207,7 +207,6 @@ if __name__ == "__main__":
     if len(sys.argv) == 2:
         try: print(json.dumps([{"code": c, "name": n} for c, n in resolve_sgg(sys.argv[1])], ensure_ascii=False, indent=1))
         except AmbiguousRegion as e: exit_ambiguous(e)
-        except ValueError as e: raise SystemExit(str(e))
         sys.exit()
     area, apt = sys.argv[1], sys.argv[2]
     n = sys.argv[3] if len(sys.argv) > 3 else "36"

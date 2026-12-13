@@ -2,12 +2,15 @@
 금액 단위는 만원. usage:
   python3 budget.py --cash 30000 --income 9000 [--debt-yearly 0] [--region 41135 또는 "분당구"] [--first] [--price 120000] [--rate 4.2] [--years 30]
   갈아타기(1주택): --sell-price 80000 --sell-loan 30000  (지금 집 매도가·남은 대출+세입자 보증금, --cash는 그 밖의 현금)"""
-import itertools, json
+import copy, itertools, json
 from common import SKILL_DIR, KoParser, man, num
 from rt import load_sgg, resolve_sgg, AmbiguousRegion, exit_ambiguous, exit_candidates
 
 R = json.loads((SKILL_DIR / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
 AGRI_RATE = 0.002   # 전용 85㎡ 초과 농어촌특별세(집값의 0.2%)
+RELIEF_PRICE_MAX = R["acq_tax_first_home_relief_price_max"]   # 생애최초 취득세 감면은 이 값(12억) 이하 집만
+# 2027년 1분기 은행 위험가중치 상향 대상(금융위 2026-12-10): LTV 60%(15억 초과 집은 40%) 초과, 또는 대출 4억+DSR 35% 초과
+RW_PRICE_SPLIT, RW_LTV_LOW, RW_LTV_HIGH, RW_DSR = 150000, 0.6, 0.4, 0.35
 
 def is_regulated(code): return code[:2] in R["regulated_codes_prefix"] or code in R["regulated_codes"]
 def is_capital(code): return code[:2] in R["capital_area_prefix"]
@@ -58,7 +61,7 @@ def acq_detail(price, area_over_85=False, first=False):
     acq, edu = price * base, price * base * 0.1
     agri = price * AGRI_RATE if area_over_85 else 0
     tax = acq + edu + agri
-    relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and price <= 120000) else 0
+    relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and price <= RELIEF_PRICE_MAX) else 0
     misc = max(price * 0.007, brokerage_fee(price))   # 15억 이상은 중개보수 상한(0.7%+부가세)만으로 0.7%를 넘는다
     steps = [acq, acq + edu, tax, tax - relief, tax - relief + misc]
     r = [round(x) for x in steps]
@@ -122,6 +125,8 @@ def max_price(a):
 NO_DEPOPULATION_SIDO = ("11", "29", "31", "36", "50")
 
 def report(a, region_name=""):
+    """예산 진단 결과(dict). a는 바꾸지 않는다(갈아타기면 매도 후 현금으로 계산한 사본을 쓴다)."""
+    a = copy.copy(a)
     out = {"as_of_rules": R["as_of"]}
     if getattr(a, "sell_price", None) is not None:
         out["sale"] = sale_plan(a.sell_price, a.sell_loan or 0, a.cash)
@@ -147,7 +152,7 @@ def report(a, region_name=""):
                     "shortfall": max(0, round(need - loan - a.cash)),
                     "monthly_payment": round(monthly_payment(borrow, a.rate, a.years)),
                     "land_permit": R["land_permit_note"] if reg else None})
-        if a.first and a.price <= 120000:
+        if a.first and a.price <= RELIEF_PRICE_MAX:
             out["acq_relief_note"] = (f"생애최초 취득세 감면은 {R['acq_tax_first_home_relief_cap']}만 원 한도로 계산했어요. "
                                       + ("" if code[:2] in NO_DEPOPULATION_SIDO else "인구감소지역 집이면 300만 원까지 깎여요. ")
                                       + "2028년 말까지 사는 집, 한국 국적인 사람만 받아요. 신고 전에 구청에 확인하세요")
@@ -158,10 +163,10 @@ def report(a, region_name=""):
 def risk_weight_note(price, borrow, a):
     """2027년 1분기부터 은행 위험가중치가 오르는 주담대(금융위 2026-12-10)면 안내 한 줄. 한도 계산은 그대로"""
     if borrow <= 0: return None
-    high_ltv = borrow / price > (0.6 if price <= 150000 else 0.4)
+    high_ltv = borrow / price > (RW_LTV_LOW if price <= RW_PRICE_SPLIT else RW_LTV_HIGH)
     dsr = (a.debt_yearly + monthly_payment(borrow, a.rate, a.years) * 12) / a.income if a.income > 0 else 1
-    if not high_ltv and not (borrow > R["risk_weight_loan_over"] and dsr > 0.35): return None
-    why = "집값의 60%를 넘게 빌리면" if high_ltv and price <= 150000 else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
+    if not high_ltv and not (borrow > R["risk_weight_loan_over"] and dsr > RW_DSR): return None
+    why = "집값의 60%를 넘게 빌리면" if high_ltv and price <= RW_PRICE_SPLIT else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
     return (f"{why} 2027년 1분기부터 은행 부담이 커져서 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
             "한도 규칙은 그대로니 은행 사전심사에서 금리를 꼭 비교하세요")
 
@@ -193,10 +198,10 @@ if __name__ == "__main__":
     if a.rate is not None and not 0 <= a.rate < 30: raise SystemExit("--rate(금리)는 0~30 사이 % 숫자로 넣어 주세요. 예: 4.2")
     a.region, region_name = resolve_region(a.region)
     if a.rate is None:
+        from rates import get_rates, RatesError
         try:
-            from rates import get_rates
             m = get_rates()["mortgage"]; a.rate = m["value"]; src = f"한국은행 주담대 평균금리 {m['month']}"
-        except Exception:
+        except (RatesError, OSError, KeyError, TypeError):   # 조회 실패·캐시 저장 실패·캐시 모양 이상
             a.rate, src = R["default_rate_pct"], "기본값(한국은행 조회 실패)"
     else:
         src = "직접 입력"

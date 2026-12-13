@@ -29,6 +29,17 @@ def load_state():
 def save_state(st):
     STATE.parent.mkdir(parents=True, exist_ok=True); STATE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
 
+def load_items():
+    """관심 목록. 파일이 없으면 빈 목록, 모양이 깨졌으면 한 줄로 끝낸다."""
+    try: items = json.loads(CFG.read_text(encoding="utf-8")) if CFG.exists() else []
+    except ValueError: items = None
+    if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
+        raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
+    return items
+
+def save_items(items):
+    CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+
 def deal_key(r):
     """거래 하나를 가리키는 키(watch_state.json에 저장되니 형식을 바꾸면 기준이 전부 새 거래로 보인다)."""
     return f'{r["aptNm"]}|{r["dealYear"]}{int(r["dealMonth"]):02d}{int(r["dealDay"]):02d}|{r["floor"]}|{r["dealAmount"]}'
@@ -76,10 +87,7 @@ if __name__ == "__main__":
              "        python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
              "        python3 watch.py list                  → 감시 중인 단지 보기\n"
              "        python3 watch.py remove <단지명>       → 감시 그만하기")
-    try: items = json.loads(CFG.read_text(encoding="utf-8")) if CFG.exists() else []
-    except ValueError: items = None
-    if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
-        raise SystemExit(f"관심 목록 파일이 깨졌어요: {CFG}. 파일을 지우고 python3 watch.py add 로 다시 넣어 주세요")
+    items = load_items()
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd not in ("", "add", "list", "remove"): raise SystemExit(USAGE)
     if cmd == "list":
@@ -89,7 +97,7 @@ if __name__ == "__main__":
         keep = [x for x in items if x["apt"] != sys.argv[2]]
         if len(keep) == len(items):
             raise SystemExit(f"감시 목록에 없는 단지예요: {sys.argv[2]}. 지금 목록: " + (", ".join(x["apt"] for x in items) or "비어 있음"))
-        CFG.write_text(json.dumps(keep, ensure_ascii=False, indent=1), encoding="utf-8")
+        save_items(keep)
         print("감시 해제:", sys.argv[2]); sys.exit()
     if cmd == "add":
         if len(sys.argv) < 5: raise SystemExit("사용법: python3 watch.py add <지역> <단지명> <전용㎡>  예: python3 watch.py add 마포구 마포래미안푸르지오 84")
@@ -109,7 +117,7 @@ if __name__ == "__main__":
         except (AmbiguousRegion, ValueError) as e: raise SystemExit(f"등록하지 않았어요. {e}")
         except SystemExit as e: note = f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
         items.append(it)
-        CFG.parent.mkdir(parents=True, exist_ok=True); CFG.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+        save_items(items)
         print("관심 단지 추가:", it["apt"]); print(note); sys.exit()
     if not items: raise SystemExit("감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요")
     state = load_state()

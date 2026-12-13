@@ -2,13 +2,11 @@
 usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] [--min-ratio 0.75] [--top 12]
 금액 단위 만원. 최근 6개월 중개거래 중위가가 예산의 min-ratio~100% 사이인 단지만.
 지역을 여러 개 넣으면 지역마다 거래 많은 순으로 한 곳씩 번갈아 보여준다."""
-import json, statistics, itertools
-import argparse
+import argparse, itertools, json, statistics
 from common import KoParser, man, num
-from analyze import parse_area
+from analyze import parse_area, age_stage, med_won
 from rt import (resolve_sgg, collect, _num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_price, deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
-from analyze import age_stage
 
 def age_flag(build_year):
     return {"due": "재건축 연한 도래", "near": "연한 임박"}.get(age_stage(build_year), "")
@@ -24,7 +22,7 @@ def scan(code, name, size):
         by = rs[0].get("buildYear")
         out.append({"region": name, "dong": rs[0].get("umdNm"), "apt": apt,
                     "area_m2": statistics.mode(area_type(r) for r in rs),
-                    "median": round(statistics.median(deal_price(r) for r in rs)), "n6m": len(rs),
+                    "median": med_won([deal_price(r) for r in rs]), "n6m": len(rs),
                     "build_year": by, "age_flag": age_flag(by), "latest": max(deal_ym(r) for r in rs),
                     **({"land_lease": LAND_LEASE_NOTE} if any(map(is_land_lease, rs)) else {})})
     return out

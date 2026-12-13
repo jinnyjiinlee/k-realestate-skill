@@ -1,6 +1,6 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리. 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py"""
-import json, os, datetime, urllib.request
+import json, os, sys, datetime, urllib.request
 from common import CACHE_DIR
 
 KEY = os.environ.get("ECOS_KEY", "sample")
@@ -35,7 +35,6 @@ def get_rates():
     return out
 
 if __name__ == "__main__":
-    import sys
     if len(sys.argv) > 1:   # 옵션이 없는 스크립트라 --help 등은 사용법만
         raise SystemExit("사용법: python3 rates.py   → 한국은행 최신 주담대 평균금리·기준금리(키 없이 돼요, 하루 캐시)")
     try: print(json.dumps(get_rates(), ensure_ascii=False))

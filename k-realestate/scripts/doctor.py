@@ -32,19 +32,24 @@ def key_problems(text):
     if not out and len(t) < 40: out.append(f"키가 너무 짧아요({len(t)}글자). 끝까지 복사됐는지 확인해 주세요")
     return out
 
+def key_check():
+    """(통과 여부, 한 줄): 환경변수 DATA_GO_KR_KEY가 있으면 그것, 없으면 키 파일."""
+    if os.environ.get("DATA_GO_KR_KEY"):
+        where, probs = "환경변수 DATA_GO_KR_KEY", key_problems(os.environ["DATA_GO_KR_KEY"])
+    elif KEY_FILE.exists():
+        where, probs = str(KEY_FILE), key_problems(KEY_FILE.read_text(encoding="utf-8-sig"))
+    else:
+        return False, f"인증키 파일이 없어요({KEY_FILE}). README 설치 2단계 4번대로 저장해 주세요"
+    return not probs, f"인증키: {where}" + ("" if not probs else " - " + " / ".join(probs))
+
+KEY_ROW = 1   # local_checks에서 인증키 줄의 자리(main이 API 확인 여부를 정할 때 쓴다)
+
 def local_checks():
     """(통과 여부, 한 줄) 목록. 인터넷 없이 본다."""
     rows = []
     v = sys.version_info
     rows.append((v >= (3, 9), f"파이썬 {v.major}.{v.minor}" + ("" if v >= (3, 9) else " - 3.9 이상이 필요해요. python.org에서 새로 설치해 주세요")))
-    if os.environ.get("DATA_GO_KR_KEY"):
-        probs = key_problems(os.environ["DATA_GO_KR_KEY"])
-        rows.append((not probs, "인증키: 환경변수 DATA_GO_KR_KEY" + ("" if not probs else " - " + " / ".join(probs))))
-    elif KEY_FILE.exists():
-        probs = key_problems(KEY_FILE.read_text(encoding="utf-8-sig"))
-        rows.append((not probs, f"인증키: {KEY_FILE}" + ("" if not probs else " - " + " / ".join(probs))))
-    else:
-        rows.append((False, f"인증키 파일이 없어요({KEY_FILE}). README 설치 2단계 4번대로 저장해 주세요"))
+    rows.append(key_check())
     sgg = DATA_DIR / "sgg.json"
     rows.append((sgg.exists(), "지역 코드(data/sgg.json)" + ("" if sgg.exists() else " - 파일이 없어요. 스킬 폴더를 통째로 다시 복사해 주세요")))
     try:
@@ -69,7 +74,7 @@ def main(argv):
         raise SystemExit("사용법: python3 doctor.py [--offline]")
     rows = local_checks()
     for ok, msg in rows: print(("통과  " if ok else "안 됨 ") + msg)
-    key_ok, blocked = rows[1][0], None   # blocked: 인터넷 끊김·한도처럼 나머지 API도 못 보는 이유
+    key_ok, blocked = rows[KEY_ROW][0], None   # blocked: 인터넷 끊김·한도처럼 나머지 API도 못 보는 이유
     need = [msg for ok, msg in rows if not ok]
     if offline:
         print("\n(--offline: API 승인 상태는 보지 않았어요)")

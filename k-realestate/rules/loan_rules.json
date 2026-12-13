@@ -77,6 +77,7 @@
   "default_rate_pct": 4.2,
   "default_term_years": 30,
   "acq_tax_first_home_relief_cap": 200,
+  "acq_tax_first_home_relief_price_max": 120000,
   "brokerage_sale": [
     [
       5000,
