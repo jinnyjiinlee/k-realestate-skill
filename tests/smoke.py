@@ -2155,5 +2155,15 @@ with _tf.TemporaryDirectory() as _d150k:
     finally:
         _cm.KEY_FILE = _ok150
         if _oe150 is not None: _os.environ["DATA_GO_KR_KEY"] = _oe150
+# R151 대화 품질: 집 있는데 하나 더(budget 금지·multi_home_note), 청약 당첨 뒤 잔금(분양가 먼저)
+_k151 = pathlib.Path(__file__).resolve().parent.parent / "k-realestate"
+_sit151 = (_k151 / "rules" / "situations.md").read_text(encoding="utf-8")
+import json as _j151
+_lr151 = _j151.loads((_k151 / "rules" / "loan_rules.json").read_text(encoding="utf-8"))
+_sk151 = (_k151 / "SKILL.md").read_text(encoding="utf-8")
+check("R151 multi_home_note 있음·LTV 0%", "LTV 0%" in _lr151.get("multi_home_note", "") and "처분조건부" in _lr151["multi_home_note"])
+check("R151 집 있는데 하나 더 상황(budget 안 돌림)", "## 집 있는데 하나 더" in _sit151 and "처분조건부 문장까지" in _sit151 and "`budget.py`를 돌리지 않는다" in _sit151 and "multi_home_note" in _sit151)
+check("R151 청약 당첨 뒤 상황(분양가 먼저)", "## 청약 당첨 뒤 중도금·잔금" in _sit151 and "첫 질문은 당첨된 주택형의 분양가" in _sit151)
+check("R151 SKILL에서 두 상황으로 보냄", "「집 있는데 하나 더」" in _sk151 and "「청약 당첨 뒤」" in _sk151 and "`score.py`" in _sk151)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
