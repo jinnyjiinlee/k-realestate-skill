@@ -36,7 +36,7 @@ def ratio_arg(s):
     """argparse용 --min-ratio: 0.75, 75, 75% 모두 75%. 1.5처럼 1~10 사이 맨숫자는 1.5%인지 150%인지 애매해 거절한다."""
     v = num(s)
     if "%" in str(s) or v >= 10: v /= 100
-    elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'를 못 읽었어요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
+    elif v > 1: raise argparse.ArgumentTypeError(f"비율 '{s}'는 {s}%인지 {v * 100:g}%인지 헷갈려요. 0.75 또는 75%처럼 넣어 주세요(예산의 75~100% 단지)")
     return v
 
 def interleave(lists):

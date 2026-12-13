@@ -36,7 +36,10 @@ def resolve_region(q):
     if len(hits) == 1: return hits[0]
     same = itertools.takewhile(lambda w: len(set(w)) == 1, zip(*(n.split() for _, n in hits)))
     head = " ".join(w[0] for w in same) or q   # 앞에서부터 같은 낱말: '경상남도 창원시'
-    if len(hits) <= 3: return hits[0][0], head + " " + "·".join(n.split()[-1] for _, n in hits)
+    tails = [n.split()[-1] for _, n in hits]
+    if len(set(tails)) < len(tails):   # '고성' → 경남·강원 고성군: 끝 낱말만 쓰면 「고성 고성군·고성군」이 된다
+        return hits[0][0], ("·".join(n for _, n in hits) if len(hits) <= 3 else f"{q} ({len(hits)}곳, 대출 규칙 같음)")
+    if len(hits) <= 3: return hits[0][0], head + " " + "·".join(tails)
     return hits[0][0], f"{head} ({len(hits)}곳, 대출 규칙 같음)"
 
 def monthly_payment(principal, rate_pct, years):
@@ -102,8 +105,11 @@ def sale_plan(sell_price, sell_loan, other_cash):
         out["tax_note"] = (f"판 값이 {R['one_home_tax_free_cap'] // 10000}억을 넘어서 넘는 부분에 양도세가 붙을 수 있어요. "
                            "보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
     if net < 0:
+        left = net + round(other_cash)
         out["note"] = (f"남은 대출·보증금과 중개보수가 매도가보다 많아서 집을 팔아도 {-net:,}만원이 모자라요. "
-                       "모자란 돈은 다른 현금(--cash)에서 뺐어요. 매도가나 남은 대출이 맞는지 다시 확인해 주세요")
+                       + ("모자란 돈은 다른 현금(--cash)에서 뺐어요. " if left >= 0 else
+                          f"다른 현금 {round(other_cash):,}만원으로 갚아도 {-left:,}만원이 더 모자라서, 새 집에 쓸 현금이 0이에요. ")
+                       + "매도가나 남은 대출이 맞는지 다시 확인해 주세요")
     return out
 
 def is_tight(code):
@@ -193,7 +199,9 @@ def report(a, region_name=""):
     if a.cash > 0 and dsr_cap(a) <= 0:
         out["dsr_note"] = ("소득이 0이라 새 대출이 안 나와서 현금만으로 계산했어요" if a.income <= 0 else
                            f"지금 갚는 대출이 연소득의 {R['dsr_limit_bank'] * 100:g}%를 넘어서(DSR) 새 대출이 안 나와요. 현금만으로 계산했어요")
-    if out["max_price"] == 0:
+    if out["max_price"] == 0 and "sale" in out and out["sale"]["net_from_sale"] + out["sale"]["other_cash"] < 0:
+        out["note"] = "집을 팔아도 남은 대출·보증금을 다 못 갚아서 새 집에 쓸 현금이 없어요(sale.note 참고). 그래서 살 수 있는 집이 없어요"
+    elif out["max_price"] == 0:
         out["note"] = "현금이 없거나 너무 적으면 취득세·중개보수(집값의 약 1~2%)와 대출 안 되는 부분을 낼 돈이 없어 살 수 있는 집이 없어요"
     elif out["max_price"] < TINY["--price"]:   # --cash 100이면 「300만원 집」이 답으로 나와 숫자만 보면 말이 안 된다
         out["note"] = (f"현금이 적어서 살 수 있는 최대 가격이 {out['max_price']:,}만원뿐이에요. 대출이 안 되는 부분과 "
