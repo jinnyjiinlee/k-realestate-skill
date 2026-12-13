@@ -48,7 +48,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 설치를 맡은 Claude Code는 이 순서대로 해요. 사람이 직접 해도 똑같아요. 윈도우는 `python3`를 `python`으로, bash 명령 대신 함께 적힌 PowerShell 명령을 써요.
 
-1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
+1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 「Python was not found」가 나오거나 Microsoft Store가 열리면 없는 거예요. 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
 2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요(없으면 3번으로). 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -ld`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「지금 스킬 폴더가 받은 원본과 달라요. 새 버전으로 바꾸면 고친 내용이 덮여요. 바꿀까요?」라고 물어요. 홈 폴더에 `k-realestate-skill`이 없어 견줄 원본이 없을 때도 어디서 온 폴더인지 모르니 같은 질문을 해요. 「아니」면 받지 않고 4번(키 확인)부터 해요
 3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요. `git pull`이 아래 ZIP 경우 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 그대로 전해요
 
@@ -69,7 +69,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
    mkdir -p ~/.config/k-realestate && pbpaste > ~/.config/k-realestate/data_go_kr.key && chmod 600 ~/.config/k-realestate/data_go_kr.key
    ```
 
-5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요. 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
+5. `python3 ~/.claude/skills/k-realestate/scripts/doctor.py`를 돌려요(윈도우 PowerShell은 파이썬에 넘기는 `~`를 홈 폴더로 바꿔 주지 않으니 `python "$HOME\.claude\skills\k-realestate\scripts\doctor.py"`). 키 모양(너무 짧음·빈칸·한글, 클립보드에 다른 게 들어간 경우)과 스킬 폴더가 한 겹 더 들어갔는지도 여기서 잡혀요. 「안 됨」 줄이 있으면 그 안내를 전해요
 6. 마지막 줄이 「다 됐어요」면 「Claude Code를 새로 열고 "집 사고 싶어"라고 말해 보세요」라고 전하고 끝내요. API 줄의 「활용신청이 안 됐거나 승인 대기 중이에요」만 남았으면 그 줄의 API 이름을 짚어 「이 API도 활용신청하셨나요?」라고 물어요. 신청했다면 서버 반영(1~2시간)을 기다리는 중이니 「설치는 끝났어요. 1~2시간 뒤 "키 넣었는데 안 돼"라고 말하면 다시 점검해요」라고 전하고 끝내요. 빠뜨렸다면 그 API만 신청하게 하고 같은 말로 끝내요
 
 </details>
@@ -194,7 +194,7 @@ Claude Code에서 쓰는 스킬이에요. Claude Code가 아직 없으면 [claud
 python3 --version     # Python 3.9 이상이면 돼요
 ```
 
-맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」를 누르고 끝난 뒤 다시 치면 돼요. 윈도우는 [python.org](https://www.python.org/downloads/)에서 설치하고(설치 첫 화면에서 「Add python.exe to PATH」 체크), `python3` 대신 `python`으로 쳐요.
+맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」를 누르고 끝난 뒤 다시 치면 돼요. 윈도우는 [python.org](https://www.python.org/downloads/)에서 설치하고(설치 첫 화면에서 「Add python.exe to PATH」 체크), `python3` 대신 `python`으로 쳐요. `python`을 쳤는데 Microsoft Store가 열리거나 「Python was not found」가 나오면 아직 설치가 안 된 거예요.
 
 ### 1. 스킬 폴더에 넣기
 
@@ -330,7 +330,7 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 | 이런 말이 나오면 | 이렇게 하세요 |
 |---|---|
 | 무엇이 문제인지 모르겠어요 | `python3 doctor.py`를 돌려 「안 됨」 줄의 안내를 따라 하세요. 키 파일의 따옴표·빈칸·여러 줄도 잡아 줘요 |
-| `command not found: python3` 또는 `SyntaxError` | 파이썬이 없거나 3.9보다 오래됐어요. `python3 --version`으로 확인하고 설치 맨 위 안내대로 새로 설치하세요 |
+| `command not found: python3`·`SyntaxError`·「Python was not found」(윈도우, Microsoft Store가 열림) | 파이썬이 없거나 3.9보다 오래됐어요. `python3 --version`으로 확인하고 설치 맨 위 안내대로 새로 설치하세요 |
 | `인증키가 없어요`·`있는데 비어 있어요` | 2단계 4번의 키 파일이 없거나 빈 파일이에요. 경로(`~/.config/k-realestate/data_go_kr.key`)와 파일 이름을 확인하세요 |
 | `인증키 파일(…)을 읽을 수 없어요`·`글자로 읽지 못했어요`·`파일이 아니라 폴더예요`·`한글이나 특수문자가 섞여 있어요` | 키 파일이 깨졌거나 권한이 막혔어요. 파일을 지우고 2단계 4번 명령으로 다시 저장하세요(윈도우 메모장의 「유니코드」 저장도 읽어요) |
 | `인증키를 받아주지 않았어요`·`승인 대기 중이에요`(doctor) | 메시지에 적힌 API를 data.go.kr에서 활용신청했는지 확인하세요. 신청 직후 1~2시간은 승인이 서버에 반영되지 않아 이렇게 나올 수 있어요 |
@@ -356,7 +356,7 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 
 ### 업데이트
 
-처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥, 위 안내대로 했다면 홈 폴더)에서 쳐요. Claude Code에게 「k-realestate 스킬 업데이트해 줘」라고 해도 돼요(스킬 안 `rules/setup.md`에 같은 순서가 있어요). 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 첫 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고 아래 두 줄만 치면 돼요.
+처음 `git clone`한 폴더(`k-realestate-skill`)가 있는 곳(그 폴더 바깥, 위 안내대로 했다면 홈 폴더)에서 쳐요. Claude Code에게 「k-realestate 스킬 업데이트해 줘」라고 해도 돼요(스킬 안 `rules/setup.md`에 같은 순서가 있어요). 옛 파일이 남지 않게 스킬 폴더를 지우고 새로 넣어요. ZIP으로 받았다면 `git -C … pull` 줄 대신 ZIP을 다시 받아 같은 이름(`k-realestate-skill`)으로 풀고([ZIP으로 받기](#1-스킬-폴더에-넣기) 첫 줄), 아래 `rm`·`cp` 두 줄만 치면 돼요.
 
 ```bash
 cd ~

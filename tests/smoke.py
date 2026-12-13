@@ -2547,5 +2547,11 @@ check("R183 토허 지정기간 괄호 안에 문장 없음(줄마다 한 문장
       and _ln183[2].startswith("지정기간:") and "2027-12-31까지예요." in _ln183[2] and "확인하세요), " not in _lp183)
 check("R183 최고 거래·전세 금액 한 덩어리", '최고 거래 <span class="nw">' in _h123 and '전세 <span class="nw">' in _h123)
 
+# R184 README·설치: 윈도우 doctor 경로($HOME, ~ 안 풀림)·Microsoft Store 가짜 python·ZIP 업데이트 안내가 어느 줄 대신인지
+_rd184 = (_repo / "README.md").read_text(encoding="utf-8")
+check("R184 윈도우 doctor $HOME 경로", 'python "$HOME\\.claude\\skills\\k-realestate\\scripts\\doctor.py"' in _rd184)
+check("R184 윈도우 Microsoft Store python 안내", _rd184.count("Python was not found") >= 3)
+check("R184 ZIP 업데이트 「첫 줄 대신」 모호 문구 없음", "첫 줄 대신" not in _rd184 and "`git -C … pull` 줄 대신" in _rd184)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
