@@ -59,7 +59,7 @@ description: K-부동산 매매 스킬. 한국에서 집(아파트)을 사려는
    - `error`+`did_you_mean`이면 그 이름 거래가 없다는 뜻. 비슷한 이름을 번호 보기로 물어 다시 돌린다(임의로 고르지 않는다)
    - 여러 단지(1~4단지)는 합산. `included_names` 보여주기 / `price.thin`이면 「거래가 적어 시세가 흔들린다」 / 직거래는 `direct_count_12m`로 따로
    - `rebuild.flag`가 있으면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하라고 안내
-4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률, 비어 있으면 아직 접수 전
+4. **근처 청약**: `python3 subscription.py "<시군구 이름 일부>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달), 비어 있으면 아직 접수 전
 5. **판단 원칙 대입**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 답: 몇 년 살지, 자금 여유)에 맞는 쪽을 고르고 이유를 말한다
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 크롬으로 띄우기. 형식 `templates/spec_example.json`

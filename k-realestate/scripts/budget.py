@@ -21,10 +21,16 @@ def resolve_region(q):
         if q not in sgg: raise SystemExit(f"시군구 코드 '{q}'를 못 찾았어요. 지역 이름(예: 마포구)으로 넣어도 돼요")
         return q, sgg[q]
     try: hits = resolve_sgg(q)
-    except AmbiguousRegion as e: exit_ambiguous(e)
+    except AmbiguousRegion as e:
+        if not e.cands or len({(is_regulated(c), is_capital(c)) for c, _ in e.cands}) > 1: exit_ambiguous(e)
+        hits = e.cands   # '서울'·'부산'·'인천 서구'처럼 여러 구여도 대출 규칙이 같으면 그대로 계산
     if len({(is_regulated(c), is_capital(c)) for c, _ in hits}) > 1:
         exit_candidates(f"'{q}' 안에서 구마다 대출 규제가 달라요. 구를 하나 골라 주세요", hits)
-    return hits[0]
+    if len(hits) == 1: return hits[0]
+    first = {n.split()[0] for _, n in hits}
+    head = first.pop() if len(first) == 1 else q
+    if len(hits) <= 3: return hits[0][0], head + " " + "·".join(n.split()[-1] for _, n in hits)
+    return hits[0][0], f"{head} ({len(hits)}곳, 대출 규칙 같음)"
 
 def monthly_payment(principal, rate_pct, years):
     r, n = rate_pct / 100 / 12, years * 12
@@ -42,21 +48,22 @@ def acq_tax_rate(price):
     return 0.01 if eok <= 6 else 0.03 if eok > 9 else (eok * 2 / 3 - 3) / 100
 
 def acq_detail(price, area_over_85=False, first=False):
-    """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등 0.7% 항목별(만원).
+    """취득세·지방교육세(+농특세)·생애최초 감면·중개보수 등(0.7%와 중개보수 상한 중 큰 값) 항목별(만원).
     누적값을 반올림해 차이로 나누므로 항목을 더하면 합계(=acq_cost)와 정확히 맞는다"""
     base = acq_tax_rate(price)
     acq, edu = price * base, price * base * 0.1
     agri = price * 0.002 if area_over_85 else 0
     tax = acq + edu + agri
     relief = min(tax, R["acq_tax_first_home_relief_cap"]) if (first and price <= 120000) else 0
-    steps = [acq, acq + edu, tax, tax - relief, tax - relief + price * 0.007]
+    misc = max(price * 0.007, brokerage_fee(price))   # 15억 이상은 중개보수 상한(0.7%+부가세)만으로 0.7%를 넘는다
+    steps = [acq, acq + edu, tax, tax - relief, tax - relief + misc]
     r = [round(x) for x in steps]
     return {"취득세율_pct": round(base * 100, 2), "취득세": r[0], "지방교육세": r[1] - r[0],
             "농어촌특별세": r[2] - r[1], "생애최초_감면": r[3] - r[2], "세금_합계": r[3],
             "중개보수_법무_등": r[4] - r[3], "합계": r[4]}
 
 def acq_cost(price, area_over_85=False, first=False):
-    """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등 0.7% 합계(만원)"""
+    """취득세+지방교육세(+농특세) 근사치 + 중개보수·법무 등(0.7% 또는 중개보수 상한) 합계(만원)"""
     return acq_detail(price, area_over_85, first)["합계"]
 
 def brokerage_fee(price):
@@ -97,8 +104,9 @@ def loan_limit(price, a):
     return round(limits[binding]), binding, {k: round(v) for k, v in limits.items()}, reg
 
 def max_price(a):
-    lo, hi = 0, 500000
-    for _ in range(40):
+    lo = 0
+    hi = a.cash + max_principal_by_dsr(a.income, a.debt_yearly, a.rate, a.years) + 1   # 대출은 DSR 한도를 넘지 못한다
+    for _ in range(60):
         mid = (lo + hi) / 2
         loan = loan_limit(mid, a)[0]
         (lo, hi) = (mid, hi) if a.cash + loan >= mid + acq_cost(mid, first=a.first) else (lo, mid)

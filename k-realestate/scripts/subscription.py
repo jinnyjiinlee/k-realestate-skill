@@ -1,6 +1,6 @@
 """근처 청약: 최근·예정 분양(청약홈) + 1순위 경쟁률. usage: python3 subscription.py "성남" [--months 6]
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 최근 공고부터 10곳까지 경쟁률을 붙인다.
-competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률. 아직 접수 전이면 비어 있다."""
+competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷공급, 1 미만이면 미달). 아직 접수 전이면 비어 있다."""
 import sys, json, datetime, re
 from common import call_json, int_opt
 
@@ -35,15 +35,20 @@ def notices(region_word, months=6):
              "rank1": r.get("GNRL_RNK1_CRSPAREA_RCPTDE"), "households": r.get("TOT_SUPLY_HSHLDCO"),
              "move_in": r.get("MVN_PREARNGE_YM"), "no": r["PBLANC_NO"], "url": r.get("PBLANC_URL")} for r in rows]
 
-def competition(pblanc_no):
-    best = {}
-    for r in _all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1):
-        if str(r.get("SUBSCRPT_RANK_CODE")) != "1": continue
-        rate = str(r.get("CMPET_RATE", "")).replace("(", "").replace(")", "").replace("△", "-")
-        try: v = float(rate)
+def rank1_rates(rows):
+    """주택형별 해당지역 1순위 경쟁률 = 신청 ÷ 공급(1 미만이면 미달). 청약홈 CMPET_RATE의 '(△478)'은
+    경쟁률이 아니라 미달 세대수라서 쓰지 않고, 기타지역 줄(해당지역에서 남은 물량 기준)도 섞지 않는다."""
+    req, sup = {}, {}
+    for r in rows:
+        if str(r.get("SUBSCRPT_RANK_CODE")) != "1" or str(r.get("RESIDE_SECD", "01")).strip() != "01": continue
+        try: q, s = float(str(r.get("REQ_CNT", "")).replace(",", "")), float(r.get("SUPLY_HSHLDCO") or 0)
         except ValueError: continue
-        t = house_type(r["HOUSE_TY"]); best[t] = max(best.get(t, v), v)
-    return best
+        t = house_type(r["HOUSE_TY"])
+        req[t] = req.get(t, 0) + q; sup[t] = max(sup.get(t, 0), s)
+    return {t: round(req[t] / sup[t], 2) for t in req if sup[t] > 0}
+
+def competition(pblanc_no):
+    return rank1_rates(_all(CMPET, {"cond[PBLANC_NO::EQ]": pblanc_no}, 1))
 
 if __name__ == "__main__":
     argv = sys.argv[1:]

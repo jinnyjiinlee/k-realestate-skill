@@ -250,5 +250,20 @@ check("R10 SKILL 월 상환→연 환산", "× 12" in skill)
 check("R10 SKILL 트리거 실사용 표현", all(w in skill.split("---")[1] for w in ("내 집 마련", "대출 얼마", "지금 사도", "청약")))
 check("R10 SKILL 해요체 면책", "투자 권유가 아닙니다" not in skill)
 
+# R11 스크립트 정확성
+check("R11 최대가 50억 상한 없음", budget.max_price(ns(cash=2000000, income=50000, region="11680")) > 1000000)
+check("R11 서울 전체는 규칙 같아 계산", budget.resolve_region("서울")[0][:2] == "11" and "25곳" in budget.resolve_region("서울")[1])
+check("R11 인천 서구 개편 두 구 계산", budget.resolve_region("인천 서구")[1] == "인천광역시 서해구·검단구")
+with contextlib.redirect_stdout(io.StringIO()):
+    check("R11 경기는 규칙 달라 후보", exits(budget.resolve_region, "경기"))
+check("R11 중개보수 상한 반영(25억)", budget.acq_detail(250000)["중개보수_법무_등"] == budget.brokerage_fee(250000) == 1925)
+check("R11 9억 이하는 0.7% 그대로", budget.acq_detail(90000)["중개보수_법무_등"] == 630)
+from subscription import rank1_rates
+_rows = [{"HOUSE_TY": "084.3558 ", "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": 642, "REQ_CNT": "164", "CMPET_RATE": "(△478)"},
+         {"HOUSE_TY": "084.3558 ", "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "02", "SUPLY_HSHLDCO": 642, "REQ_CNT": "10", "CMPET_RATE": "(△468)"},
+         {"HOUSE_TY": "059.9445A", "SUBSCRPT_RANK_CODE": 1, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": 37, "REQ_CNT": "47", "CMPET_RATE": "1.27"},
+         {"HOUSE_TY": "059.9445A", "SUBSCRPT_RANK_CODE": 2, "RESIDE_SECD": "01", "SUPLY_HSHLDCO": 37, "REQ_CNT": "19", "CMPET_RATE": "-"}]
+check("R11 청약 미달은 음수 아닌 0.26", rank1_rates(_rows) == {"84": 0.26, "59A": 1.27})
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
