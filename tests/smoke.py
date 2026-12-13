@@ -2513,5 +2513,12 @@ for _args, _want in ((("rates.py", "--fx", "원", "--amount", "3"), "원화는 �
 check("R178 SKILL 트리거 특약·중복 청약 경쟁률 뺌", "특약 뭐 넣어" in _desc and '"청약 경쟁률"' not in _desc and "청약 경쟁률" in _desc)
 check("R178 영어 답장엔 만 원 대신 ₩M·₩B", "영어 답장엔 「만 원」을 쓰지 않고 ₩M·₩B로" in _sit177)
 
+# R180 대출·세금 규칙 최신성: README 대출 기준표 숫자 = loan_rules(LTV·생애최초 감면·위험가중치 대출 4억)
+_R = budget.R
+check("R180 README LTV = loan_rules", f"규제지역 {round(_R['ltv']['regulated']*100)}% · 비규제 {round(_R['ltv']['non_regulated']*100)}%" in _readme)
+check("R180 README 생애최초 감면 = loan_rules", f"{_R['acq_tax_first_home_relief_price_max']//10000}억 이하 집이면 {_R['acq_tax_first_home_relief_cap']}만 원까지 감면" in _readme)
+check("R180 README 위험가중치 대출 기준 = loan_rules", f"{_R['risk_weight_loan_over']//10000}억 넘게 빌리고" in _readme)
+check("R180 README 스트레스 가산 = loan_rules", f"+{_R['stress_add_pct']['capital_or_regulated']:.1f}%p · 그 외 +{_R['stress_add_pct']['other']}%p" in _readme)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
