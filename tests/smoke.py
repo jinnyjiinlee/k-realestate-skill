@@ -197,6 +197,12 @@ check("용어 LTV 생애최초 = loan_rules", f"70%, 그 밖의 지방 {round(bu
 check("용어 취득세 예시 = 계산", round(100000 * 0.03 * 1.1) == 3300 and "3,300만 원" in _gt)
 check("용어 형식(한 줄 있음)", all(("- 한 줄:" in b or b.count("\n- ") >= 2) for b in _gt.split("\n**")[1:]))
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
+# R17 용어·원칙: 급매 기준 = watch.py, 대출 전입·처분 조건이 세 문서에 같이 있음, 틀렸던 토허 문장 재발 방지
+import watch as _wt
+check("용어 급매 기준 = watch.CHEAP", f"{round((1 - _wt.CHEAP) * 100)}% 이상 싸게" in _gt)
+check("전입·처분 6개월 세 문서", all("6개월 안" in s for s in (_gt, _pr, _ct)))
+check("토허 일시적 2주택 과장 문장 없음", "일시적 2주택이 막혀" not in _pr)
+check("용어 이상한 머리말 없음", "생기는 일 대신" not in _gt)
 
 # R8 코드 품질: 공통 도우미가 한 곳에서 같은 규칙을 쓰는지
 import ast as _ast, rt as _rt, analyze as _an, find as _fd
