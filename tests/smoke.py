@@ -213,11 +213,11 @@ check("빈 지역 이름 안내", "비어 있어요" in str(AmbiguousRegion("", 
 for _args, _want in [(("analyze.py", "마포구", "래미안", "--months", "abc"), "1~120"),
                      (("analyze.py", "마포구", "래미안", "--dong"), "동 이름"),
                      (("subscription.py", "성남", "--months"), "1~36"),
-                     (("rt.py", "아틀란티스", "래미안"), "못 찾았어요"),
                      (("find.py", "--max", "0", "--areas", "마포구"), "--max"),
                      (("find.py", "--max", "90000", "--areas", ","), "--areas"),
                      (("find.py", "--max", "90000", "--areas", "마포구", "--size", "-3"), "--size")]:
     _r = _run(*_args); check(f"입력 오류 한 줄: {' '.join(_args)}", _r.returncode != 0 and _want in _r.stderr and "Traceback" not in _r.stderr)
+_r = _run("rt.py", "아틀란티스", "래미안"); check("입력 오류 한 줄: rt.py 아틀란티스 래미안", _r.returncode == 2 and "못 찾았어요" in _r.stdout and "Traceback" not in _r.stderr)
 with _tf.TemporaryDirectory() as _d:
     _s = pathlib.Path(_d) / "s.json"; _s.write_text("{}")
     _r = _run("report.py", str(_s), str(pathlib.Path(_d) / "o.html")); check("report 빈 spec → 빠진 항목", "빠졌어요" in _r.stderr and "Traceback" not in _r.stderr)
@@ -1987,5 +1987,15 @@ _t137 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
 check("R137 용어 DTI·중개대상물 확인·설명서·면적", "**DTI (총부채상환비율)**" in _g137 and "**중개대상물 확인·설명서**" in _g137 and "계약면적:" in _g137 and "공급면적:" in _g137)
 check("R137 특공 출산 추가·일시적2주택 기산", "2024-06-19 이후 아이를 낳은" in _g137 and "잔금일과 등기 접수일 중 빠른 날" in _g137 and "기존 집 잔금일로 센다" not in _g137)
 check("R137 타임라인 확인·설명서", "중개대상물 확인·설명서" in _t137)
+# R138 에러·예외 처리
+rows = [{"aptNm": f"마포래미안푸르지오{i}단지", "umdNm": "아현동"} for i in (1, 2, 3, 4)] + [{"aptNm": "마포푸르지오더센트럴", "umdNm": "아현동"}]
+_c138 = [(r["aptNm"], 1) for r in rows]
+check("R138 이름 가운데 일부(래미안푸르지오)도 1~4단지 합산", len(pick_names(rows, "래미안푸르지오", _c138[:4])) == 4)
+from analyze import merged_label as _ml
+check("R138 합산 이름은 실제 공통 이름", _ml([r["aptNm"] for r in rows[:4]], "푸르지오") == "마포래미안푸르지오"
+      and _ml(["목동신시가지7", "목동신시가지7단지"], "목동7") == "목동신시가지7" and _ml(["가", "나"], "래미안") == "래미안")
+from subscription import empty_note as _en
+check("R138 청약 0건: 모르는 이름은 「공고 없음」 단정 X", "시·군·구를 못 찾았고" in _en("위례", 6) and "'강남구'로 넓혀" in _en("강남구 역삼동", 6))
+_r = _run("rt.py", "구", "래미안", "3"); check("R138 rt.py 단지 훑기도 지역 모호 → 후보(첫 곳 몰래 X)", _r.returncode == 2 and "구로구" in _r.stdout)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

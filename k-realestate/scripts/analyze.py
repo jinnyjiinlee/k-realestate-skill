@@ -195,10 +195,19 @@ def pick_names(trades, q, cands):
     base = hit[0]
     dongs_of = lambda name: {dong_name(r) for r in trades if apt_name(r) == name}
     dong = dongs_of(base)
-    stem = qn if name_key(base).startswith(qn) else name_key(base)
+    bk = name_key(base)   # 줄기 = base에서 물은 말이 끝나는 데까지('래미안푸르지오' → '마포래미안푸르지오', 1~4단지를 같이 본다)
+    stem = bk[:bk.index(qn) + len(qn)] if qn in bk else bk
     same = [c for c in hit if name_key(c).startswith(stem) and SUFFIX.match(name_key(c)[len(stem):])
             and dongs_of(c) & dong]
     return [base] + [c for c in same if c != base]
+
+def merged_label(names, apt_q):
+    """합쳐 본 단지들의 공통 이름('마포래미안푸르지오1단지'·'…4단지' → '마포래미안푸르지오'). 물은 말이 '푸르지오'·'레미안…'처럼
+    일부·오타여도 실제 이름으로 적는다. 공통 부분이 물은 말보다 짧으면 물은 말 그대로."""
+    first, last = min(names), max(names)   # 정렬했을 때 처음·끝의 공통 앞부분 = 모두의 공통 앞부분
+    n = next((i for i, (a, b) in enumerate(zip(first, last)) if a != b), min(len(first), len(last)))
+    common = first[:n].rstrip("( ")
+    return common if len(name_key(common)) >= len(name_key(apt_q)) else apt_q
 
 def pick_dong(rows, want=None):
     """같은 이름 단지가 여러 동에 있을 때 쓸 동 → (동, {동: 거래수}). want가 없으면 거래 많은 동."""
@@ -293,7 +302,7 @@ def area_notes(want_area, area, areas):
 def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months):
     """좁힌 거래로 진단 결과(dict)를 만든다: 평형 고르기 → 시세·월별·거래량·구 흐름·전세·재건축."""
     build_year = mine[0].get("buildYear")
-    apt = names[0] if len(names) == 1 else f"{apt_q} ({len(names)}개 단지 합산)"
+    apt = names[0] if len(names) == 1 else f"{merged_label(names, apt_q)} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
     area_note, area_auto_note = area_notes(want_area, area, areas)

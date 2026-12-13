@@ -317,10 +317,12 @@ if __name__ == "__main__":
     n = sys.argv[3] if len(sys.argv) > 3 else "36"
     if not n.isdigit() or not 1 <= int(n) <= 120: raise SystemExit("개월 수는 1~120 사이 숫자로 넣어 주세요. 예: python3 rt.py 마포 래미안 24")
     n = int(n)
-    cands = find_sgg(area) if area.strip() else []
-    if not cands: raise SystemExit(str(AmbiguousRegion(area, [])))
-    print("지역 후보:", cands[:8])
-    code = cands[0][0]
+    try: cands = resolve_sgg(area)   # 여러 곳이 섞이면(구 → 구로구·구리시…) 아무 데나 고르지 않고 후보를 보여준다
+    except AmbiguousRegion as e: exit_ambiguous(e)
+    code, name = cands[0]
+    if len(cands) > 1:
+        print(f"참고: '{area}'에는 구가 {len(cands)}개라 {name}만 훑어봐요. 다른 구는 구 이름까지 넣어 주세요(예: {area} {cands[1][1].split()[-1]})")
     rows = collect("trade", code, n)
-    print(f"{cands[0][1]} 최근 {n}개월 매매 {len(rows)}건")
-    print("단지 후보:", match_complex(rows, apt)[:5])
+    print(f"{name}({code}) 최근 {n}개월 매매 {len(rows)}건")
+    found = match_complex(rows, apt)[:5]
+    print("단지 후보: " + (", ".join(f"{x} {c}건" if c else x for x, c in found) if found else f"'{apt}'와 비슷한 이름이 없어요"))

@@ -144,6 +144,12 @@ def empty_note(word, months):
     """공고 0건일 때 한 줄. 지역 이름 오타면 결과 0건 대신 짐작을 같이."""
     guess = suggest_sgg(word.split()[-1]) if not find_sgg(word) else []
     if guess: return f"'{word}' 지역 이름을 못 찾았어요. 혹시 {', '.join(guess)}인가요?"
+    if not find_sgg(word):   # 위례·광교처럼 신도시·동 이름은 공고 주소에 안 들어갈 수 있다: 「공고 없음」으로 단정하지 않는다
+        toks = word.split()
+        if len(toks) > 1 and find_sgg(toks[0]):
+            return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 동 이름을 빼고 '{toks[0]}'로 넓혀 보세요"
+        return (f"'{word}' 이름으로는 시·군·구를 못 찾았고, 이 이름이 들어간 공고 주소도 최근 {months}개월에 없어요. "
+                "신도시·동 이름은 공고 주소에 안 들어갈 수 있으니 시·구 이름(예: 성남, 하남, 송파구)으로 다시 넣어 주세요")
     return f"최근 {months}개월 '{word}' 주소의 아파트 분양 공고가 없어요. 시·도 이름처럼 더 넓게 넣어 보세요"
 
 def main(argv):
