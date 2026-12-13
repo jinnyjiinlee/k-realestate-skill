@@ -187,8 +187,8 @@ def candidate(c, rng=None):
   <div class="nums">
     <div><span>{"마지막 시세" if idle_months(a.get("monthly")) >= STALE_MONTHS else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
-    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 {eok(p.get("peak"))} <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
-    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 {eok(j["jeonse_median"])} · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
+    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 <span class="nw">{eok(p.get("peak"))}</span> <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
+    <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 <span class="nw">{eok(j["jeonse_median"])}</span> · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
   {spark(a.get("monthly") or [], rng=rng, jeonse=j.get("monthly"), jtrend=j.get("trend"))}

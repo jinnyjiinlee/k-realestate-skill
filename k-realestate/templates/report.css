@@ -45,11 +45,14 @@ footer{border-top:1px solid var(--line);padding-top:20px;font-size:12.5px;color:
   .spark .axis{flex-wrap:wrap}.spark .axis span:nth-child(2):not(:last-child){order:3;flex-basis:100%;text-align:left}
   .plain li b{display:block;margin:0}
 }
-@media print{@page{margin:12mm}main{padding:0}.cand{break-before:page}
+@media print{@page{size:A4;margin:10mm 12mm}main{padding:0}.cand{break-before:page}
   /* 통째로 다음 쪽으로 넘기면 앞 쪽이 반쯤 비어요. 작은 덩어리(숫자칸·그래프·표 줄·원칙 한 줄)만 안 쪼개요 */
   .cand .nums{grid-template-columns:repeat(5,1fr)}.nums div{padding:10px 12px}.nums b{font-size:18px}
-  section{padding:18px 0}h3{margin:14px 0 6px}.lead{margin:6px 0 12px}.spark{margin-top:14px}
-  .spark svg{height:100px}.spark .jstrip svg{height:40px}.checks li{padding:6px 0}td{padding:4px 4px}table{margin-top:12px}
+  /* 첫 쪽(결론·비교·예산·토허 안내)이 한 쪽에 들어가게. 안 들어가면 토허 안내만 2쪽에 혼자 남아요 */
+  h1{font-size:26px;margin:2px 0 14px}.pick{font-size:20px;margin:4px 0 8px}.rec ol{font-size:15px;line-height:1.6}.cmp{line-height:1.45;margin-top:14px}.cmp th{padding:4px}
+  .bnotes{margin-top:8px;font-size:12px;line-height:1.45}.bnotes li{grid-template-columns:76px 1fr}.bnotes li{padding:5px 0}.bnotes .ln+.ln{margin-top:2px}.nums em{line-height:1.4}
+  section{padding:14px 0}h3{margin:14px 0 6px}table{line-height:1.45}.lead{margin:6px 0 12px}.spark{margin-top:14px}
+  .spark svg{height:100px}.spark .jstrip svg{height:40px}.checks li{padding:6px 0}td{padding:3px 4px}table{margin-top:12px}
   .checks li,.spark,tr,.nums,.cmp,.bnotes li,.todo li,.plain li{break-inside:avoid}
   h2,h3,caption,.cand header,.lead{break-after:avoid}}
 .cmp{margin-top:22px;table-layout:fixed;font-size:14.5px}.cmp th{font-size:13.5px;text-align:right;padding:6px 4px;border-bottom:1.5px solid var(--ink);line-height:1.4;vertical-align:bottom}.cmp th:first-child{width:30%}

@@ -2538,5 +2538,14 @@ check("R182 SKILL 두 단지 비교 → situations", "두 단지 비교(「A vs 
 check("R182 동네뿐이면 스스로 골라 견주지 않기", "동네 대표로 견주지 않는다" in _si182 and "「다른 곳」" in _si182.split("## 두 단지 비교(")[1].split("## ")[0])
 check("R182 작업 알림 예시 「확인을 마쳤고」", "「확인을 마쳤고 정리해 드려요」" in _sk182)
 
+# R183 리포트 인쇄: A4 지정(Letter면 토허 안내만 2쪽에 혼자), 토허 지정기간 괄호 안 문장 X, 칸 금액 안 끊김
+_css183 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+_lp183 = budget.R["land_permit_note"]
+_ln183 = _rp123.sentences(_lp183)
+check("R183 인쇄 용지 A4", "size:A4" in _css183)
+check("R183 토허 지정기간 괄호 안에 문장 없음(줄마다 한 문장)", len(_ln183) >= 5 and all(t.count("(") == t.count(")") and ". " not in "".join(t.split("(")[1:]) for t in _ln183[2:])
+      and _ln183[2].startswith("지정기간:") and "2027-12-31까지예요." in _ln183[2] and "확인하세요), " not in _lp183)
+check("R183 최고 거래·전세 금액 한 덩어리", '최고 거래 <span class="nw">' in _h123 and '전세 <span class="nw">' in _h123)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
