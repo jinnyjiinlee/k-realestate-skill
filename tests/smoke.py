@@ -160,6 +160,12 @@ check("README 원칙 수", f"원칙 {len(_re.findall(r'^[*][*][0-9]+[.] ', _pr, 
       and f"쟁점 {len(_re.findall(r'^[*][*][A-Z][.] ', _pr, _re.M))}개" in _readme)
 check("README 스크립트 존재", all((_scripts / f).exists() for f in set(_re.findall(r"python3 (\w+\.py)", _readme))))
 check("README 이미지 추적", not any(l.strip() and l.strip() in _readme for l in (_repo / ".gitignore").read_text().splitlines() if "/" in l and "." in l.split("/")[-1]))
+# R232 Claude Code에게 맡기는 설치: 사람용 짧은 판 말고 1~6번 순서를 따르라는 줄·원문 주소·키 저장은 「키 복사했어」 뒤에만
+_q232 = _readme.split("## 이런 분께")[0]
+check("R232 README Claude Code는 1~6번 순서·원문 주소", "설치를 맡은 Claude Code에게" in _q232 and "1~6번을 그대로" in _q232
+      and "raw.githubusercontent.com/jinnyjiinlee/k-realestate-skill/main/README.md" in _q232
+      and _q232.index("설치를 맡은 Claude Code에게") < _q232.index("### 직접 설치하기"))
+check("R232 README 키 저장은 「키 복사했어」 뒤에만", "「키 복사했어」라고 한 뒤에만" in _q232)
 import common as _cm
 check("키 오류 API 이름", "아파트 매매 실거래가 상세 자료" in _cm.key_error("https://x/RTMSDataSvcAptTradeDev/get"))
 def _deny(*a, **k): raise _ue.HTTPError("u", 403, "Forbidden", {}, None)
