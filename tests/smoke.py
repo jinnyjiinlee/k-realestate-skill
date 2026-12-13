@@ -177,7 +177,7 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "remove", "현대", "34평", home=_h)
     check("R57 remove CLI 평형만·기준 정리", "현대 84.9㎡" in _r.stdout and _j.loads((_s / "watch_state.json").read_text()) == {"성남시 분당구|현대|59.8": ["b"]}
           and "59.8" in _run("watch.py", "list", home=_h).stdout)
-check("R57 문서에 remove 평형", "remove <단지> [전용㎡]" in (_root / "SKILL.md").read_text(encoding="utf-8") and "remove <단지명> [전용㎡]" in _readme)
+check("R57 문서에 remove 평형", "remove <단지> [전용㎡]" in (_root / "rules" / "situations.md").read_text(encoding="utf-8") and "remove <단지명> [전용㎡]" in _readme)
 
 # R6 에러·예외: 트레이스백 대신 한 줄 안내
 _q22 = '{"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"errMsg":"SERVICE ERROR","returnAuthMsg":"LIMITED_NUMBER_OF_SERVICE_REQUESTS_EXCEEDS_ERROR","returnReasonCode":"22"}}}'
@@ -819,7 +819,7 @@ with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "--help", home=_h); check("R45 사용법에 summary", "summary" in _r.stdout)
 _rd45 = (_repo / "README.md").read_text(encoding="utf-8")
 check("R45 README summary·예약 실행", "watch.py summary" in _rd45 and "crontab -e" in _rd45 and "data_go_kr.key" in _rd45)
-check("R45 SKILL summary 안내", "watch.py summary" in (_root / "SKILL.md").read_text(encoding="utf-8"))
+check("R45 감시 summary 안내", "watch.py summary" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
 
 # R69 새 기능: watch summary에 전세 최근가·전세가율(analyze jeonse_block과 같은 기준), 전월세 못 받으면 전세만 빠짐
@@ -841,15 +841,15 @@ try:
 finally: _wt.collect = _oc69
 check("R69 jeonse_of 순수 전세·같은 동·단지 번호", _jj["jeonse_median"] == 52000 and _jj["n"] == 2 and _jj["ratio_pct"] == 52.0)
 check("R69 jeonse_of 전월세 못 받으면 None", _jd is None and _wt.jeonse_of("11440", _sale69, _sale69, 0) is None)
-check("R69 README·SKILL에 summary 전세가율", "전세가율(최근 6개월" in (_repo / "README.md").read_text(encoding="utf-8")
-      and "마지막 거래·전세가율 한 줄" in (_root / "SKILL.md").read_text(encoding="utf-8"))
+check("R69 README·situations에 summary 전세가율", "전세가율(최근 6개월" in (_repo / "README.md").read_text(encoding="utf-8")
+      and "마지막 거래·전세가율 한 줄" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
 
 
 # R46: SKILL.md 다듬기 - 필요 현금 규칙 situations로, 예약 실행 모순 제거, as_of 점검을 흐름 맨 앞, 트리거
 _sit46 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R46 필요 현금 상황은 situations에", "## 필요한 현금" in _sit46 and "region.regulated" in _sit46 and "(예: 노원구로 계산)" not in skill)
-check("R46 감시 예약은 사용자가 직접(모순 없음)", "예약 실행" not in skill and "crontab" in skill)
+check("R46 감시 예약은 사용자가 직접(모순 없음)", "예약 실행" not in skill and "crontab" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 check("R46 as_of 점검이 흐름 맨 앞", "`as_of`가 30일" in skill.split("## 흐름")[1].split("1. **예산**")[0])
 check("R46 트리거 추천·동네·전세가율·감시 요약", all(w in skill.split("---")[1] for w in ("아파트 추천", "어느 동네", "전세가율", "관심 단지 요즘")))
 check("R46 SKILL 본문 18KB 이하", len(skill.encode("utf-8")) <= 18000)
@@ -1302,5 +1302,13 @@ _r = _run("score.py", "--birth", "1990-05", "--dependents", "1", "--account-sinc
 check("R81 score 미래 날짜 거절", _r.returncode == 2 and "뒤 날짜예요" in _r.stderr)
 check("R81 SKILL·README에 score.py", "score.py" in skill and "score.py" in (pathlib.Path(__file__).resolve().parent.parent / "README.md").read_text(encoding="utf-8")
       and "청약 가점 몇 점이야" in skill.split("---")[1])
+
+# R82: SKILL 다듬기 - 감시 절은 situations로, 여유 크기, 전세 vs 매수 트리거, 질문 순서 일치
+_sit82 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R82 SKILL 감시는 situations 포인터", "「관심 단지 감시」" in skill and "## 관심 단지 감시" in _sit82 and "watch.py add <지역>" in _sit82)
+check("R82 SKILL 본문 17.5KB 이하(여유)", len(skill.encode("utf-8")) <= 17500)
+check("R82 트리거 전세 vs 매수", "전세 살까 집 살까" in skill.split("---")[1])
+check("R82 situations 기본 순서가 SKILL과 같음", "3 → 4 → 6 → 5 → 2 → 7 → 8" in skill and "3 → 4 → 6 → 5 → 2 → 7 → 8" in _sit82)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
