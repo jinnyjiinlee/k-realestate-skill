@@ -1845,7 +1845,7 @@ check("R121 budget 아주 작은 최대 가격 안내", 0 < _b121["max_price"] <
 # R122 대화 품질: 토허 대상 집·4개월 입주, 감시는 먼저 연락 안 함, 평형 보기 끝 「모르겠어요」, 토허 질문 뒤엔 지역부터
 _g122 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _s122 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
-check("R122 토허 대상 집(아파트 동 있는 연립·다세대)·4개월", "아파트 동이 하나라도 있는 연립·다세대" in _g122 and "4개월 안에 들어가 2년" in _g122)
+check("R122 토허 대상 집(아파트 동 있는 연립·다세대)·4개월", "아파트 동이 하나라도 있는 연립·다세대" in _g122 and "4개월 안에 들어가고" in _g122)
 check("R122 감시 알림은 물어볼 때 확인", "먼저 연락이 가는 게 아니라" in _s122 and "「다른 평형」은 고를 게 없다" in _s122)
 check("R122 토허·규제 질문 뒤엔 6번 지역부터", "6번 지역부터" in skill)
 
@@ -2271,5 +2271,14 @@ check("R159 거래 끊긴 단지 「마지막 시세」·비교표 달", _h159.c
 check("R159 막히는 곳 한 덩어리", '막히는 곳: <span class="nw">' in _h159)
 _spec159["recommendation"] = {"reasons": ["이유"]}; _rp159.written_problem(_spec159)
 check("R159 결론 없으면 빈 칸 X", 'class="pick"' not in _rp159.render(_spec159))
+
+# R161 용어·원칙: 토허 4개월(허가일)·2년(등기) 기산, 등기부 갑구·을구, 묵시적 갱신 뒤 3개월 해지, 갈아타기 처분 조건 지역, 기준일 맞춤
+_g161 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_c161 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_p161 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R161 토허 입주·거주 기산점", "허가받은 날부터 4개월" in _g161 and "산 날(등기)부터 2년" in _g161)
+check("R161 등기부 갑구·을구", "「갑구」" in _g161 and "「을구」" in _g161)
+check("R161 타임라인 묵시적 갱신 뒤 3개월", "제6조의2" in _c161 and "수도권·규제지역에서 갈아타기로 주담대" in _c161)
+check("R161 용어·원칙 기준일 12-13 남지 않음", "2026-12-13 기준" not in _g161 + _p161)
 
 sys.exit(1 if fails else 0)
