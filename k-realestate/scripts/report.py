@@ -148,6 +148,11 @@ def vol_cell(a):
     b = broker_6m(v, a.get("monthly"))
     return f'{v["last6m"]}건' + (f' <span class="sub">(중개 {b})</span>' if b is not None else "")
 
+def area_cell(a):
+    """비교표 면적 칸 → '84㎡ (34평형)'. 후보끼리 평형이 다를 때만 써요."""
+    p = a.get("pyeong_hint")
+    return f'{a["area_m2"]:g}㎡' + (f' <span class="sub nw">({p}평형)</span>' if p else "")
+
 def compare(cands):
     """후보 2개 이상일 때 맨 위 한눈에 비교 표. 숫자는 analysis 그대로."""
     if len(cands) < 2: return ""
@@ -155,8 +160,10 @@ def compare(cands):
             ("1년 전 대비", lambda a: sgn(a["price"].get("yoy_pct"))),
             ("최고가 대비", lambda a: sgn(a["price"].get("from_peak_pct"))),
             ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
-            ("최근 6개월 거래", vol_cell),
+            ('최근 <span class="nw">6개월 거래</span>', vol_cell),   # 좁은 칸에서 「거래」만 혼자 내려가지 않게
             ("준공", lambda a: f'{a["build_year"]}년' if a.get("build_year") else "-")]
+    if len({c["analysis"].get("area_m2") for c in cands}) > 1:   # 평형이 다르면 시세만 보고 비교하지 않게 맨 위에
+        rows.insert(0, ("전용 면적", area_cell))
     head = "".join(f'<th>{keep_paren(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
     body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
     body += '<tr class="vd"><td>판단</td>' + "".join(

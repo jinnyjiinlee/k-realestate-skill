@@ -2756,6 +2756,15 @@ check("R242 빌리는 돈은 borrow 하나만", "빌리는 돈은 `borrow`만(`l
 check("R242 스크립트 직후 작업 알림 금지", "「정리하는 중이에요」" in _s242 and "(스크립트 돌린 직후 첫 줄도)" in _s242)
 check("R242 필요 현금 이유는 예시 구 이름에", "「덜 빌리면·더 빌리면」 X" in _sit242 and "생애최초(세대원 모두 집을 가진 적 없음, 「부부 모두」 X)" in _sit242)
 
+# R243 비교표: 후보끼리 평형이 다르면 전용 면적 줄, 같으면 없음
+import copy as _cp
+_s243 = _cp.deepcopy(_spec)
+check("R243 같은 평형이면 면적 줄 없음", "전용 면적</td>" not in render(_s243))
+_s243["candidates"][1]["analysis"]["area_m2"] = 59; _s243["candidates"][1]["analysis"]["pyeong_hint"] = 24
+_h243 = render(_s243)
+check("R243 평형 다르면 면적 줄", "<td>전용 면적</td>" in _h243 and "59㎡" in _h243 and "(24평형)" in _h243)
+check("R243 거래 줄 이름 「거래」만 안 떨어짐", '최근 <span class="nw">6개월 거래</span>' in _h243)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
