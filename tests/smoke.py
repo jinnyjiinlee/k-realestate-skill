@@ -4251,5 +4251,15 @@ check("R465 사용법·SKILL·README에 --pdf", "[--pdf]" in _h465.stdout and "�
 check("R466 작업 상태 문장 어느 줄에도 금지", "스크립트 뒤 첫 글자부터 답장이다" in skill and "어느 줄에도 작업 알림" in skill and "「계산은 끝났고」" in skill)
 check("R466 설명에 리포트 PDF·키 경로는 setup.md", "결정 리포트(PDF도)" in _desc and "data_go_kr.key" not in skill and "data_go_kr.key" in (_root / "rules" / "setup.md").read_text(encoding="utf-8"))
 
+# R467 스크립트 정확성: 감시 요약에서 마지막 거래가 곧 최고가면 「(마지막 거래)」(도룡에스케이뷰), analyze --months 짧을 때 평형 안내에 기간, budget 코드 자릿수
+_r467 = [_mk45(_ms121[3], 1, 60000), _mk45(_ms121[2], 1, 61000), _mk45(_ms121[1], 1, 64000)]
+_s467 = _wt.summary_line(_it45, _r467)
+check("R467 summary 마지막 거래가 최고가면 표시", "최고가 6.40억(마지막 거래) 대비 -4.7%" in _s467 and "(마지막 거래)" not in _s45)
+_n467 = _an128.area_notes(76, 84, [(84, [1])], 1)[0]
+check("R467 area_notes --months 짧으면 기간·늘리기 안내", _n467.startswith("최근 1개월에 전용 76㎡ 거래가 없어서") and "--months를 빼면(기본 36개월)" in _n467
+      and "최근" not in _an128.area_notes(76, 84, [(84, [1])])[0])
+check("R467 budget 시군구 코드 자릿수 안내·법정동코드 10자리", budget.resolve_region("1144010100")[0] == "11440"
+      and "5자리 숫자예요" in _msg258(budget.resolve_region, "11") and "5자리" not in _msg258(budget.resolve_region, "99999"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

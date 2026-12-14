@@ -26,7 +26,10 @@ def resolve_region(q):
     if not q: return "", ""
     sgg = load_sgg()
     if q.isdigit():
-        if q not in sgg: raise SystemExit(f"시군구 코드 '{q}'{josa(q, '을', '를')} 못 찾았어요. 지역 이름(예: 마포구)으로 넣어도 돼요")
+        if len(q) == 10 and q[:5] in sgg: q = q[:5]   # 법정동코드(10자리) 앞 5자리 = 시군구 코드
+        if q not in sgg:
+            how = "" if len(q) == 5 else "시군구 코드는 5자리 숫자예요(예: 마포구 11440). "
+            raise SystemExit(f"시군구 코드 '{q}'{josa(q, '을', '를')} 못 찾았어요. {how}지역 이름(예: 마포구)으로 넣어도 돼요")
         return q, sgg[q]
     try: hits = resolve_sgg(q)
     except AmbiguousRegion as e:

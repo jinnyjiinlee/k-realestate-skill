@@ -368,6 +368,8 @@ def summary_line(item, mine, jeonse=None, num=None, facts=None):
     basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
     peak = (" · 거래가 1건뿐이라 최고가 비교 없음" if f["gap"] is None
             else f' · 24개월 최고가 {eok_dec(f["peak"])}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
+            # 마지막 거래가 곧 최고가면 「최고가 대비 -3.7%」가 값이 내려간 걸로 읽힌다(도룡에스케이뷰 2026-11 13.5억)
+            ("(마지막 거래)" if deal_date(f["top"]) == deal_date(brk[-1]) else "") +
             (" · 지금이 최고가 수준" if f["gap"] > -0.5 else f' 대비 {f["gap"]:.1f}%'))
     return (head + f'최근 시세 {eok_dec(f["ref"])}({basis})' + peak +
             peak_skip_text(f["lone"], f["wait"]) + last_deal_text(brk, f["ref"]) +

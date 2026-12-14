@@ -418,18 +418,22 @@ def rent_rows(code, jm=JEONSE_LINE_MONTHS):
     try: return collect("rent", code, jm), None
     except SystemExit as e: return [], str(e)
 
-def area_notes(want_area, area, areas):
+def area_notes(want_area, area, areas, months=36):
     """고른 평형 안내 → (area_note, area_auto_note). 물은 평형 거래가 없어 다른 평형으로 봤으면 area_note,
-    평형을 안 물었으면 거래 많은 평형으로 봤다는 area_auto_note(다른 평형 2개까지). 해당 없으면 None."""
+    평형을 안 물었으면 거래 많은 평형으로 봤다는 area_auto_note(다른 평형 2개까지). 해당 없으면 None.
+    --months를 기본(36)보다 짧게 줬으면 「최근 N개월에」 없다고, 기간을 늘리면 나올 수 있다고 덧붙인다(은마 76㎡ --months 1)."""
     if not want_area:
         others = [f"{a:g}㎡ {len(r)}건" for a, r in areas if a != area][:2]
         return None, f"평형을 정하지 않아 거래가 가장 많은 전용 {area:g}㎡로 봤어요" + (f". 다른 평형: {', '.join(others)}" if others else "")
+    short = months < 36
+    head = f"최근 {months}개월에 " if short else ""
+    tail = ". --months를 빼면(기본 36개월) 그 평형 거래가 나올 수 있어요" if short else ""
     if abs(area - want_area) > SAME_SIZE_M2:
-        return f"전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
+        return f"{head}전용 {want_area:g}㎡ 거래가 없어서 가장 가까운 {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요{tail}", None
     if area != int(want_area + 1e-9):
         near = [a for a, _ in areas if abs(a - want_area) <= SAME_SIZE_M2]   # 가까운 평형이 하나뿐이면 「거래가 많은」이 아니다(목동7 89㎡ 2건)
         how = "가까운 평형 중 거래가 많은" if len(near) > 1 else "가장 가까운"
-        return f"전용 {want_area:g}㎡ 거래가 없어서 {how} {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
+        return f"{head}전용 {want_area:g}㎡ 거래가 없어서 {how} {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요{tail}", None
     return None, None
 
 def other_with_area(trades, cands, names, want_area):
@@ -449,7 +453,7 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     apt = names[0] if len(names) == 1 else f"{merged_label(names, apt_q)} ({len(names)}개 단지 합산)"
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
-    area_note, area_auto_note = area_notes(want_area, area, areas)
+    area_note, area_auto_note = area_notes(want_area, area, areas, months)
     if area_note and abs(area - want_area) > SAME_SIZE_M2 and (alt := other_with_area(trades, cands, names, want_area)):
         area_note += f". 이름이 비슷한 {alt[0]}에는 전용 {alt[1]}㎡ 거래가 {alt[2]}건 있어요. 그 단지를 물은 거면 단지 이름을 '{alt[0]}'처럼 넣어 다시 진단해 주세요"
     ms = months_back(months)
