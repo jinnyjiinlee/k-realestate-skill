@@ -1,7 +1,7 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib, re
-from common import usage, eok   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
+from common import usage, eok, write_atomic   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
 
 E = html.escape
 
@@ -205,22 +205,24 @@ def deals(rows, n=5):
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
 
+def cand_notes(a, p, stale):
+    """숫자칸 아래 안내 줄들(거래 적음·토지임대·최고가·저층·직거래만·평형·짧은 조회) → HTML."""
+    # 중개거래가 몇 달째 끊겼으면 그래프 밑 「N개월째 중개거래가 없어요」가 더 정확한 경고라 「3건 미만」은 겹쳐 띄우지 않아요
+    lines = ["최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요"] if p.get("thin") and not stale and not p.get("no_broker_note") else []
+    lines += [a.get("land_lease"), p.get("peak_note"), p.get("low_floor_note"), p.get("no_broker_note")]
+    if a.get("area_note"):   # 「areas를 보고」는 대화용 키 이름이라 리포트에선 뺀다
+        lines.append(a["area_note"].replace(" 다른 평형은 areas를 보고 다시 골라 주세요", ""))
+    if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
+        lines.append(f'{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요')
+    return "".join(f'<p class="note">{E(t)}</p>' for t in lines if t)
+
 def candidate(c, rng=None):
     a = c["analysis"]; p = a["price"]
     j, v, rg = a.get("jeonse") or {}, a.get("volume") or {}, a.get("region_trend") or {}
     checks = "".join(f'<li><span class="tag {TONE.get(k["result"], "")}">{E(k["result"])}</span>'
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
     stale = idle_months(a.get("monthly")) >= STALE_MONTHS
-    # 중개거래가 몇 달째 끊겼으면 그래프 밑 「N개월째 중개거래가 없어요」가 더 정확한 경고라 「3건 미만」은 겹쳐 띄우지 않아요
-    thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") and not stale and not p.get("no_broker_note") else ""
-    if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
-    if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
-    if p.get("low_floor_note"): thin += f'<p class="note">{E(p["low_floor_note"])}</p>'
-    if p.get("no_broker_note"): thin += f'<p class="note">{E(p["no_broker_note"])}</p>'
-    if a.get("area_note"):   # 「areas를 보고」는 대화용 키 이름이라 리포트에선 뺀다
-        thin += f'<p class="note">{E(a["area_note"].replace(" 다른 평형은 areas를 보고 다시 골라 주세요", ""))}</p>'
-    if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
-        thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
+    thin = cand_notes(a, p, stale)
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])}{" · " + E(str(a["dong"])) if a.get("dong") else ""}</p>
   <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" ({a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
@@ -510,7 +512,7 @@ def save_page(page, src, dst):
     if dst.exists() and dst.resolve() == src.resolve():
         raise SystemExit(f"출력 파일이 spec 파일과 같아요: {dst}. spec을 덮어쓰지 않게 다른 이름(예: {dst.with_name('리포트.html')})으로 넣어 주세요")
     try:
-        dst.parent.mkdir(parents=True, exist_ok=True); dst.write_text(page, encoding="utf-8")
+        write_atomic(dst, page)
     except OSError:
         raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
     return dst, renamed

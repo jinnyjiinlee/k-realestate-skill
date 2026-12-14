@@ -11,7 +11,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, difflib, json, re, sys, pathlib
-from common import usage, split_lumped, josa, ro, apt_word
+from common import usage, split_lumped, write_atomic, josa, ro, apt_word
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
@@ -36,7 +36,7 @@ def load_state():
 
 def _write(path, text, what):
     """설정 파일 저장. 쓸 수 없으면(권한·디스크 가득) 오류 대신 한 줄로 끝낸다."""
-    try: path.parent.mkdir(parents=True, exist_ok=True); path.write_text(text, encoding="utf-8")
+    try: write_atomic(path, text)
     except OSError as e: raise SystemExit(f"{what}을 저장하지 못했어요({path}: {e.strerror or e}). 폴더 권한이나 남은 디스크 용량을 확인해 주세요")
 
 def save_state(st):
@@ -64,25 +64,33 @@ def load_items():
     except ValueError: items = None
     if not isinstance(items, list):
         raise SystemExit(broken)
-    need = {"area": "지역", "apt": "단지 이름", "size": "전용면적"}
-    for i, x in enumerate(items, 1):   # 목록 모양은 맞고 한 항목만 틀리면 그 항목만 고치게(전부 지우라고 하지 않는다)
-        if not isinstance(x, dict): miss = list(need)
-        else: miss = [k for k in need if x.get(k) in (None, "")]
-        for k in ("area", "apt", "dong"):   # 손으로 고친 파일: "apt": 5처럼 따옴표 없는 숫자는 글자로, 목록·묶음은 틀린 값
-            v = x.get(k) if isinstance(x, dict) else None
-            if isinstance(v, (int, float)) and not isinstance(v, bool): x[k] = f"{v:g}"
-            elif v is not None and not isinstance(v, str):
-                raise SystemExit(f"관심 목록 {i}번째 항목의 {need.get(k, '동')} 값({json.dumps(v, ensure_ascii=False)})을 못 읽었어요: {CFG}. "
-                                 f'"마포구"처럼 따옴표 안 글자 하나로 고치거나 그 항목을 지워 주세요')
-        if miss:
-            raise SystemExit(f"관심 목록 {i}번째 항목에 빠진 게 있어요({'·'.join(need[k] for k in miss)}): {CFG}. "
-                             f'그 항목만 {{"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}}처럼 채우거나 지워 주세요(나머지 단지는 그대로 둬도 돼요)')
-    for x in items:   # 손으로 고친 파일: "84"·"34평"처럼 글자로 넣은 면적도 숫자로 맞춘다
-        if not isinstance(x["size"], (int, float)) or isinstance(x["size"], bool):
-            try: x["size"] = parse_area(str(x["size"]) if x["size"] is not None else "")
-            except SystemExit: raise SystemExit(f'관심 목록에서 {x["apt"]}의 전용면적({x["size"]})을 못 읽었어요. '
-                                                f"{CFG}에서 84처럼 숫자로 고치거나 지우고 다시 add 해 주세요")
+    for i, x in enumerate(items, 1): check_item(i, x)
+    for x in items: x["size"] = item_size(x)   # 빠진 값 안내를 먼저 다 본 뒤에 면적을 읽는다
     return items
+
+ITEM_FIELDS = {"area": "지역", "apt": "단지 이름", "size": "전용면적"}
+
+def check_item(i, x):
+    """관심 목록 i번째 항목에 빠진 값·못 읽는 값이 있으면 그 항목만 고치게 안내한다(전부 지우라고 하지 않는다).
+    손으로 고친 파일의 따옴표 없는 숫자 이름은 글자로 맞춘다."""
+    need = ITEM_FIELDS
+    miss = [k for k in need if x.get(k) in (None, "")] if isinstance(x, dict) else list(need)
+    for k in ("area", "apt", "dong"):   # "apt": 5처럼 따옴표 없는 숫자는 글자로, 목록·묶음은 틀린 값
+        v = x.get(k) if isinstance(x, dict) else None
+        if isinstance(v, (int, float)) and not isinstance(v, bool): x[k] = f"{v:g}"
+        elif v is not None and not isinstance(v, str):
+            raise SystemExit(f"관심 목록 {i}번째 항목의 {need.get(k, '동')} 값({json.dumps(v, ensure_ascii=False)})을 못 읽었어요: {CFG}. "
+                             f'"마포구"처럼 따옴표 안 글자 하나로 고치거나 그 항목을 지워 주세요')
+    if miss:
+        raise SystemExit(f"관심 목록 {i}번째 항목에 빠진 게 있어요({'·'.join(need[k] for k in miss)}): {CFG}. "
+                         f'그 항목만 {{"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}}처럼 채우거나 지워 주세요(나머지 단지는 그대로 둬도 돼요)')
+
+def item_size(x):
+    """항목의 전용면적 → 숫자. 손으로 고친 파일의 "84"·"34평"처럼 글자로 넣은 면적도 읽는다."""
+    if isinstance(x["size"], (int, float)) and not isinstance(x["size"], bool): return x["size"]
+    try: return parse_area(str(x["size"]))
+    except SystemExit: raise SystemExit(f'관심 목록에서 {x["apt"]}의 전용면적({x["size"]})을 못 읽었어요. '
+                                        f"{CFG}에서 84처럼 숫자로 고치거나 지우고 다시 add 해 주세요")
 
 def region_key(area):
     """지역 이름 → 같은 곳이면 같은 값('노원구'·'서울 노원구' 둘 다 11350). 못 찾으면 넣은 글자 그대로."""

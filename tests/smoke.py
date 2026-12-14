@@ -3562,6 +3562,30 @@ _sit331 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R331 동네 흐름 부호만 X·짐작에 먼저 답", "1년 새 +" not in _sit331 and "부호만 X" in _sit331 and "빠지지 않고 1.1% 올랐어요" in _sit331)
 check("R331 중위가 풀이 한 번", "「중위가, 가운데값」처럼 같은 말을 두 번" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
 
+# R332 코드 품질: 파일 저장은 임시 파일에 다 쓴 뒤 바꿔 끼우기(common.write_atomic) - 쓰다 멈춰도 관심 목록·캐시·리포트 원본 그대로
+with _tf.TemporaryDirectory() as _h:
+    _p332 = pathlib.Path(_h) / "watch.json"; _p332.write_text("[원본]", encoding="utf-8"); _p332.chmod(0o600)
+    _ow332 = pathlib.Path.write_text
+    def _boom332(self, *a, **k):
+        if self.name.endswith(".tmp"): _ow332(self, "반쯤", encoding="utf-8"); raise OSError(28, "No space left on device")
+        return _ow332(self, *a, **k)
+    pathlib.Path.write_text = _boom332
+    try:
+        try: _cm.write_atomic(_p332, "[새것]"); _e332 = None
+        except OSError as _e: _e332 = _e
+        _cm.save_cache(pathlib.Path(_h) / "c.json", "{}")   # 캐시는 못 써도 조용히 넘어간다
+    finally: pathlib.Path.write_text = _ow332
+    check("R332 쓰다 멈추면 원본 그대로·임시 파일 X", _e332 is not None and _p332.read_text(encoding="utf-8") == "[원본]"
+          and not list(pathlib.Path(_h).glob(".*.tmp")) and not (pathlib.Path(_h) / "c.json").exists())
+    _cm.write_atomic(_p332, "[새것]")
+    check("R332 바꿔 끼운 뒤 내용·권한 600 유지", _p332.read_text(encoding="utf-8") == "[새것]" and (_p332.stat().st_mode & 0o777) == 0o600
+          and not list(pathlib.Path(_h).glob(".*.tmp")))
+    _cm.write_atomic(pathlib.Path(_h) / "새폴더" / "r.html", "x")
+    check("R332 없는 폴더도 만들어 저장", (pathlib.Path(_h) / "새폴더" / "r.html").read_text(encoding="utf-8") == "x")
+_src332 = {f: (_scripts / f).read_text(encoding="utf-8") for f in ("watch.py", "report.py", "common.py")}
+check("R332 저장 세 곳이 write_atomic 하나로", all("write_atomic(" in t for t in _src332.values())
+      and ".write_text(" not in _src332["watch.py"] and "write_text(page" not in _src332["report.py"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

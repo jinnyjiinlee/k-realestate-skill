@@ -144,13 +144,26 @@ def stale_cache(cf, check=None):
         _STALE_TOLD.append(days)
     return data
 
+def write_atomic(path, text):
+    """옆 임시 파일에 다 쓴 뒤 한 번에 바꿔 끼운다. 디스크가 차거나 중간에 멈춰도 원래 파일은 그대로 남는다
+    (관심 목록이 반쯤 지워지거나 캐시가 깨진 채 남지 않게). 실패하면 임시 파일을 지우고 OSError를 그대로 올린다."""
+    path = pathlib.Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        try: os.chmod(tmp, path.stat().st_mode & 0o777)   # 있던 파일 권한(예: chmod 600)을 그대로
+        except OSError: pass
+        os.replace(tmp, path)
+    except BaseException:
+        try: tmp.unlink(missing_ok=True)
+        except OSError: pass
+        raise
+
 def save_cache(cf, text):
     """캐시 저장. 쓸 수 없는 폴더·디스크 가득이어도 결과는 그대로 보여준다(다음에 다시 받을 뿐)."""
-    try:
-        CACHE_DIR.mkdir(parents=True, exist_ok=True); cf.write_text(text, encoding="utf-8")
-    except OSError:
-        try: cf.unlink(missing_ok=True)   # 반쯤 쓴 파일이 남으면 다음에 깨진 캐시로 읽힌다
-        except OSError: pass
+    try: write_atomic(cf, text)
+    except OSError: pass
 
 def int_opt(argv, name, default, lo, hi):
     """argv에서 '--name 숫자'를 읽는다. 값이 없거나 숫자가 아니거나 범위 밖이면 친절한 한 줄로 끝낸다."""
