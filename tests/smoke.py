@@ -3730,5 +3730,10 @@ check("R345 예시 토허 안내 = loan_rules", _sw345["budget"]["land_permit"] 
 check("R345 예시 숫자 맞물림(매도가·감시 시세·예산 가격·후보 시세)", _sw345["budget"]["sale"]["sell_price"] == _sw345["watch"]["items"][1]["price"] and _sw345["budget"]["price"] == _sw345["candidates"][0]["analysis"]["price"]["recent_median"] == _sw345["watch"]["items"][0]["price"])
 check("R345 README·situations에 갈아타기 예시 안내", "spec_switch_example.json" in _readme and "spec_switch_example.json" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 
+# R346: SKILL.md 다듬기 - 단지 하나의 고점 질문도 72개월, 구 흐름 basis는 「구 전체(모든 평형)」까지(묶음 수 풀이 X)
+_s346 = skill.split("3. **단지 진단**")[1].split("4. **근처 청약**")[0]
+check("R346 단지 고점 질문은 --months 72", "고점 질문은 `--months 72`" in _s346 and "peak_when" in _s346)
+check("R346 region_trend는 구 전체(모든 평형)·묶음 수 X", "「○○구 전체(모든 평형)」" in _s346 and "묶음 수 X" in _s346)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

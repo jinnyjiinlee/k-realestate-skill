@@ -63,10 +63,10 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
 - 시작 전 `loan_rules.json`의 `as_of`가 30일 넘었으면 공식 자료로 확인해 고친다(못 하면 `rules_note` 전달)
 1. **예산**: `python3 budget.py --cash <> --income <> [--debt-yearly <>] --region <시군구 코드 또는 이름> [--first] [--price <>]`
    - `--price` 없이는 `max_price`만 나온다. 대출·월 상환·`binding`(막는 규제)은 `--price <max_price>`로 한 번 더 돌려 쉬운 말로. 이유 문장까지 빌리는 돈은 `borrow`만(`loan_limit` 같이 X), 현금 줄은 `cash_used`(`cash_needed`는 최소 현금)
-   - `--region`은 「수원 영통」도 된다. `region`(이름·규제)을 확인시키고, `error`+`candidates`면 번호 보기로(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」로. 여러 도시에 있는 구 이름·구가 있는 시·2026년 바뀐 이름은 `rules/regions.md`
+   - `--region`은 「수원 영통」도 된다. `region`(이름·규제)을 확인시키고 `error`+`candidates`면 번호 보기로(첫 후보 X). 오타면 error의 「혹시 ○○인가요?」로. 여러 도시에 있는 구 이름·구가 있는 시·바뀐 이름은 `rules/regions.md`
    - 금리는 한국은행 최신 주담대 평균(`rate_source`). 은행에서 받은 금리는 `--rate 4.1`(`rate_note`면 재확인), 만기는 `--years`(`years_note`). 금리만 물으면 `python3 rates.py`
    - 생애최초는 `--first`(지역별 LTV·한도 자동). 비율을 말로 설명할 땐 loan_rules의 `ltv_note`, 스트레스 가산은 `stress_note`, 결과의 `stress_type_note`
-   - 취득세는 `--price`로 `acq_breakdown`(항목별)을 그대로 표로, 출처는 `acq_source`. 「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고 위 「현금 얼마 있어야 해」대로 `cash_needed`까지. 복비만 따로 말할 땐 `brokerage_cap`(법정 상한). 85㎡ 초과면 `acq_over_85_extra`를 더한다
+   - 취득세는 `--price`로 `acq_breakdown`(항목별)을 그대로 표로, 출처는 `acq_source`. 「이 집 사려면 현금 얼마」는 세금에서 끝내지 않고 `cash_needed`까지. 복비만 따로 말할 땐 `brokerage_cap`(법정 상한). 85㎡ 초과면 `acq_over_85_extra`를 더한다
    - 소득이 최근 20% 넘게 올랐으면 `rules/loan_rules.json`의 `dsr_income_note`(2027년부터 평균 소득)대로 한 번 더
    - `dsr_note`(소득 0·기존 대출이 한도 넘음)면 「새 대출이 안 나와 현금만으로 계산했다」를 먼저. `unit_note`면 만원으로 다시
    - `acq_relief_note`(생애최초 감면 한도)·`bank_note`(은행 위험가중치 상향)는 한 줄씩 전한다
@@ -78,18 +78,18 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
    - 결과가 비면 `closest_above`·`cheaper_options`로 「평형·동네·예산」 중 무엇을 바꿀지 고르게
    - `land_lease`가 붙은 단지(토지임대부, analyze에도)는 땅값이 빠진 가격이다. 「싸다」고 권하지 않고 그 문장을 같이 말한다
 3. **단지 진단**: `python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] > /tmp/a1.json`
-   - 구를 모르면 `부산 엘시티`처럼 시·도만
+   - 구를 모르면 시·도만(`부산 엘시티`)
    - find 결과면 `area_m2`·`dong`을 그대로, 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
    - `same_name_other_dongs`(같은 이름이 다른 동에도)면 어느 동인지 확인해 `--dong`으로 다시. 동끼리는 같은 `--size`로(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 가까운 순 4개까지 보기로. `area_auto_note`는 표 앞에 그대로
    - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시. `elsewhere`(옆 구)면 그 구로, `--dong`이 틀리면 `dongs`로
-   - 여러 단지(1~4단지)는 합산해 `included_names`를 보인다. `price`의 `thin`(적음)·`low_floor_note`(저층만)·`no_broker_note`(직거래뿐)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
+   - 1~4단지는 합산해 `included_names`를 보인다. `price`의 `thin`(적음)·`low_floor_note`(저층만)·`no_broker_note`(직거래뿐)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
-   - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** situations 「동네 흐름」대로. `region_trend.yoy_pct`(`basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
-   - 최고가 대비는 `price.peak_when`과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
+   - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** situations 「동네 흐름」대로. `region_trend.yoy_pct`는 `basis`대로 「○○구 전체(모든 평형)」로(묶음 수 X), 단지 `price.yoy_pct`와 같이
+   - 최고가 대비는 `price.peak_when`과 같이 말로(「시세는 -3.5%」 X). 고점 질문은 `--months 72`, 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
    - `jeonse.note`(이 평형 전세 0건)면 전세가율 짐작 없이 그 한 줄 그대로(`jeonse.basis_note`·`public_note`). `jeonse.error`(전월세 자료 못 받음)면 이유와 `doctor.py` 점검
    - 「전세 올라?」는 `jeonse.trend`(기간 같이)로, 몇 년 치는 `--jeonse-months 36`
-   - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하게
+   - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계 확인
 4. **근처 청약**: `python3 subscription.py "<시군구 이름>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(1 미만이면 미달). `competition_note`(비었을 때)·`small_supply_note`·`undersubscribed_note`는 한 줄 그대로 같이
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 몇 년 살지, 자금 여유)에 맞는 쪽과 이유
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 8번 이사 시기에 맞춘 날짜로)
