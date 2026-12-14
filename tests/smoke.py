@@ -3500,6 +3500,11 @@ _c323 = {"analysis": {"region": "강원특별자치도 정선군", "dong": "사�
 try: _h323 = _rp323.candidate(_c323)
 except Exception as _e323: _h323 = "ERR " + repr(_e323)
 check("R323 리포트 직거래뿐 안내·3건 미만 안 겹침·areas 키 안 보임", "직거래 3건" in _h323 and "3건 미만" not in _h323 and "areas" not in _h323)
+# R324: 세금 일정 노트 - 「그 밖은 3년」이 두 번 나와 경과조치와 기본 기한이 헷갈리던 것, 양도세 8-03 경과조치 빠짐
+_tn = budget.R["tax_note_2027"]
+check("R324 세금 노트 기본 3년·경과조치 구분", "그 밖은 3년" not in _tn and "2026-08-03까지 계약" in _tn
+      and "2026-08-26까지 계약" in _tn and _tn.count("처분 기한") == 2)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
