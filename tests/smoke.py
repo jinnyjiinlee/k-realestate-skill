@@ -3530,6 +3530,12 @@ _leaf328 = [n for n in _nm328 if not any(o != n and o.startswith(n + " ") for o 
 check("R328 README 시·군·구 수·경기 수 = sgg.json", f"시·군·구 {len(_leaf328)}곳" in _rd328
       and f"시·군·구가 {sum(n.startswith('경기') for n in _leaf328)}곳인 경기" in _rd328)
 
+# R329 용어·원칙: 전입세대확인서 용어·잔금일 확인, 주담대 만기(30년·DSR 40년)
+_g329 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_c329 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R329 용어에 전입세대확인서·타임라인 잔금일 연결", "**전입세대확인서**" in _g329 and "「전입세대확인서」" in _c329.split("## 잔금·입주")[1])
+check("R329 주담대 만기 30년·DSR 40년 = budget 상수", "최대 30년" in _g329 and "DSR은 40년 만기" in _g329)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
