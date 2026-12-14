@@ -278,6 +278,14 @@ check("R101 인지세 용어·타임라인 같은 금액", "**인지세 (계약�
       and all("1억 초과~10억 이하 15만 원" in x and "10억 초과 35만 원" in x for x in (_gt, _ct101)) and "「인지세」" in _ct101)
 check("R101 장기보유특별공제 개정 안내", "장기보유특별공제" in _gt and "2026-12-02" in _gt)
 check("rules em dash 없음", "\u2014" not in _gt + _pr + _ct)
+# R353 용어: 원금균등상환 예시 숫자가 계산과 같고, 토허 허가 처리 15일·4개월 입주가 용어·타임라인에 같이
+_r353 = 0.05 / 12
+_m353 = 40000 * _r353 / (1 - (1 + _r353) ** -360)
+check("R353 원금균등 첫 달·마지막 달·총이자", "**원금균등상환**" in _gt and f"첫 달 약 {round(40000/360 + 40000*_r353)}만 원" in _gt
+      and f"마지막 달 약 {round(40000/360*(1+_r353))}만 원" in _gt and round(40000*_r353*361/2/10000) == 3
+      and round((_m353*360 - 40000) / 100) * 100 == 37300 and "3억 7,300만 원" in _gt)
+_ct353 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R353 토허 허가 15일·4개월 입주", "15일 안에 허가 여부" in _gt and "15일 안팎" in _ct353 and "4개월 안에 입주" in _ct353)
 # R29 용어·원칙: 스크립트가 꺼내는 말(위험가중치·중도상환수수료)이 용어 사전에 있고 숫자가 loan_rules·budget와 같음
 check("R29 위험가중치 용어 = budget 기준", "**은행 위험가중치 상향 (2027년 1분기)**" in _gt and f"대출 {budget.R['risk_weight_loan_over']//10000}억 초과이면서 DSR 35% 초과" in _gt
       and "15억 이하 집 LTV 60% 초과" in _gt and "15억 초과 집 LTV 40% 초과" in _gt)
