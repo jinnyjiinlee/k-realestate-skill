@@ -3478,6 +3478,10 @@ with _tf.TemporaryDirectory() as _d321:
     check("R321 report CLI switch 칸", _r.returncode == 0 and "갈아타기 기한" in (pathlib.Path(_d321) / "o.html").read_text(encoding="utf-8"))
 check("R321 SKILL·README switch 칸 안내", '"switch"' in skill and '"switch"' in (_repo / "README.md").read_text(encoding="utf-8"))
 
+# R322: SKILL.md 다듬기 - 트리거 「임장」「영끌」이 본문 경로를 가짐
+_sit322 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R322 SKILL 임장 경로", "「임장 가면 뭐 봐」" in skill.split("---", 2)[2] and "## 임장(" in _sit322 and "16번" in _sit322)
+check("R322 SKILL 영끌은 매수 시점", "「영끌해도 돼?」): 버틸 수 있는지" in skill and "「영끌해도 돼?」, 숫자 없이" in _sit322)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
