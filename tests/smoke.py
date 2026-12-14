@@ -3557,6 +3557,11 @@ _r = _run("analyze.py", "마포구"); check("R330 analyze 지역만 → 단지 �
 _r = _run("analyze.py", "마포구", "--size", "84"); check("R330 analyze 지역+--size → 단지 이름 빠짐", _r.returncode != 0 and "단지 이름이 빠졌어요" in _r.stderr)
 _r = _run("analyze.py", "--help"); check("R330 analyze --help는 사용법 그대로", _r.returncode == 0 and "사용법" in (_r.stdout + _r.stderr))
 
+# R331 대화 품질: 동네 흐름 첫 문장 오르내림은 말로·「빠졌다며」 짐작에 먼저 답, 중위가 풀이 두 번 X(bank 35·12)
+_sit331 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R331 동네 흐름 부호만 X·짐작에 먼저 답", "1년 새 +" not in _sit331 and "부호만 X" in _sit331 and "빠지지 않고 1.1% 올랐어요" in _sit331)
+check("R331 중위가 풀이 한 번", "「중위가, 가운데값」처럼 같은 말을 두 번" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
