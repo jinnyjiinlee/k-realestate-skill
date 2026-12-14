@@ -1730,8 +1730,8 @@ try: resolve_sgg("중구"); _e107b = None
 except AmbiguousRegion as e: _e107b = e
 check("R107 겹치는 구는 후보 그대로", _e107b is not None and "서울특별시 중구" in _e107b.names and len(_e107b.names) >= 5)
 _r108 = budget.report(ns(cash=30000, income=8000, region="11440", first=True, price=60000)).get("acq_relief_note", "")
-check("R108 생애최초 감면 3개월 입주·3년 거주 추징 안내", "3개월 안에" in _r108 and "3년" in _r108 and "다시 내요" in _r108)
-check("R108 loan_rules·용어집 추징 조건 일치", "3개월 안에 입주" in budget.R["acq_relief_note"] and "3개월 안에 들어가 살아야" in _gt)
+check("R108 생애최초 감면 3년 안 매각·임대 추징 안내", "3년 안에" in _r108 and "다시 내요" in _r108)
+check("R108 loan_rules·용어집 추징 조건 일치", "산 날부터 3년 안에" in budget.R["acq_relief_note"] and "산 날부터 3년 안에" in _gt)
 check("R108 일반 매수(생애최초 아님)엔 감면 안내 없음", "acq_relief_note" not in budget.report(ns(cash=30000, income=8000, region="11440", first=False, price=60000)))
 
 # R109 스크립트 정확성: 거래 없는 평형은 watch 등록 안 함(거래 있는 평형 안내), 15개월 미만이면 지역 흐름 complexes도 None
@@ -2475,7 +2475,7 @@ check("R174 verdict 숫자도 그림", _rp150.written_problem(_s174) is None and
 # R175 대화 품질: 덧붙임 2줄 한도가 세금·단지 진단 첫 답장에도, 감면 조건은 짧게
 _fu175 = skill.split("초급 첫 답장")[1].split("\n")[0]
 check("R175 초급 덧붙임 2줄 한도가 세금·단지 진단에도", "(예산·세금·단지)" in _fu175 and "합쳐 2줄까지" in _fu175)
-check("R175 감면 조건 한 줄·단지 덧붙임 순서", "3개월 안 입주·3년 거주" in _fu175 and _fu175.index("area_auto_note") < _fu175.index("거래량"))
+check("R175 감면 조건 한 줄·단지 덧붙임 순서", "3년 안 팔거나 세 주면" in _fu175 and _fu175.index("area_auto_note") < _fu175.index("거래량"))
 
 import budget as _bg175
 check("R175 취득세 출처 키(공식 법령)", "법제처" in _bg175.ACQ_SOURCE and "acq_source" in skill and '"acq_source": ACQ_SOURCE' in open("k-realestate/scripts/budget.py", encoding="utf-8").read())
@@ -3688,9 +3688,13 @@ check("R335 시장 5% 갱신·2건뿐인 금액은 그대로, 끝자리 갱신 �
 check("R335 새 전세 흐름도 묶음 뺌", [r["deposit"] for r in _an.fresh_jeonse(_rows335, {"가"}, 59, "갑동")] == ["130,000", "140,000", "135,000"])
 check("R335 watch 한 줄에 뺀 건수", "공공임대로 보이는 같은 금액 5건 뺌" in _wt.jeonse_text(_jb335))
 
-# R336: 생애최초 감면 추징 사유 2호(3개월 안 추가 취득, 상속 제외)가 스크립트·규칙·용어집 세 곳에 같이
-check("R336 감면 추징에 3개월 안 추가 취득(상속 제외)", "집을 하나 더 사거나(상속은 빼고)" in budget.RELIEF_STAY_NOTE
-      and "추가로 사거나(상속 제외)" in budget.R["acq_relief_note"] and "집을 하나 더 사거나(상속은 빼고)" in _gt)
+# R336→R468: 2025-12-31 개정(2026-01-01 시행)으로 「3개월 안 입주」「3개월 안 추가 취득」 추징이 빠지고, 산 날(세 낀 집은 남은 계약 1년 이내면 만료일)부터 3년 안 매각·증여·임대만 남음
+_r468_docs = [budget.RELIEF_STAY_NOTE, budget.R["acq_relief_note"], _gt, skill, _readme,
+              (_root / "rules" / "situations.md").read_text(encoding="utf-8")]
+check("R468 옛 추징 조건(3개월 안 입주·추가 취득) 남은 곳 없음",
+      not any(s in d for d in _r468_docs for s in ("3개월 안에 들어가", "3개월 안에 입주", "3개월 안 입주·", "집을 하나 더 사거나", "추가로 사거나(상속")))
+check("R468 세 낀 집은 남은 계약 1년 이내만 만료일부터 3년", "1년 이내" in budget.RELIEF_STAY_NOTE and "1년 이내" in budget.R["acq_relief_note"]
+      and "1년 이내" in _gt and "2026-01-01 시행" in budget.R["acq_relief_note"])
 
 # R337: 물은 평형이 고른 단지에 없으면 이름이 비슷한 다른 단지 중 그 평형이 있는 곳을 알려 준다(수성 '힐스테이트 59')
 def _t337(name, area, n): return [{"aptNm": name, "excluUseAr": str(area), "umdNm": "황금동"} for _ in range(n)]
