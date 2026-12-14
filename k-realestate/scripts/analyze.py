@@ -3,8 +3,8 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 이름이 부분일치로도 안 잡히면 다른 단지를 대신 진단하지 않고 error + did_you_mean(비슷한 이름)을 돌려준다.
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
-from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word
-from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
+from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word, ro
+from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg)
 
@@ -364,7 +364,7 @@ def narrow(trades, apt_q, cands, dong=None):
     --dong이 이 이름의 단지가 없는 동이면 쓴 동이 None."""
     names = pick_names(trades, apt_q, cands)
     mine = [r for r in trades if apt_name(r) in names]
-    want, dongs_all = pick_dong(mine, dong)
+    want, dongs_all = pick_dong(mine, dong or prefixed_dong(trades, apt_q))   # '여의도시범'이면 여의도동 '시범'(다른 동 '시범' X)
     use_dong = match_dong(dongs_all, want)
     if use_dong is None: return mine, names, None, dongs_all
     mine = [r for r in mine if dong_name(r) == use_dong]   # 같은 이름 다른 동 단지(송파 '현대' 3곳 등) 분리
@@ -551,7 +551,7 @@ def main(raw):
     pos = positionals(raw, ARG_OPTS)
     if not {"-h", "--help"} & set(raw) and (fixed := regroup_lumped(pos)) != pos:   # 지역·단지·면적을 한 덩어리로 넣음
         print(f"참고: 지역 「{fixed[0]}」, 단지 「{fixed[1]}」" + (f", 전용 {fixed[2]}" if len(fixed) > 2 else "")
-              + "로 나눠 읽었어요. 이름에 띄어쓰기가 있으면 따옴표로 따로 묶어 주세요", file=sys.stderr)
+              + ro(fixed[2] if len(fixed) > 2 else fixed[1]) + " 나눠 읽었어요. 이름에 띄어쓰기가 있으면 따옴표로 따로 묶어 주세요", file=sys.stderr)
         raw = fixed + [x for i, x in enumerate(raw) if x.startswith("--") or (i and raw[i - 1] in ARG_OPTS)]   # 옵션과 그 값은 그대로 뒤에
     argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None

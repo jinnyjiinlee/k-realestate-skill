@@ -3869,5 +3869,18 @@ check("R357 문서에 summary --jeonse-months", all("summary --jeonse-months 36"
 _sit358 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R358 갈아타기 보증금 질문 하나로", "남은 대출(세입자가 있으면 보증금까지)은 얼마예요?" in _sit358)
 check("R358 날짜만 낸 답장 면책 X", "날짜·세율만 낸 답장" in _sit358)
+# R359 스크립트 정확성: '대치은마'·'대치동은마'·'여의도시범'처럼 동 이름을 붙인 단지명 → 그 동의 '은마'·'시범', 다른 동 같은 이름은 X
+_mc359 = [{"aptNm": "은마", "umdNm": "대치동"}, {"aptNm": "은마", "umdNm": "대치동"}, {"aptNm": "시범", "umdNm": "여의도동"},
+          {"aptNm": "시범", "umdNm": "대치동"}, {"aptNm": "롯데캐슬파크", "umdNm": "성수동2가"}, {"aptNm": "아파트", "umdNm": "대치동"}]
+check("R359 대치은마", _rt.match_complex(_mc359, "대치은마") == [("은마", 2)])
+check("R359 대치동은마", _rt.match_complex(_mc359, "대치동은마") == [("은마", 2)])
+check("R359 여의도시범", _rt.match_complex(_mc359, "여의도시범") == [("시범", 2)])
+check("R359 성수동2가 → 성수", _rt.match_complex(_mc359, "성수롯데캐슬") == [("롯데캐슬파크", 1)])
+check("R359 동 이름 뒤가 '아파트'·한 글자면 X", _rt.dong_prefixed_hits(_mc359, "대치아파트", lambda q: [("아파트", 1)]) == []
+      and _rt.match_complex(_mc359, "대치은")[0][1] == 0)
+check("R359 동 붙인 이름은 그 동으로(같은 이름 다른 동 X)", _rt.prefixed_dong(_mc359, "여의도시범") == "여의도동"
+      and _rt.prefixed_dong(_mc359, "대치은마아파트") == "대치동" and _rt.prefixed_dong(_mc359, "은마") is None and _rt.prefixed_dong(_mc359, "없는이름") is None)
+check("R359 watch도 동 붙인 이름이면 그 동 저장", "or prefixed_dong(rows, item[\"apt\"]): item[\"dong\"] = dong" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
+check("R359 나눠 읽기 조사(76으로·84로)", "ro(fixed[2] if len(fixed) > 2 else fixed[1])" in (_root / "scripts" / "analyze.py").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -13,7 +13,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, datetime, difflib, json, re, sys, pathlib
 from common import usage, int_opt, split_lumped, write_atomic, josa, ro, apt_word, basis_span
-from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, prefixed_dong, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (split_words as split_add_args, is_size_word, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX, merged_label)
@@ -220,7 +220,7 @@ def complex_pick(item, fix_name=False):
         raise ValueError(f'{item["area"]}에서 \'{item["apt"]}\' 거래를 못 찾았어요' + more)
     mine, names, dong, counts = narrow(rows, item["apt"], cands, item.get("dong"))   # analyze와 같은 좁히기
     if dong is None: raise ValueError(f"{item['dong']}에는 '{item['apt']}' 거래가 없어요(거래 있는 동: {', '.join(sorted(counts))})")
-    if item.get("dong"): item["dong"] = dong   # '사파'로 넣었으면 실제 이름 '사파동'으로
+    if item.get("dong") or prefixed_dong(rows, item["apt"]): item["dong"] = dong   # '사파'로 넣었으면 '사파동'으로, '여의도시범'은 여의도동을 저장(이름이 '시범'으로 바뀌어도 그 동만)
     if fix_name and len(names) > 1: item["apt"] = merged_name(rows, item, names)
     return code, mine, names, cands, sorted(d for d in counts if d != dong)
 

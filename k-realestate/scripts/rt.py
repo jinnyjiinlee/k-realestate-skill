@@ -483,6 +483,36 @@ def suggest_names(names, query=""):
     if want: out = [n for n in out if n in names and num(n) == want] + [n for n in out if not (n in names and num(n) == want)]
     return out
 
+DONG_TAIL = re.compile(r"(동|읍|면|리)?(\d+가)?$")
+
+def dong_prefix_split(rows, q):
+    """q가 '동 이름 + 단지 이름'('대치은마'·'대치동은마'·'여의도시범')으로 읽히면 [(동, 뒷부분)]. 동 이름은 그대로도,
+    동·읍·면·가를 뗀 것('성수동2가' → '성수')도 견준다. 뒷부분이 2글자 안 되거나 '아파트'면 뺀다."""
+    out = []
+    for d in sorted({dong_name(r) for r in rows}):
+        for part in sorted({d, *d.split()}):
+            for stem in sorted({name_key(part), name_key(DONG_TAIL.sub("", part))}, key=len, reverse=True):
+                rest = q[len(stem):]
+                if len(stem) >= 2 and q.startswith(stem) and len(rest) >= 2 and not is_generic_name(rest):
+                    out.append((d, rest)); break
+    return out
+
+def dong_prefixed_hits(rows, q, hits):
+    """dong_prefix_split으로 읽은 동에 거래가 있는 단지 중 뒷부분이 맞는 것 [(이름, 건수)] 거래 많은 순."""
+    found = {}
+    for d, rest in dong_prefix_split(rows, q):
+        names = {apt_name(r) for r in rows if dong_name(r) == d}
+        found.update((n, c) for n, c in hits(rest) if n in names)
+    return sorted(found.items(), key=lambda x: -x[1])
+
+def prefixed_dong(rows, q):
+    """'대치은마'처럼 동 이름을 붙여 불러서 찾은 단지면 그 동('대치동'), 아니면 None. analyze가 같은 이름 다른 동 단지로 가지 않게."""
+    qn = name_key(q)
+    if not qn or any(_name_hit(qn, name_key(apt_name(r))) for r in rows): return None
+    for d, rest in dong_prefix_split(rows, re.sub(r"(단지|아파트)$", "", qn) or qn):
+        if any(dong_name(r) == d and _name_hit(rest, name_key(apt_name(r))) for r in rows): return d
+    return None
+
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터. '아파트'처럼 이름이 아닌 말이면 빈 목록"""
     if is_generic_name(name): return []
@@ -494,6 +524,8 @@ def match_complex(rows, name):
     short = re.sub(r"(단지|아파트)$", "", q)
     if not names and short and short != q:   # '목동신시가지7단지'처럼 단지·아파트를 붙여 불렀는데 자료엔 '목동신시가지7'
         names = hits(short)
+    if not names:   # '대치은마'·'여의도시범'처럼 동 이름을 앞에 붙여 불렀는데 자료엔 '은마'·'시범'
+        names = dong_prefixed_hits(rows, short or q, hits)
     if not names:
         # 비슷한 이름은 끝의 '아파트'를 떼고 견준다('없는이름아파트'가 '현대아파트'와 닮아 보이지 않게)
         bare = lambda k: re.sub(r"아파트$", "", k) or k
