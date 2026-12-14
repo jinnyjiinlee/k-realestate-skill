@@ -4011,5 +4011,8 @@ _s373 = _fd.out_of_range_notice(_hg373, _pa373, [[], _pa373[1]], 120000, 0.75, 2
 check("R373 find 예산 범위 밖 지역 알림", "분당구는 예산 안 단지가 없어요(가장 가까운 판교A 13억 6,000만원, 예산보다 13% 비싸요)" in _g373
       and "수지구" not in _g373 and "가장 비싼 싼곳" in _c373 and "--min-ratio" in _c373 and "2016년 이후 준공 단지가 없어요" in _s373
       and _fd.out_of_range_notice(_hg373, [[], _pa373[1]], [[], _pa373[1]], 120000, 0.75, None) is None)
+# R374 대화 품질: 전세가율 「좋아 나빠?」에 없으면 줄·관점별 답·기준선 두 개만(60~70% 구간 지어내기 X)
+_jr374 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**전세가율**")[1].split("\n\n")[0]
+check("R374 전세가율 용어 없으면·기준선", "- 없으면:" in _jr374 and "40% 이하·80% 넘음 둘만" in _jr374 and "같은 동네 단지와 견준다" in _jr374)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
