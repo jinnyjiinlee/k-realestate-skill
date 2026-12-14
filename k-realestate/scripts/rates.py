@@ -1,7 +1,7 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리, 환율(매매기준율). 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py | python3 rates.py --fx usd [--amount 300000]"""
 import json, math, os, sys, datetime, http.client, urllib.request
-from common import CACHE_DIR, cert_msg, clean_key, is_cert_error, read_json, save_cache, unknown_opts, usage
+from common import CACHE_DIR, cert_msg, clean_key, is_cert_error, josa, read_json, save_cache, unknown_opts, usage
 
 KEY = clean_key(os.environ.get("ECOS_KEY") or "") or "sample"   # 빈 값·따옴표·앞뒤 빈칸은 걸러 낸다
 class RatesError(Exception): pass
@@ -14,17 +14,34 @@ FX = {"usd": ("0000001", "미국 달러", 1), "eur": ("0000003", "유로", 1), "
       "chf": ("0000014", "스위스 프랑", 1), "hkd": ("0000015", "홍콩 달러", 1), "twd": ("0000031", "대만 달러", 1), "sgd": ("0000024", "싱가포르 달러", 1),
       "thb": ("0000028", "태국 바트", 1), "vnd": ("0000035", "베트남 동", 100), "php": ("0000034", "필리핀 페소", 1), "myr": ("0000025", "말레이시아 링깃", 1),
       "idr": ("0000029", "인도네시아 루피아", 100), "inr": ("0000037", "인도 루피", 1), "mnt": ("0000032", "몽골 투그릭", 1), "kzt": ("0000033", "카자흐스탄 텡게", 1),
-      "rub": ("0000043", "러시아 루블", 1), "aed": ("0000023", "아랍에미리트 디르함", 1)}
+      "rub": ("0000043", "러시아 루블", 1), "aed": ("0000023", "아랍에미리트 디르함", 1),
+      # R381: 731Y001에서 2026-12-14까지 값이 있는 나머지 통화 21개(모두 1단위)
+      "bnd": ("0000036", "브루나이 달러", 1), "pkr": ("0000038", "파키스탄 루피", 1), "bdt": ("0000039", "방글라데시 타카", 1),
+      "mxn": ("0000040", "멕시코 페소", 1), "brl": ("0000041", "브라질 헤알", 1), "ars": ("0000042", "아르헨티나 페소", 1),
+      "sek": ("0000016", "스웨덴 크로나", 1), "dkk": ("0000018", "덴마크 크로네", 1), "nok": ("0000019", "노르웨이 크로네", 1),
+      "huf": ("0000044", "헝가리 포린트", 1), "pln": ("0000045", "폴란드 즈워티", 1), "czk": ("0000046", "체코 코루나", 1),
+      "sar": ("0000020", "사우디아라비아 리얄", 1), "qar": ("0000047", "카타르 리얄", 1), "ils": ("0000048", "이스라엘 셰켈", 1),
+      "jod": ("0000049", "요르단 디나르", 1), "kwd": ("0000021", "쿠웨이트 디나르", 1), "bhd": ("0000022", "바레인 디나르", 1),
+      "try": ("0000050", "튀르키예 리라", 1), "zar": ("0000051", "남아프리카공화국 랜드", 1), "egp": ("0000052", "이집트 파운드", 1)}
+# 한국은행이 환율을 내지 않는 통화(우즈베키스탄·네팔 등): 모른다고만 하지 않고 달러로 바꿔 넣으라고 안내
+NO_BOK_FX = {"uzs": "우즈베키스탄 숨", "숨": "우즈베키스탄 숨", "npr": "네팔 루피", "네팔루피": "네팔 루피", "khr": "캄보디아 리엘", "리엘": "캄보디아 리엘",
+             "lkr": "스리랑카 루피", "스리랑카루피": "스리랑카 루피", "mmk": "미얀마 짯", "짯": "미얀마 짯", "kgs": "키르기스스탄 솜", "솜": "키르기스스탄 솜",
+             "lak": "라오스 킵", "킵": "라오스 킵", "ngn": "나이지리아 나이라", "나이라": "나이지리아 나이라", "uah": "우크라이나 흐리우냐"}
 FX_ALIAS = {"달러": "usd", "$": "usd", "dollar": "usd", "유로": "eur", "euro": "eur", "엔": "jpy", "yen": "jpy", "위안": "cny", "yuan": "cny", "rmb": "cny",
             "us$": "usd", "미국달러": "usd", "미화": "usd", "달러화": "usd", "€": "eur", "유로화": "eur", "엔화": "jpy", "일본엔": "jpy", "위안화": "cny", "인민폐": "cny",
             "파운드": "gbp", "영국파운드": "gbp", "pound": "gbp", "£": "gbp", "캐나다달러": "cad", "c$": "cad", "호주달러": "aud", "a$": "aud",
             "뉴질랜드달러": "nzd", "nz$": "nzd", "스위스프랑": "chf", "프랑": "chf", "홍콩달러": "hkd", "hk$": "hkd", "대만달러": "twd", "nt$": "twd",
             "싱가포르달러": "sgd", "싱달러": "sgd", "s$": "sgd", "바트": "thb", "태국바트": "thb", "동": "vnd", "베트남동": "vnd", "페소": "php", "필리핀페소": "php",
-            "링깃": "myr", "링기트": "myr", "루피아": "idr", "루피": "inr", "인도루피": "inr", "투그릭": "mnt", "텡게": "kzt", "루블": "rub", "디르함": "aed"}
+            "링깃": "myr", "링기트": "myr", "루피아": "idr", "루피": "inr", "인도루피": "inr", "투그릭": "mnt", "텡게": "kzt", "루블": "rub", "디르함": "aed",
+            "브루나이달러": "bnd", "파키스탄루피": "pkr", "타카": "bdt", "멕시코페소": "mxn", "헤알": "brl", "레알": "brl", "아르헨티나페소": "ars",
+            "스웨덴크로나": "sek", "크로나": "sek", "덴마크크로네": "dkk", "노르웨이크로네": "nok", "포린트": "huf", "즈워티": "pln", "즐로티": "pln", "코루나": "czk",
+            "사우디리얄": "sar", "카타르리얄": "qar", "셰켈": "ils", "세켈": "ils", "쿠웨이트디나르": "kwd", "요르단디나르": "jod", "바레인디나르": "bhd",
+            "리라": "try", "튀르키예리라": "try", "터키리라": "try", "랜드": "zar", "이집트파운드": "egp"}
 KRW_WORDS = {"krw", "원", "원화", "₩", "won"}
 FX_USAGE = ("사용법: python3 rates.py                       → 한국은행 최신 주담대 평균금리·기준금리(키 없이 돼요, 하루 캐시)\n"
             "        python3 rates.py --fx usd [--amount 300000] → 한국은행 환율(매매기준율, 최근 영업일). --amount를 주면 원·만원으로 바꿔 줘요\n"
-            "        통화: usd(달러)·eur(유로)·jpy(엔, 100엔당)·cny(위안)·gbp·cad·aud·nzd·chf·hkd·twd·sgd·thb·vnd(100동당)·php·myr·idr(100루피아당)·inr·mnt·kzt·rub·aed")
+            "        통화: usd(달러)·eur(유로)·jpy(엔, 100엔당)·cny(위안)·gbp·cad·aud·nzd·chf·hkd·twd·sgd·thb·vnd(100동당)·php·myr·idr(100루피아당)·inr·mnt·kzt·rub·aed\n"
+            "        ·bnd·pkr·bdt·mxn·brl·ars·sek·dkk·nok·huf·pln·czk·sar·qar·ils·jod·kwd·bhd·try(리라)·zar·egp (모두 43개)")
 
 def latest(stat, item, cycle="M"):
     if not KEY.isascii() or not KEY.isalnum():   # 한글·빈칸이 섞이면 주소가 깨져 「접속 못 함」으로 잘못 나온다
@@ -73,9 +90,11 @@ def get_rates():
     """주담대 평균금리·기준금리(하루 캐시, 접속 실패 때는 지난 값 stale)."""
     return _daily(CACHE_DIR / "rates.json", _rates_ok, lambda: {k: latest(*v) for k, v in SERIES.items()})
 
+def fx_word(word): return (word or "").strip().lower().replace(" ", "")
+
 def fx_code(word):
     """「USD」「달러」「$」 → usd. 모르는 통화면 None."""
-    w = (word or "").strip().lower().replace(" ", "")
+    w = fx_word(word)
     if w.endswith("화") and len(w) > 2 and w[:-1] in FX_ALIAS: w = w[:-1]   # 파운드화·루블화
     return w if w in FX else FX_ALIAS.get(w)
 
@@ -94,8 +113,16 @@ def convert(fx, amount):
     return {"amount": int(amount) if amount == int(amount) else amount, "won": round(won), "man_won": round(won / 10000),
             "note": f"{fx['date']} 한국은행 매매기준율 {fx['krw']:,}원(" + (f"{fx['unit']}" if fx["unit"] > 1 else "1") + f" {fx['currency']}당) 기준 대략이에요. 실제로 바꿀 때는 은행 환전 수수료만큼 달라져요"}
 
+# 여러 나라가 같이 쓰는 이름: 그냥 「달러」는 캐나다·호주·홍콩 달러에도, 「페소」는 멕시코·아르헨티나, 「파운드」는 이집트, 「루피」는 파키스탄에도 쓴다.
+# --amount에 이 말(또는 아래 FX_PICK 이름)만 있으면 --fx 통화 이름에 같은 말이 들어 있을 때 같은 통화로 본다(아니면 기본 통화로 보고 다르다고 안내)
+COMMON_WORDS = {"달러": "dollar", "달러화": "dollar", "$": "dollar", "dollar": "dollar", "페소": "페소", "파운드": "파운드", "pound": "파운드", "루피": "루피"}
+COMMON_DEFAULT = {"dollar": "usd", "페소": "php", "파운드": "gbp", "루피": "inr"}
+# --fx에 나라 없이 넣으면 어느 나라인지 골라 달라고 한다
+FX_PICK = {"리얄": "sar(사우디아라비아)·qar(카타르)", "디나르": "kwd(쿠웨이트)·jod(요르단)·bhd(바레인)",
+           "크로네": "dkk(덴마크)·nok(노르웨이)"}
+
 # 금액 뒤 통화 글자(「5만파운드」「300,000hk$」): 긴 것부터 지워야 「홍콩달러」가 「홍콩」으로 남지 않는다
-CURRENCY_WORDS = sorted({*FX_ALIAS, *FX, "¥", "화"}, key=len, reverse=True)
+CURRENCY_WORDS = sorted({*FX_ALIAS, *FX, *FX_PICK, "¥", "화"}, key=len, reverse=True)
 
 def _small(t):
     """「5천」「2천5」「300」 → 숫자(천 단위까지). 빈 글자는 0."""
@@ -125,10 +152,8 @@ def amount_currency(text):
     """--amount 글자 안의 통화(「5만 홍콩달러」→hkd). 긴 이름부터 찾고 없으면 None(¥는 엔·위안 둘 다라 안 본다)."""
     t = str(text).replace(" ", "").lower()
     for w in CURRENCY_WORDS:
-        if w in t and w not in ("화", "¥"): return "dollar" if w in DOLLAR_WORDS else fx_code(w)
+        if w in t and w not in ("화", "¥"): return COMMON_WORDS.get(w) or (w if w in FX_PICK else fx_code(w))
     return None
-
-DOLLAR_WORDS = {"달러", "달러화", "$", "dollar"}   # 그냥 「달러」는 캐나다·호주·홍콩 달러에도 쓴다
 
 def fx_main(argv):
     opts, i = {}, 0
@@ -141,12 +166,19 @@ def fx_main(argv):
     code = fx_code(opts["--fx"])
     if not code and opts["--fx"].strip().lower() in KRW_WORDS:
         raise SystemExit("원화는 바꿀 필요 없어요. 만원 단위로 그대로 budget.py 등에 넣어 주세요")
+    w = fx_word(opts["--fx"])
+    if not code and w in FX_PICK:   # 「리얄」「크로네」: 나라를 골라 달라고
+        raise SystemExit(f"{opts['--fx'].strip()}{josa(w, '은', '는')} 여러 나라가 쓰는 이름이에요. {FX_PICK[w]} 중에 골라 주세요(예: python3 rates.py --fx {FX_PICK[w][:3]})")
+    if not code and w in NO_BOK_FX:   # 우즈베키스탄 숨 등: 달러로 바꿔 넣으라고
+        nm = NO_BOK_FX[w]
+        raise SystemExit(f"{nm}{josa(nm, '은', '는')} 한국은행이 환율을 내지 않는 통화예요. 그 나라 은행 앱에서 달러로 바꾼 금액을 넣어 주세요(예: python3 rates.py --fx usd --amount 300000)")
     if not code: raise SystemExit(f"모르는 통화예요({opts['--fx']}). usd·eur·jpy·cny·gbp·cad·aud·hkd·twd·sgd·vnd 같은 세 글자 코드로 넣어 주세요(전체: python3 rates.py --help)")
     amount = parse_amount(opts["--amount"]) if "--amount" in opts else None
     other = amount_currency(opts["--amount"]) if amount is not None else None
-    if other == "dollar": other = None if "달러" in FX[code][1] else "usd"
+    if other in COMMON_DEFAULT or other in FX_PICK:   # 그냥 「달러」「페소」「리얄」: --fx 통화 이름에 그 말이 들어 있으면 같은 통화
+        other = None if ("달러" if other == "dollar" else other) in FX[code][1] else COMMON_DEFAULT.get(other, other)
     if other and other != code:   # --fx usd --amount 「5만 홍콩달러」: 달러로 잘못 바꾸지 않는다
-        raise SystemExit(f"--fx({code})와 --amount의 통화({other})가 달라요. 예: python3 rates.py --fx {other} --amount {opts['--amount'].replace(' ', '')}")
+        raise SystemExit(f"--fx({code})와 --amount의 통화({other})가 달라요. 예: python3 rates.py --fx {FX_PICK[other][:3] if other in FX_PICK else other} --amount {opts['--amount'].replace(' ', '')}")
     try: fx = get_fx(code)
     except RatesError as e: raise SystemExit(f"{e}. 환율 없이 계산하려면 원화 금액을 직접 물어봐 주세요")
     out = dict(fx)

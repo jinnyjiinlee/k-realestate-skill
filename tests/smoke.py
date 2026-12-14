@@ -2541,17 +2541,36 @@ for _args, _want in ((("rates.py", "--fx", "원", "--amount", "3"), "원화는 �
 # R369 새 기능: rates --fx 통화 22개(파운드·캐나다·호주·홍콩·대만·싱가포르 달러·베트남 동 등), --amount 통화가 --fx와 다르면 안내
 check("R369 새 통화 이름", [_rs177.fx_code(w) for w in ("GBP", "파운드화", "호주 달러", "HK$", "대만달러", "싱달러", "베트남동", "루피아", "루피", "텡게")]
       == ["gbp", "gbp", "aud", "hkd", "twd", "sgd", "vnd", "idr", "inr", "kzt"])
-check("R369 통화 코드 22개·코드 겹침 없음·100단위는 엔·동·루피아", len(_rs177.FX) == 22 and len({v[0] for v in _rs177.FX.values()}) == 22
+check("R369·R381 통화 코드 43개·코드 겹침 없음·100단위는 엔·동·루피아", len(_rs177.FX) == 43 and len({v[0] for v in _rs177.FX.values()}) == 43
       and {k for k, v in _rs177.FX.items() if v[2] == 100} == {"jpy", "vnd", "idr"} and all(v in _rs177.FX for v in _rs177.FX_ALIAS.values()))
 check("R369 --amount 새 통화 글자 빼고 읽기", [_rs177.parse_amount(t) for t in ("5만홍콩달러", "C$50만", "300만 동", "£2만", "1억 루피아")] == [5e4, 5e5, 3e6, 2e4, 1e8])
 check("R369 --amount 통화 찾기(그냥 달러는 달러 통화 모두)", [_rs177.amount_currency(t) for t in ("5만 홍콩달러", "$300,000", "50만 달러", "¥500만", "30만", "300만동")]
-      == ["hkd", "dollar", "dollar", None, None, "vnd"])
+      == ["hkd", "dollar", "dollar", None, None, "vnd"])   # R381: 그냥 「달러」는 여전히 dollar
 check("R369 베트남 동 100동당 환산", _rs177.convert({"currency": "VND", "krw": 5.1, "unit": 100, "date": "2026-12-14"}, 1e9)["man_won"] == 5100)
 for _args, _want in ((("rates.py", "--fx", "usd", "--amount", "5만 홍콩달러"), "--fx hkd"), (("rates.py", "--fx", "eur", "--amount", "$5만"), "통화(usd)가 달라요"),
                      (("rates.py", "--fx", "xyz"), "rates.py --help")):
     _r369 = _run(*_args); check(f"R369 {' '.join(_args[1:])} → 안내", _r369.returncode != 0 and _want in _r369.stderr)
 check("R369 --help 통화 목록에 새 통화", all(c in _run("rates.py", "--help").stdout for c in ("gbp", "twd", "vnd(100동당)", "idr(100루피아당)")))
-check("R369 README·situations 통화 22개 안내", "통화 22개" in open("README.md", encoding="utf-8").read() and "통화 22개" in _sit177)
+check("R369·R381 README·situations 통화 43개 안내", "통화 43개" in open("README.md", encoding="utf-8").read() and "통화 43개" in _sit177)
+
+# R381 새 기능: rates --fx 통화 22→43개(ECOS 731Y001 값 있는 통화 전부), 여러 나라가 쓰는 이름(페소·파운드·루피)은 --fx 통화에 맞춰,
+# 나라를 모르는 이름(리얄·크로네)은 골라 달라고, 한국은행 고시가 없는 통화(숨 등)는 달러로 넣으라고
+check("R381 새 통화 이름", [_rs177.fx_code(w) for w in ("TRY", "리라", "터키 리라", "헤알", "레알", "멕시코 페소", "랜드", "셰켈", "즐로티", "크로나", "사우디리얄", "이집트파운드")]
+      == ["try", "try", "try", "brl", "brl", "mxn", "zar", "ils", "pln", "sek", "sar", "egp"])
+check("R381 R369 별칭은 그대로(페소=필리핀·파운드=영국·루피=인도)", [_rs177.fx_code(w) for w in ("페소", "파운드", "루피")] == ["php", "gbp", "inr"])
+check("R381 --help 통화 목록 43개", all(c in _run("rates.py", "--help").stdout for c in ("try(리라)", "brl", "egp", "모두 43개")))
+check("R381 --amount 통화 이름 빼고 읽기", [_rs177.parse_amount(t) for t in ("100만리라", "50만 멕시코페소", "10만 헤알", "1만디나르")] == [1e6, 5e5, 1e5, 1e4])
+check("R381 여러 나라 이름은 공통 이름으로", [_rs177.amount_currency(t) for t in ("50만페소", "10만파운드", "500만루피", "100만리라", "5만 이집트파운드")]
+      == ["페소", "파운드", "루피", "try", "egp"])
+for _args, _want in ((("rates.py", "--fx", "리얄"), "리얄은 여러 나라가 쓰는 이름이에요. sar(사우디아라비아)·qar(카타르)"),
+                     (("rates.py", "--fx", "크로네"), "--fx dkk"), (("rates.py", "--fx", "디나르"), "kwd(쿠웨이트)"),
+                     (("rates.py", "--fx", "숨", "--amount", "1억"), "우즈베키스탄 숨은 한국은행이 환율을 내지 않는 통화예요"),
+                     (("rates.py", "--fx", "LKR"), "스리랑카 루피는"),
+                     (("rates.py", "--fx", "usd", "--amount", "10만 이집트파운드"), "통화(egp)가 달라요"),
+                     (("rates.py", "--fx", "mxn", "--amount", "50만 필리핀페소"), "통화(php)가 달라요"),
+                     (("rates.py", "--fx", "php", "--amount", "5만파운드"), "통화(gbp)가 달라요"),
+                     (("rates.py", "--fx", "usd", "--amount", "5만디나르"), "통화(디나르)가 달라요. 예: python3 rates.py --fx kwd")):
+    _r381 = _run(*_args); check(f"R381 {' '.join(_args[1:])} → 안내", _r381.returncode != 0 and _want in _r381.stderr)
 
 # R178: SKILL.md 다듬기 - 외화는 SKILL에서 바로 rates --fx로, 영어 답장엔 만 원 X, 특약 트리거
 check("R178 SKILL 트리거 특약·중복 청약 경쟁률 뺌", "특약 뭐 넣어" in _desc and '"청약 경쟁률"' not in _desc and "청약 경쟁률" in _desc)
