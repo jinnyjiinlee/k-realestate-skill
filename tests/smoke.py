@@ -3615,6 +3615,15 @@ check("R333 문서에 summary --json·spec watch", all("summary --json" in t for
     (_repo / "README.md").read_text(encoding="utf-8"), (_root / "SKILL.md").read_text(encoding="utf-8"), (_root / "rules" / "situations.md").read_text(encoding="utf-8")))
     and "감시 중인 단지" in (_repo / "README.md").read_text(encoding="utf-8"))
 
+# R334: SKILL.md 다듬기 - 상황 트리거·situations 참조 이름·리포트 spec 키 표기
+_d334 = re.search(r"^description: (.*)$", skill, re.M).group(1)
+_sit334 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+_heads334 = [l for l in _sit334.splitlines() if l.startswith("## ") or l.startswith("- **")]
+_refs334 = set(re.findall(r"situations 「([^」]+)」", skill)) | {"집 있는데 하나 더", "가계약이 깨짐", "청약 가점", "청약 당첨 뒤", "임장"}
+check("R334 트리거 전세 만기", "전세 만기" in _d334 and len(_d334) <= 1024)
+check("R334 SKILL이 부르는 situations 이름 존재", all(any(r in h for h in _heads334) for r in _refs334))
+check("R334 리포트 spec 키 표기 통일", '`"analysis"`·`"budget"`·`"switch"`·`"watch"`(`watch.py summary --json`)' in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
