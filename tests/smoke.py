@@ -2046,7 +2046,7 @@ _r = _run("rt.py", "구", "래미안", "3"); check("R138 rt.py 단지 훑기도 
 _sit139 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "situations.md").read_text(encoding="utf-8")
 _skill139 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "SKILL.md").read_text(encoding="utf-8")
 _tl139 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
-check("R139 금리 예측 첫 문장·기준금리 풀이", "아무도 정확히 맞힐 수 없어서" in _sit139 and "기준금리(한국은행이 정하는 기준 금리)" in _sit139)
+check("R139 금리 예측 첫 문장·기준금리 풀이", "아무도 정확히 맞힐 수 없어서" in _sit139 and "기준금리(한국은행이 정하는 금리, 은행 대출 금리가" in _sit139)
 check("R139 가족 의견 판정 예고 금지", "나중에 판정할 듯한 말" in _sit139)
 check("R139 전세 만기 절·SKILL 포인터", "## 전세 만기에 맞춰 사기" in _sit139 and "만기 2개월 전까지" in _sit139 and "전세 만기 맞춰 사기" in _skill139)
 check("R139 전세 만기 통보 타임라인", "만기 2개월 전까지 집주인에게" in _tl139)
@@ -3704,6 +3704,9 @@ with _tf.TemporaryDirectory() as _h:
 with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "remove", "래미안", home=_h); _r2 = _run("watch.py", "remove", "1", home=_h)
     check("R342 빈 목록 remove → 뺄 단지 없음 안내", all("뺄 단지도 없어요" in x.stderr and "Traceback" not in x.stderr for x in (_r, _r2)))
+
+# R343 기준금리 풀이가 「기준 금리」 반복이 아니라 대출 금리와의 관계로
+check("R343 기준금리 풀이 같은 말 반복 X", "한국은행이 정하는 기준 금리)" not in _sit139 and "대출 금리가 대체로 이걸 따라 움직여요" in _sit139)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
