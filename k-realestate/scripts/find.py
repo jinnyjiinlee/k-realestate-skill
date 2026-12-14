@@ -5,7 +5,7 @@ usage: python3 find.py --max 90000 --areas "마포구,서대문구" [--size 84] 
 import argparse, collections, datetime, itertools, json, math, re, statistics, sys
 from common import KoParser, count, eok, man, num, josa
 from analyze import parse_area, pyeong_big_hint, pyeong_small_hint, age_stage, med_price, AGE_LABEL
-from rt import (resolve_sgg, province_name, province_sgg, PROVINCE_MAX, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
+from rt import (resolve_sgg, province_name, province_sgg, province_city_examples, PROVINCE_MAX, collect, to_num, AmbiguousRegion, exit_ambiguous, apt_name, dong_name, sale_rows, broker_rows,
                 deal_ym, area_type, SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE)
 
 def age_flag(build_year):
@@ -144,10 +144,9 @@ def province_hits(q):
     prov = province_name(q)
     if not prov: return None
     hits = province_sgg(prov)
-    cities = list(dict.fromkeys(n.split()[1] for _, n in hits))
     if len(hits) > PROVINCE_MAX:
         raise SystemExit(f"{prov}{josa(prov, '은', '는')} 시·군·구가 {len(hits)}곳이라 한 번에 다 훑기엔 너무 넓어요. "
-                         f'시 이름 몇 개로 좁혀 주세요. 예: --areas "{",".join(c[:-1] for c in cities[:3])}"')
+                         f'시 이름 몇 개로 좁혀 주세요. 예: --areas "{",".join(province_city_examples(hits, 3))}"')
     print(f"{prov} {len(hits)}개 시·군·구를 모두 훑어요. 처음 한 번은 실거래 API를 {len(hits) * SCAN_MONTHS}번까지 불러 "
           "1~2분 걸릴 수 있어요(다음부턴 저장해 둔 자료로 빨라요)", file=sys.stderr)
     return hits

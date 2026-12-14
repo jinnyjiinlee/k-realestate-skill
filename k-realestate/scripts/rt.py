@@ -202,6 +202,10 @@ def province_sgg(prov):
     inside = [(c, n) for c, n in sgg.items() if n.startswith(prov + " ")]
     return [(c, n) for c, n in inside if not any(m.startswith(n + " ") for _, m in inside)]
 
+def province_city_examples(hits, k):
+    """너무 넓은 시·도(경기)에서 「시 이름으로 넣어 주세요」 예로 쓸 앞쪽 시·군 k개, 끝 글자(시·군) 뗀 꼴: ['수원', '성남']."""
+    return [c[:-1] for c in dict.fromkeys(n.split()[1] for _, n in hits)][:k]
+
 REPORT_DAYS = 30   # 실거래 신고 기한: 계약일부터 30일(부동산 거래신고법 제3조)
 
 def pending_months(today=None):
@@ -378,9 +382,8 @@ def province_locate(prov, apt, said=None):
     hits = province_sgg(prov)
     short = lambda n: " ".join(n.split()[1:])   # '부산광역시 해운대구' → '해운대구', '경상남도 창원시 성산구' → '창원시 성산구'
     if len(hits) > PROVINCE_MAX:
-        cities = list(dict.fromkeys(n.split()[1] for _, n in hits))
         raise AmbiguousRegion(prov, hits, msg=f"{prov}{josa(prov, '은', '는')} 시·군·구가 {len(hits)}곳이라 단지를 찾아 다 훑기엔 너무 넓어요. "
-                                              f"시 이름으로 넣어 주세요(예: {cities[0][:-1]}, {cities[1][:-1]})")
+                                              f"시 이름으로 넣어 주세요(예: {', '.join(province_city_examples(hits, 2))})")
     if is_generic_name(apt): raise AmbiguousRegion(prov, hits)
     calls = len(hits) * PROVINCE_PROBE_MONTHS
     print(f"{prov} {len(hits)}개 시·군·구에서 '{apt}'{josa(apt, '을', '를')} 찾아요. 처음 한 번은 실거래 API를 {calls}번까지 불러요"

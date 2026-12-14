@@ -319,64 +319,78 @@ def peak_skip_text(lone, wait):
             ([f"뒤 거래로 확인 전인 튀는 최근 거래 {len(wait)}건"] if wait else [])
     return f"({', '.join(parts)} 뺌)" if parts else ""
 
+def last_day_deals(brk):
+    """마지막 거래일의 중개거래(3건까지). 신고 자료엔 시각이 없어 그날 거래는 다 같이 보여 준다."""
+    return [r for r in brk if deal_order(r) == deal_order(brk[-1])][:3]
+
 def last_deal_text(brk, ref):
     """summary의 마지막 거래 토막: ' · 마지막 거래 2026.12.10 2.58억·2.31억(같은 날 2건)'. brk = 중개거래(오래된 것 → 최근).
     마지막 날 거래가 여러 건이면 3건까지 다 보인다: 신고 자료엔 시각이 없어 어느 게 마지막인지 모르고, 한 건만 고르면
     analyze 최근 거래 목록과 다른 값을 보였다(창원 성원 59㎡ 2026.12.10 2.58억·2.31억 중 summary는 2.31억만)."""
-    last = brk[-1]
-    day = [r for r in brk if deal_order(r) == deal_order(last)][:3]
+    day = last_day_deals(brk)
     odd = any(is_unusual(deal_price(r), ref) for r in day)
-    return (f' · 마지막 거래 {deal_date(last)} {"·".join(eok_dec(deal_price(r)) for r in day)}'
+    return (f' · 마지막 거래 {deal_date(brk[-1])} {"·".join(eok_dec(deal_price(r)) for r in day)}'
             + (f'(같은 날 {len(day)}건)' if len(day) > 1 else "")
             + ("(시세와 20% 넘게 차이 나는 특이 거래" + (" 섞임)" if len(day) > 1 else ")") if odd else ""))
 
-def summary_line(item, mine, jeonse=None, num=None):
-    """감시 단지 하나를 한 줄로: 최근 시세 · 24개월 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
-    · 전세(jeonse = jeonse_block 결과, 없으면 생략). num을 주면 「- 」 대신 list 번호(「2. 」)로 시작한다."""
+def summary_facts(item, mine):
+    """summary_line·summary_data가 같이 쓰는 숫자를 한 번에: 거래 평형(감시 평형과 다를 때만), 중개거래,
+    최근 시세와 쓴 거래, 최고가 거래와 뺀 거래(혼자 튀는 비싼 거래는 analyze와 같은 기준으로 뺌), 최고가 대비 %.
+    중개거래가 없으면 brk만 빈 목록."""
     t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
-    head = (f"{num}. " if num else "- ") + label(item) + (f'(거래 평형 {t}㎡)' if t is not None and t != int(item["size"]) else "") + ": "
-    brk = brokered(mine)
+    f = {"trade_size": t if t is not None and t != int(item["size"]) else None, "brk": brokered(mine)}
+    if not f["brk"]: return f
+    f["ref"], f["used"] = summary_ref(f["brk"])
+    f["top"], f["lone"], f["wait"] = peak_deal(f["brk"])
+    f["peak"] = deal_price(f["top"])
+    f["gap"] = (f["ref"] / f["peak"] - 1) * 100
+    return f
+
+def summary_line(item, mine, jeonse=None, num=None, facts=None):
+    """감시 단지 하나를 한 줄로: 최근 시세 · 24개월 최고가 대비 · 마지막 거래 · 24개월 거래 수(직거래는 시세에서 뺌)
+    · 전세(jeonse = jeonse_block 결과, 없으면 생략). num을 주면 「- 」 대신 list 번호(「2. 」)로 시작한다.
+    facts = 이미 구한 summary_facts(summary_data가 다시 계산하지 않게)."""
+    f = facts or summary_facts(item, mine)
+    head = (f"{num}. " if num else "- ") + label(item) + (f'(거래 평형 {f["trade_size"]}㎡)' if f["trade_size"] is not None else "") + ": "
+    brk = f["brk"]
     if not brk:
         return head + "지난 24개월 중개거래가 없어요" + (f' (직거래 {len(mine)}건만 있음)' if mine else "")
-    ref, used = summary_ref(brk)
-    top, lone, wait = peak_deal(brk)   # 혼자 튀는 비싼 거래(꼭대기층 등)는 최고가에서 뺀다(analyze와 같은 기준)
-    peak = deal_price(top)
-    gap = (ref / peak - 1) * 100
+    used = f["used"]
     n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
     basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
-    return (head + f'최근 시세 {eok_dec(ref)}({basis}) · 24개월 최고가 {eok_dec(peak)}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
-            (" · 지금이 최고가 수준" if gap > -0.5 else f" 대비 {gap:.1f}%") +
-            peak_skip_text(lone, wait) + last_deal_text(brk, ref) +
+    return (head + f'최근 시세 {eok_dec(f["ref"])}({basis}) · 24개월 최고가 {eok_dec(f["peak"])}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
+            (" · 지금이 최고가 수준" if f["gap"] > -0.5 else f' 대비 {f["gap"]:.1f}%') +
+            peak_skip_text(f["lone"], f["wait"]) + last_deal_text(brk, f["ref"]) +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
             + jeonse_text(jeonse))
+
+def jeonse_data(jeonse):
+    """summary --json의 전세 칸: jeonse_block 결과에서 리포트 표가 쓰는 것만."""
+    j = {"median": jeonse.get("jeonse_median"), "ratio_pct": jeonse.get("ratio_pct"), "n": jeonse.get("n")}
+    if jeonse.get("basis_note"): j["mixed_renewals"] = True
+    if jeonse.get("public_excluded"): j["public_excluded"] = jeonse["public_excluded"]
+    tr = jeonse.get("trend")
+    if tr and tr.get("change_pct") is not None:
+        j["trend"] = {k: tr[k] for k in ("from_months", "from", "to_months", "to", "change_pct")}
+    return j
 
 def summary_data(item, mine, jeonse=None, num=None):
     """summary --json 한 단지: summary_line과 같은 숫자를 칸으로(금액은 만원). 결정 리포트 spec "watch"에 통째로 넣는다.
     line = 같은 단지의 summary 한 줄(말로 전할 때 그대로 읽는다)."""
-    d = {"num": num, "label": label(item), "line": summary_line(item, mine, jeonse, num)}
-    t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
-    if t is not None and t != int(item["size"]): d["trade_size"] = t
-    brk = brokered(mine)
+    f = summary_facts(item, mine)
+    d = {"num": num, "label": label(item), "line": summary_line(item, mine, jeonse, num, f)}
+    if f["trade_size"] is not None: d["trade_size"] = f["trade_size"]
+    brk = f["brk"]
     if not brk:
         d.update(no_broker=True, direct_24m=len(mine)); return d
-    ref, used = summary_ref(brk)
-    top, lone, wait = peak_deal(brk)
-    peak = deal_price(top)
-    last = [r for r in brk if deal_order(r) == deal_order(brk[-1])][:3]
-    d.update(price=ref, price_n=len(used), price_recent=used[0]["ym"] in months_back(6),
+    used = f["used"]
+    d.update(price=f["ref"], price_n=len(used), price_recent=used[0]["ym"] in months_back(6),
              price_basis=basis_span(deal_date(r)[:7] for r in used),
-             peak=peak, peak_date=deal_date(top), from_peak_pct=round((ref / peak - 1) * 100, 1),
-             last_date=deal_date(brk[-1]), last_prices=[deal_price(r) for r in last],
+             peak=f["peak"], peak_date=deal_date(f["top"]), from_peak_pct=round(f["gap"], 1),
+             last_date=deal_date(brk[-1]), last_prices=[deal_price(r) for r in last_day_deals(brk)],
              trades_24m=len(brk), direct_24m=len(mine) - len(brk))
-    if lone or wait: d["peak_skipped"] = len(lone) + len(wait)
-    if jeonse:
-        j = {"median": jeonse.get("jeonse_median"), "ratio_pct": jeonse.get("ratio_pct"), "n": jeonse.get("n")}
-        if jeonse.get("basis_note"): j["mixed_renewals"] = True
-        if jeonse.get("public_excluded"): j["public_excluded"] = jeonse["public_excluded"]
-        tr = jeonse.get("trend")
-        if tr and tr.get("change_pct") is not None:
-            j["trend"] = {k: tr[k] for k in ("from_months", "from", "to_months", "to", "change_pct")}
-        d["jeonse"] = j
+    if f["lone"] or f["wait"]: d["peak_skipped"] = len(f["lone"]) + len(f["wait"])
+    if jeonse: d["jeonse"] = jeonse_data(jeonse)
     return d
 
 def check(item, seen, mine=None):

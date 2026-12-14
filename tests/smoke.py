@@ -3708,5 +3708,15 @@ with _tf.TemporaryDirectory() as _h:
 # R343 기준금리 풀이가 「기준 금리」 반복이 아니라 대출 금리와의 관계로
 check("R343 기준금리 풀이 같은 말 반복 X", "한국은행이 정하는 기준 금리)" not in _sit139 and "대출 금리가 대체로 이걸 따라 움직여요" in _sit139)
 
+# R344 코드 품질: summary_line·summary_data가 summary_facts 하나를 같이 쓴다(숫자가 따로 놀지 않게), 시·도 예시 시 이름 하나로
+_f344 = _wt.summary_facts(_it45, _rows45)
+_d344 = _wt.summary_data(_it45, _rows45)
+check("R344 summary_facts = summary_data 숫자", _d344["price"] == _f344["ref"] and _d344["peak"] == _f344["peak"]
+      and _d344["from_peak_pct"] == round(_f344["gap"], 1) and _wt.summary_line(_it45, _rows45, facts=_f344) == _d344["line"] == _s45)
+check("R344 summary_facts 중개거래 없으면 brk만", _wt.summary_facts(_it45, [_mk45("202606", 1, 9000, "직거래")]) == {"trade_size": None, "brk": []})
+check("R344 last_day_deals 같은 날 3건까지", len(_wt.last_day_deals([_mk45("202606", 9, 1)] * 5)) == 3)
+_h344 = [("1", "경기도 수원시 장안구"), ("2", "경기도 수원시 권선구"), ("3", "경기도 성남시 분당구"), ("4", "경기도 가평군")]
+check("R344 province_city_examples 시·군 이름 겹치지 않게", _rt.province_city_examples(_h344, 3) == ["수원", "성남", "가평"])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
