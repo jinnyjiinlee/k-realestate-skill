@@ -4035,5 +4035,15 @@ check("R376 윈도우 ZIP 업데이트 블록", "Invoke-WebRequest" in _up376 an
 check("R376 rm -rf 설명에 ZIP 원본·윈도우 PATH·diff 없을 때", "ZIP으로 받을 때 홈 폴더에 받아 둔 옛 원본" in _rd376 and "PowerShell을 닫았다 다시 열어" in _rd376
       and "`diff`·`ls -ld`를 못 쓸 때도" in _rd376 and "`diff`·`ls -ld`를 못 쓸 때도" in (_root / "rules" / "setup.md").read_text(encoding="utf-8"))
 
+# R377 용어·원칙: 다운계약 용어(70개, 제28조 10%)·자금조달 토허 증빙(2026-02-10)·원칙 표 전세가율 기준선 glossary와 맞춤
+_g377 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_ct377 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_pr377 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+_dn377 = _g377.split("**다운계약 / 업계약")[1].split("\n\n")[0] if "**다운계약 / 업계약" in _g377 else ""
+check("R377 다운계약 용어", "제28조 제3항" in _dn377 and "10% 이하" in _dn377 and "「다운계약 / 업계약」" in _ct377)
+check("R377 용어 수 README와 맞음", sum(1 for l in _g377.splitlines() if l.startswith("**")) == 70 and "용어 사전 70개" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+check("R377 자금조달 토허 증빙", "2026-02-10" in _g377.split("**자금조달계획서**")[1].split("\n\n")[0] and "토지거래허가구역 허가 거래는 증빙" in _ct377)
+check("R377 원칙 표 전세가율 60~70 기준선 X", "| 전세가율 60~70% 이상 |" not in _pr377 and "| 전세가율 40% 이하 / 80% 넘음 |" in _pr377)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
