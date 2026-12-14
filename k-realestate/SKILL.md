@@ -94,7 +94,7 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
 5. **판단 원칙에 비춰 보기**: `rules/principles.md`에서 후보마다 3~6개를 골라 숫자로 통과/주의/미달. 「의견이 갈리는 쟁점」은 사용자 상황(7번 몇 년 살지, 자금 여유)에 맞는 쪽과 이유
 6. **결론과 리포트**: 결론 하나(추천·보류·비추천) + 이유 + 계약 전에 할 일 5개(`rules/contract_timeline.md`에서 골라 8번 이사 시기에 맞춘 날짜로)
    - spec JSON → `python3 report.py spec.json <출력.html>` → 브라우저. 예 `templates/spec_example.json`. `"analysis"`·`"budget"`·`"switch"`·`"watch"`(`watch.py summary --json`) 통째로
-   - 저장: 대화하던 폴더의 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 크롬 `--print-to-pdf`
+   - 저장: 대화하던 폴더의 `k-realestate-reports/YYYY-MM-DD_<단지>.html`, PDF는 끝에 `--pdf`
 7. **관심 단지 감시**(급매·신고가·「요즘 어때」·감시 빼기): situations 「관심 단지 감시」대로 `watch.py`
 
 ## 지켜야 할 것

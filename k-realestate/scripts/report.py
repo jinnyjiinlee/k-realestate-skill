@@ -1,6 +1,6 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
-import json, sys, html, pathlib, re
+import json, sys, html, pathlib, re, os, shutil, subprocess, tempfile
 from common import usage, eok, write_atomic, basis_span   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
 
 E = html.escape
@@ -583,10 +583,58 @@ def save_page(page, src, dst):
         raise SystemExit(f"리포트 파일을 저장하지 못했어요: {dst}. 권한이 없거나 없는 위치예요. 쓸 수 있는 폴더(예: ~/Desktop/리포트.html)로 다시 넣어 주세요")
     return dst, renamed
 
+# PDF를 뽑을 브라우저(크롬 계열은 headless --print-to-pdf가 된다). K_REALESTATE_BROWSER로 직접 지정할 수 있다
+BROWSER_PATHS = ("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+                 "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+                 "/Applications/Chromium.app/Contents/MacOS/Chromium")
+BROWSER_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "chrome", "msedge")
+WIN_BROWSERS = (r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe")
+
+def find_browser():
+    """PDF용 브라우저 실행 파일 경로 또는 None. 지정(K_REALESTATE_BROWSER) → 맥 앱 → PATH → 윈도우 설치 폴더 순."""
+    env = os.environ.get("K_REALESTATE_BROWSER", "").strip()
+    if env: return env if pathlib.Path(env).expanduser().is_file() else None
+    for p in BROWSER_PATHS:
+        if pathlib.Path(p).is_file(): return p
+    for n in BROWSER_NAMES:
+        if (w := shutil.which(n)): return w
+    for root in filter(None, (os.environ.get(k) for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"))):
+        for rel in WIN_BROWSERS:
+            if (pathlib.Path(root) / rel).is_file(): return str(pathlib.Path(root) / rel)
+    return None
+
+PDF_FALLBACK = "HTML을 브라우저로 열고 인쇄 → 「PDF로 저장」을 누르면 같은 PDF가 나와요"
+
+def make_pdf(html_path):
+    """리포트 HTML 옆에 같은 이름 .pdf를 만든다 → (pdf 경로 또는 None, 안내 한 줄). 실패해도 HTML은 그대로 둔다."""
+    exe = find_browser()
+    if not exe:
+        return None, "크롬이나 엣지를 못 찾아서 PDF는 못 만들었어요. " + PDF_FALLBACK
+    pdf = html_path.with_suffix(".pdf")
+    with tempfile.TemporaryDirectory() as prof:   # 따로 프로필을 써야 열려 있는 크롬 창과 부딪히지 않는다
+        cmd = [exe, "--headless", "--disable-gpu", "--no-first-run", f"--user-data-dir={prof}",
+               "--no-pdf-header-footer", "--print-to-pdf-no-header",   # 날짜·파일 경로 머리말 빼기(새·옛 크롬 이름 둘 다)
+               "--virtual-time-budget=8000",   # 웹 글꼴(Pretendard)을 받은 뒤 인쇄
+               f"--print-to-pdf={pdf}", html_path.resolve().as_uri()]
+        try:
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90)
+        except (OSError, subprocess.SubprocessError):
+            return None, "브라우저로 PDF를 만들다 멈췄어요. " + PDF_FALLBACK
+    if not pdf.is_file() or pdf.stat().st_size == 0:
+        return None, "브라우저가 PDF를 만들지 못했어요. " + PDF_FALLBACK
+    return pdf, f"PDF도 만들었어요: {pdf}"
+
+USAGE = ("사용법: python3 report.py <spec.json> <출력.html> [--pdf]\n"
+         "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html --pdf\n"
+         "  --pdf: 같은 이름 .pdf도 만들기(A4, 크롬·엣지 필요. 못 찾으면 HTML만 만들고 안내)")
+
 if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a.strip().lower() not in ("--pdf", "-pdf")]
+    want_pdf = len(args) < len(sys.argv) - 1
+    if len(args) == 3 and args[2].strip().lower() == "pdf": args, want_pdf = args[:2], True   # 「… 리포트.html pdf」도
+    sys.argv[1:] = args
     if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
-        usage("사용법: python3 report.py <spec.json> <출력.html>\n"
-                         "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
+        usage(USAGE)
     for what, arg in (("spec JSON 파일", sys.argv[1]), ("출력 HTML 파일", sys.argv[2])):
         if not arg.strip():   # Path("")는 현재 폴더(.)가 돼서 「폴더를 넣었어요: .」로 헷갈리게 나온다
             raise SystemExit(f"{what} 경로가 비어 있어요. 예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
@@ -602,5 +650,6 @@ if __name__ == "__main__":
         raise SystemExit(f"spec 안의 analyze·budget 결과가 일부 빠졌거나 손으로 고쳐져서 리포트를 못 그렸어요{what}. "
                          "스크립트 결과를 손대지 말고 통째로 다시 넣어 주세요")
     dst, renamed = save_page(page, src, dst)
-    print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. PDF는 브라우저 인쇄 → PDF로 저장)"
+    print(f"리포트를 만들었어요: {dst}  (브라우저로 열면 돼요. " + ("PDF는 아래 줄)" if want_pdf else "PDF는 --pdf를 붙이거나 브라우저 인쇄 → PDF로 저장)")
           + ("\n브라우저로 바로 열리게 이름 끝에 .html을 붙였어요" if renamed else ""))
+    if want_pdf: print(make_pdf(dst)[1])

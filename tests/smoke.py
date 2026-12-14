@@ -4217,5 +4217,35 @@ _h464a, _h464b = _rp464.budget_block(_b464), _rp464.budget_block({**_b464, "pric
 check("R464 예산 칸 껍데기 한 번씩", all(h.count('<section class="budget"><h2>우리 예산</h2>') == 1 and h.endswith("</section>") for h in (_h464a, _h464b))
       and "nums one" in _h464a and "nums one" not in _h464b)
 
+# R465 새 기능: report.py --pdf(같은 이름 A4 PDF, 크롬·엣지 headless). 가짜 브라우저로 인터넷 없이
+_d465 = pathlib.Path(_tf.mkdtemp())
+_fake465 = _d465 / "fakebrowser"
+_fake465.write_text("#!" + sys.executable + "\nimport sys,pathlib\na=sys.argv[1:]\n"
+                    "o=[x.split('=',1)[1] for x in a if x.startswith('--print-to-pdf=')][0]\n"
+                    "pathlib.Path(o).write_bytes(b'%PDF-1.4 ' + ' '.join(a).encode())\n", encoding="utf-8")
+_fake465.chmod(0o755)
+_rep465 = str(_root / "scripts" / "report.py"); _spec465 = str(_root / "templates" / "spec_example.json")
+_env465 = {**_os.environ, "K_REALESTATE_BROWSER": str(_fake465)}
+_r465 = _sp.run([sys.executable, _rep465, _spec465, str(_d465 / "리포트.html"), "--pdf"], capture_output=True, text=True, env=_env465)
+_pdf465 = _d465 / "리포트.pdf"
+_args465 = _pdf465.read_bytes().decode() if _pdf465.is_file() else ""
+check("R465 --pdf 같은 이름 PDF·안내", _r465.returncode == 0 and (_d465 / "리포트.html").is_file() and _args465.startswith("%PDF")
+      and f"PDF도 만들었어요: {_pdf465}" in _r465.stdout)
+check("R465 --pdf 머리말 없이·HTML 파일 주소·따로 프로필", "--no-pdf-header-footer" in _args465 and "--headless" in _args465
+      and (_d465 / "리포트.html").resolve().as_uri() in _args465 and "--user-data-dir=" in _args465)
+_r465b = _sp.run([sys.executable, _rep465, "--pdf", _spec465, str(_d465 / "b.html")], capture_output=True, text=True, env=_env465)
+_r465c = _sp.run([sys.executable, _rep465, _spec465, str(_d465 / "c.html"), "pdf"], capture_output=True, text=True, env=_env465)
+check("R465 --pdf 앞에 넣어도·「pdf」만 써도", _r465b.returncode == 0 and (_d465 / "b.pdf").is_file() and _r465c.returncode == 0 and (_d465 / "c.pdf").is_file())
+_r465d = _sp.run([sys.executable, _rep465, _spec465, str(_d465 / "d.html"), "--pdf"], capture_output=True, text=True,
+                 env={**_os.environ, "K_REALESTATE_BROWSER": str(_d465 / "없는브라우저")})
+check("R465 브라우저 없으면 HTML은 남기고 인쇄 안내 한 줄", _r465d.returncode == 0 and (_d465 / "d.html").is_file() and not (_d465 / "d.pdf").exists()
+      and "크롬이나 엣지를 못 찾아서 PDF는 못 만들었어요" in _r465d.stdout and "「PDF로 저장」" in _r465d.stdout)
+_r465e = _sp.run([sys.executable, _rep465, _spec465, str(_d465 / "e.html")], capture_output=True, text=True, env=_env465)
+check("R465 --pdf 없으면 PDF 안 만듦·옵션 안내", _r465e.returncode == 0 and not (_d465 / "e.pdf").exists() and "--pdf를 붙이거나" in _r465e.stdout)
+_h465 = _sp.run([sys.executable, _rep465, "-h"], capture_output=True, text=True)
+check("R465 사용법·SKILL·README에 --pdf", "[--pdf]" in _h465.stdout and "끝에 `--pdf`" in skill
+      and "~/리포트-예시.html --pdf" in (_root.parent / "README.md").read_text(encoding="utf-8")
+      and "**리포트를 PDF로 받을 수 있나요?**" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

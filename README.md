@@ -196,7 +196,7 @@ python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 
 갈아타기 예시도 있어요. `templates/spec_switch_example.json`은 노원 84㎡를 팔고 성동 84㎡로 옮기는 1주택자 사례라 「갈아타기 기한」 칸과 「감시 중인 단지」 표가 어떻게 붙는지 바로 볼 수 있어요(`scripts` 폴더에서 `python3 report.py ../templates/spec_switch_example.json ~/갈아타기-예시.html`).
 
-대화하던 폴더의 `k-realestate-reports/`에 저장되고, 휴대폰에서도 볼 수 있게 만들어져요.
+대화하던 폴더의 `k-realestate-reports/`에 저장되고, 휴대폰에서도 볼 수 있게 만들어져요. 「PDF로도 줘」라고 하면 같은 이름의 A4 PDF도 옆에 만들어 줘요(크롬이나 엣지가 깔려 있으면 돼요. 없으면 HTML을 브라우저로 열고 인쇄 → 「PDF로 저장」).
 
 ## 설치 (10분)
 
@@ -532,6 +532,7 @@ python3 find.py --max 70000 --areas "은평구,서대문구" --size 84
 - `python3 watch.py summary --json`: 같은 내용을 JSON으로(금액 만원). 결정 리포트 spec의 `"watch"`에 통째로 넣으면 「감시 중인 단지」 표가 생겨요
 - `python3 report.py ../templates/spec_example.json ~/리포트-예시.html`: 결정 리포트 예시 만들기
 - `python3 report.py ../templates/spec_switch_example.json ~/갈아타기-예시.html`: 갈아타기 예시(갈아타기 기한 칸·감시 중인 단지 표까지)
+- `python3 report.py ../templates/spec_example.json ~/리포트-예시.html --pdf`: 같은 이름 PDF(`~/리포트-예시.pdf`, A4)도 같이. 크롬·엣지를 찾아 쓰고, 다른 곳에 깔렸으면 `K_REALESTATE_BROWSER=<실행 파일 경로>`
 - `open ~/리포트-예시.html`: 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 - `python3 build_sgg.py`: 지역 코드 최신화(법정동코드 API 필요)
 
@@ -608,6 +609,9 @@ Claude Code에서 쓰도록 만들었어요. 터미널의 Claude Code처럼 내 
 
 **호가(지금 나온 매물 가격)도 보여주나요?**
 아니요. 호가는 공공데이터에 없어요. 실제 계약된 가격(실거래가)으로만 판단해요.
+
+**리포트를 PDF로 받을 수 있나요?**
+돼요. 「PDF로도 줘」라고 하면 HTML 옆에 같은 이름의 A4 PDF를 만들어요(후보마다 새 쪽에서 시작). 컴퓨터에 크롬이나 엣지가 있어야 하고, 없으면 HTML을 브라우저로 열어 인쇄 → 「PDF로 저장」을 누르면 같은 모양으로 나와요.
 
 **전세가 몇 년 새 얼마나 올랐는지도 보나요?**
 돼요. 기본은 최근 1년 새 전세 계약 흐름이고, 「3년 치 전세 흐름 보여 줘」라고 하면 3년(36개월)까지 늘려 리포트 전세 띠와 「처음 3달 → 최근 3달」 변화를 그 기간으로 보여줘요. 갱신 계약(5% 상한)은 빼고 새 계약만 봐요. 감시 중인 단지들도 「감시 단지 전세 3년 치로 보여 줘」라고 하면 한꺼번에 같은 기간으로 봐요.
