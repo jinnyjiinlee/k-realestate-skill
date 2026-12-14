@@ -4069,5 +4069,11 @@ check("R378 키 없음 첫 안내", "필수 API 4개 활용신청" in _msg378(_c
 _cm378.KEY_FILE = _old378[0]
 if _old378[1] is not None: _cm378.os.environ["DATA_GO_KR_KEY"] = _old378[1]
 
+# R379: 두 단지 비교 - 첫 줄에 한쪽 손 X, 줄임말 X·합산 이름, 다른 구 전세가율 차이를 장점으로 X
+_sit379 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 두 단지 비교")[1].split("\n## ")[0]
+check("R379 두 단지 비교 한쪽 손 X(situations·SKILL)", "한쪽 손을 들지 않는다" in _sit379 and "한쪽 손 X" in skill)
+check("R379 두 단지 비교 줄임말 X·합산 이름", "줄임말" in _sit379 and "included_names" in _sit379)
+check("R379 두 단지 비교 전세가율 기준선", "40% 이하·80% 넘음" in _sit379 and "40% 이하·80% 넘음 둘만" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
