@@ -342,9 +342,7 @@ def fetch(kind, sgg_code, ym):
     while True:
         j = call_json(EP[kind], {"LAWD_CD": sgg_code, "DEAL_YMD": ym, "numOfRows": 1000,
                                  "pageNo": page, "_type": "json"}, cache_days=cache_days_for(ym), check=rt_error)
-        err = rt_error(j)
-        if err: raise SystemExit(err)
-        body = j["response"]["body"]
+        body = j["response"]["body"]   # rt_error에 걸린 응답은 call_json이 돌려주지 않는다(못 받으면 Unreachable 한 줄)
         got = body.get("items") or {}
         got = got.get("item", []) if isinstance(got, dict) else []
         got = got if isinstance(got, list) else [got]

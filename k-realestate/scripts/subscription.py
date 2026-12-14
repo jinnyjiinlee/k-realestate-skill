@@ -22,8 +22,7 @@ def _all(url, cond, cache_days, per=500, check=None):
         first = check if page == 1 else None
         bad = lambda j: odcloud_error(url, j) or (first(j) if first else None)
         j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days, check=bad)
-        if (err := odcloud_error(url, j)): raise SystemExit(err)
-        got = j["data"]
+        got = j["data"]   # bad에 걸린 응답은 call_json이 돌려주지 않는다(못 받으면 Unreachable 한 줄)
         rows += got
         try: total = int(j.get("matchCount") or 0)
         except (TypeError, ValueError): total = 0   # 개수를 못 읽으면 받은 페이지까지만(끝없이 넘기지 않게)

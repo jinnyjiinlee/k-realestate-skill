@@ -300,12 +300,13 @@ def not_found(where, apt_q, months, cands, trades=()):
         return {"error": f"'{apt_q}'만으로는 단지를 고를 수 없어요. 단지 이름을 넣어 주세요", "did_you_mean": [],
                 "hint": f"단지 이름을 짧게(예: 래미안, 푸르지오) 넣어 주세요.{tip}"}
     parts = several_names(apt_q)
+    similar = suggest_names([n for n, _ in cands], apt_q)
     if parts:   # '래미안푸르지오, 마포자이'를 한 칸에: 실제 이름에도 쉼표가 있어 못 찾았을 때만 알린다
         return {"error": f"{where}에서 '{apt_q}' 이름의 단지를 못 찾았어요",
-                "did_you_mean": suggest_names([n for n, _ in cands], apt_q),
+                "did_you_mean": similar,
                 "hint": several_names_msg(parts, f'python3 analyze.py "{where}" "{parts[0]}" 84') + ". 두 단지를 견주려면 각각 진단한 뒤 리포트에 같이 넣으면 돼요"}
     return {"error": f"{where}에서 최근 {months}개월 '{apt_q}' 거래를 못 찾았어요",
-            "did_you_mean": suggest_names([n for n, _ in cands], apt_q),
+            "did_you_mean": similar,
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
 def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
@@ -533,6 +534,7 @@ def regroup_lumped(pos):
     return out if len(pos) != 3 or " " in out[0] else pos
 
 VALUE_OPTS = ("--dong", "--months", "--jeonse-months")   # 뒤 한 칸이 값인 옵션
+ARG_OPTS = VALUE_OPTS + ("--size",)   # 사용자가 넣는 옵션 전부(--size는 size_to_positional이 세 번째 칸으로 바꾼다)
 USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] [--jeonse-months 36]'
 
 def size_to_positional(argv):
@@ -545,13 +547,12 @@ def size_to_positional(argv):
     return argv + [size]   # 옵션 뒤 맨 끝에 둬도 세 번째 위치 인자가 된다
 
 def main(raw):
-    raw = split_lumped(raw, VALUE_OPTS + ("--size",))
-    pos = positionals(raw, VALUE_OPTS + ("--size",))
+    raw = split_lumped(raw, ARG_OPTS)
+    pos = positionals(raw, ARG_OPTS)
     if not {"-h", "--help"} & set(raw) and (fixed := regroup_lumped(pos)) != pos:   # 지역·단지·면적을 한 덩어리로 넣음
         print(f"참고: 지역 「{fixed[0]}」, 단지 「{fixed[1]}」" + (f", 전용 {fixed[2]}" if len(fixed) > 2 else "")
               + "로 나눠 읽었어요. 이름에 띄어쓰기가 있으면 따옴표로 따로 묶어 주세요", file=sys.stderr)
-        opts = VALUE_OPTS + ("--size",)
-        raw = fixed + [x for i, x in enumerate(raw) if x.startswith("--") or (i and raw[i - 1] in opts)]   # 옵션과 그 값은 그대로 뒤에
+        raw = fixed + [x for i, x in enumerate(raw) if x.startswith("--") or (i and raw[i - 1] in ARG_OPTS)]   # 옵션과 그 값은 그대로 뒤에
     argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, VALUE_OPTS)
@@ -559,10 +560,10 @@ def main(raw):
     want_help = bool({"-h", "--help"} & set(argv))   # 위 경우까지 포함: 사용법을 보여 줄 때
     if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
-    if len(positionals(raw, VALUE_OPTS + ("--size",))) == 1 and not asked_help:   # 지역만 넣음: 사용법 통째보다 빠진 칸 한 줄
+    if len(positionals(raw, ARG_OPTS)) == 1 and not asked_help:   # 지역만 넣음: 사용법 통째보다 빠진 칸 한 줄
         raise SystemExit(f"단지 이름이 빠졌어요. 지역 뒤에 단지 이름을 넣어 주세요. 예: python3 analyze.py {a[0] if a else '마포구'} 래미안푸르지오 84(면적은 --size 84로 넣어도 돼요)")
     if not want_help:   # --region 마포구 --apt 래미안처럼 옵션을 잘못 쓰면 사용법보다 그 안내가 먼저
-        unknown_opts(argv, VALUE_OPTS + ("--size",), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
+        unknown_opts(argv, ARG_OPTS, "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if len(a) < 2 or want_help: usage(USAGE, raw)
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
     if len(a) == 3 and not re.match(r"^\s*(?:전용\s*)?-?\d", a[2]) and not NATIONAL_SIZE.fullmatch(a[2]):   # 'abc'처럼 숫자가 아닌 세 번째 칸

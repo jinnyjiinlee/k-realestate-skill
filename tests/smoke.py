@@ -3833,5 +3833,21 @@ _r = _run("find.py", ""); check("R354 빈 값 → 빈 예시 X", "(예: --areas 
 # R355 대화 품질: 가계약 깨짐 「합의로 보일 말」 예시를 깬 쪽(집주인·나)에 맞게 하나만
 _brk355 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("**가계약이 깨짐**")[1].split("\n- **")[0]
 check("R355 가계약 깨짐 합의 말 예시 양쪽", "돌려받고 끝낼게요" in _brk355 and "가계약금은 포기할게요" in _brk355 and "그 쪽 하나만" in _brk355)
+# R356 코드 품질: 응답 검사는 call_json 한 곳에서만(fetch·_all이 같은 검사를 두 번 하지 않게), 지역 코드 파일은 write_atomic으로
+_g356, _cd356, _rte356, _ode356 = _cm._get, _cm.CACHE_DIR, _rt354.rt_error, _sb354.odcloud_error
+_n356 = []
+with _tf.TemporaryDirectory() as _h:
+    _cm.CACHE_DIR = pathlib.Path(_h)
+    try:
+        _rt354.rt_error = lambda j: (_n356.append("rt"), _rte356(j))[1]
+        _sb354.odcloud_error = lambda u, j: (_n356.append("sb"), _ode356(u, j))[1]
+        _cm._get = lambda u, p, retries=3: _ok354
+        _f356 = _rt354.fetch("trade", "11440", "202002")
+        _cm._get = lambda u, p, retries=3: '{"data":[{"x":1}],"matchCount":1}'
+        _s356 = _sb354._all(_sb354.DETAIL, {"z": 1}, 0.5)
+        check("R356 응답 검사 한 번씩", _f356 == [{"aptNm": "A"}] and _s356 == [{"x": 1}] and _n356 == ["rt", "sb"])
+    finally: _cm._get, _cm.CACHE_DIR, _rt354.rt_error, _sb354.odcloud_error = _g356, _cd356, _rte356, _ode356
+_bs356 = (_root / "scripts" / "build_sgg.py").read_text(encoding="utf-8")
+check("R356 지역 코드 파일 write_atomic", "write_atomic(DATA_DIR / \"sgg.json\"" in _bs356 and ".write_text(" not in _bs356)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
