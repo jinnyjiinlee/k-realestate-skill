@@ -526,6 +526,7 @@ check("R21 README·SKILL에 doctor 안내", "python3 doctor.py" in _readme and "
 _desc = re.search(r"^description: (.*)$", skill, re.M).group(1)
 check("R22 SKILL description 1024자 이하", len(_desc) <= 1024)
 check("R22 SKILL 트리거 갭투자·재건축·빌라·키 오류", all(w in _desc for w in ("갭투자", "재건축", "빌라", "키 넣었는데")))
+check("R370 SKILL 산 뒤 하자 트리거·경로", "누수" in _desc and "산 뒤 누수(「하자담보책임」)" in skill and "공용배관" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8") and "마감 날짜를 계산해 붙이지 않는다" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
 check("R22 SKILL이 situations.md로 보냄", "situations.md`를 먼저 읽고" in skill)
 check("R22 situations 범위 밖(빌라·영어·외국인·예측)", all(w in _sit for w in ("빌라·오피스텔", "영어", "외국인", "예측하지 않는다")))
 check("R22 situations 원칙 번호 실제 존재", all(f"**{n}." in (_root / "rules" / "principles.md").read_text() for n in map(int, re.findall(r"principles\.md` (\d+)번", _sit))))
