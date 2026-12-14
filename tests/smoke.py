@@ -3865,5 +3865,9 @@ check("R357 jeonse_of 기간 인자", _jw357[4] == "jm")
 check("R357 문서에 summary --jeonse-months", all("summary --jeonse-months 36" in t for t in (
     (_repo / "README.md").read_text(encoding="utf-8"), (_root / "rules" / "situations.md").read_text(encoding="utf-8")))
     and "situations 「관심 단지 감시」" in (_root / "SKILL.md").read_text(encoding="utf-8"))   # SKILL은 17.4KB 한도라 situations로 넘김
+# R358 SKILL.md 다듬기(페르소나 58): 갈아타기 보증금은 질문 한 문장 안 괄호로, 날짜만 낸 답장엔 면책 줄 X
+_sit358 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R358 갈아타기 보증금 질문 하나로", "남은 대출(세입자가 있으면 보증금까지)은 얼마예요?" in _sit358)
+check("R358 날짜만 낸 답장 면책 X", "날짜·세율만 낸 답장" in _sit358)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
