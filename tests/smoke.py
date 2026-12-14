@@ -3891,5 +3891,10 @@ check("R361 씨티=시티·케슬=캐슬·펠리스=팰리스", _rt.name_key("�
 _mc361 = [{"aptNm": "헬리오시티", "umdNm": "가락동"}, {"aptNm": "씨티극동1", "umdNm": "송파동"}]
 check("R361 오타 이름으로 단지 찾기", [n for n, _ in _rt.match_complex(_mc361, "헬리오씨티")] == ["헬리오시티"]
       and [n for n, _ in _rt.match_complex(_mc361, "씨티극동")] == ["씨티극동1"])
+# R362 대화 품질: 영끌 첫 문장에 소득 되짚기를 「~이면,」으로 붙이던 것·LTV 집값은 매매가와 KB시세 중 낮은 쪽
+_tm362 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("## 매수 시점")[1].split("\n## ")[0]
+check("R362 영끌 첫 문장·되짚기 따로", "영끌해도 되는지는 시점보다" in _tm362 and "첫 문장에 붙이지 않는다" in _tm362 and "갚을 만한 금액은 아니에요" in _tm362)
+_ltv362 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**LTV (주택담보인정비율)**")[1].split("\n\n")[0]
+check("R362 LTV 집값=매매가·KB시세 중 낮은 쪽", "중 낮은 쪽" in _ltv362 and "내가 산 값이 아니라" not in _ltv362)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
