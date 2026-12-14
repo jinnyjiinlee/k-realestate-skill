@@ -3685,5 +3685,25 @@ _g341 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R341 역전세 용어·계약 타임라인 연결", "**역전세**" in _g341 and "「역전세」" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
 check("R341 인지세 1억 이하 비과세는 제6조", "제6조 제5호" in _g341 and "7월 15일까지" in _g341)
 
+# R342 에러·예외: summary --json 도중 인터넷 끊김 → 못 본 단지도 하나씩 error(리포트 표에서 빠지지 않게), 빈 목록 remove 안내
+with _tf.TemporaryDirectory() as _h:
+    (pathlib.Path(_h) / ".config" / "k-realestate").mkdir(parents=True)
+    (pathlib.Path(_h) / ".config" / "k-realestate" / "watch.json").write_text(
+        _j.dumps([{"area": "마포구", "apt": "가", "size": 84}, {"area": "송파구", "apt": "나", "size": 59}], ensure_ascii=False))
+    def _down342(*a, **k): raise SystemExit(_NET)
+    _oc, _oh, _oa = _rtm.collect, _os2.environ.get("HOME"), sys.argv
+    _rtm.collect, _os2.environ["HOME"], sys.argv = _down342, _h, ["watch.py", "summary", "--json"]
+    _o, _code = io.StringIO(), 0
+    try:
+        with contextlib.redirect_stdout(_o): runpy.run_path(str(_scripts / "watch.py"), run_name="__main__")
+    except SystemExit as e: _code = e.code
+    finally: _rtm.collect, _os2.environ["HOME"], sys.argv = _oc, _oh, _oa
+    _w342 = _j.loads(_o.getvalue())["items"]
+    check("R342 summary --json 끊김 → 두 단지 다 error·[중단] 없음·종료코드 1",
+          _code == 1 and [x["num"] for x in _w342] == [1, 2] and all(x["error"] == _NET for x in _w342) and "[중단]" not in _o.getvalue())
+with _tf.TemporaryDirectory() as _h:
+    _r = _run("watch.py", "remove", "래미안", home=_h); _r2 = _run("watch.py", "remove", "1", home=_h)
+    check("R342 빈 목록 remove → 뺄 단지 없음 안내", all("뺄 단지도 없어요" in x.stderr and "Traceback" not in x.stderr for x in (_r, _r2)))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

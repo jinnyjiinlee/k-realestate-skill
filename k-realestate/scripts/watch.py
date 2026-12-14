@@ -22,6 +22,7 @@ STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
 CHEAP = 0.95        # 최근 시세의 95% 미만이면 급매
 SIZE_TOL_M2 = 3     # 등록한 전용㎡에서 ±3㎡까지 같은 평형(감시는 analyze의 ±5보다 좁게)
 def label(x): return f'{x["area"]} {x["apt"]}' + (f'({x["dong"]})' if x.get("dong") else "") + f' {x["size"]:g}㎡'   # 목록·추가·중복 안내에 같은 꼴로
+REMOVE_EMPTY_MSG = "감시 중인 단지가 없어서 뺄 단지도 없어요. 추가는 python3 watch.py add <지역> <단지명> <전용㎡>"
 EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요"
 
 def state_key(it):
@@ -442,9 +443,10 @@ def cmd_summary(items, args=(), as_json=False):
             if as_json: out.append({"num": n, "label": label(it), "error": str(e)})
             else: print(f'{n}. [확인 필요] {it["apt"]}: {e}')
         except SystemExit as e:
-            line = stopped_line([x for _, x in chosen], i, e)
-            if not as_json: print(line); return 1
-            out.append({"num": n, "label": label(it), "error": line}); code_ = 1; break
+            if not as_json: print(stopped_line([x for _, x in chosen], i, e)); return 1
+            # JSON: 못 본 단지도 하나씩 남겨 리포트 표에서 빠지지 않게(이름이 이미 label에 있으니 이유만)
+            out += [{"num": m, "label": label(x), "error": str(e)} for m, x in chosen[i:]]
+            code_ = 1; break
     if as_json:
         print(json.dumps({"date": datetime.date.today().isoformat(), "items": out, "note": SUMMARY_NOTE}, ensure_ascii=False, indent=1))
     else: print(SUMMARY_NOTE)
@@ -453,6 +455,7 @@ def cmd_summary(items, args=(), as_json=False):
 def cmd_remove(items, args, dong=None, area=None):
     """remove [지역] <단지명> [전용㎡] [--area 지역] [--dong 동]. add처럼 지역을 앞에 넣어도 받는다."""
     args = [a for a in args if a.strip()]
+    if not items: raise SystemExit(REMOVE_EMPTY_MSG)
     if not args:
         raise SystemExit("사용법: " + REMOVE_USAGE + "  (목록은 python3 watch.py list)")
     picked = None if (area or dong) else pick_numbers(args, items)   # remove 2 3: list 번호로
