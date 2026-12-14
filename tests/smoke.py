@@ -3365,7 +3365,7 @@ check("R306 긴 입력은 30글자+…로 되풀이", "…' 지역을 못 찾았
 
 _sit307 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R307 첫 줄 「답장」「조회」 예고 금지", "(첫 줄에 「답장」「조회」 말 X)" in skill)
-check("R307 동네 흐름 「구 전체」는 첫 문장에 한 번", "동탄구 전체(모든 평형)는" in _sit307 and "표 아래 글머리로 또 쓰지 않는다" in _sit307)
+check("R307 동네 흐름 「구 전체」는 첫 문장에 한 번", "○○구 전체(모든 평형)는" in _sit307 and "표 아래 글머리로 또 쓰지 않는다" in _sit307)
 
 # R308 코드 품질: peak_deal 거래별 판정을 _peak_verdict로, 시·도 훑기 _province_scan·단지 거래 수 complex_count 하나로, score 배우자 점수·안내·날짜 검사 분리
 import score as _sc308
@@ -4173,6 +4173,10 @@ try:
           and "흥덕구에 비슷한 이름 '힐스테이트청주센트럴2차'가 있어요" in _t385[2]
           and _an.sibling_gu_hit("43111", "충청북도 청주시 상당구", "힐스테이드") is None)
 finally: _an.collect, _an.load_sgg = _o385
+
+# R386 대화 품질: 「동탄 실거래 확인을 끝내고 답장을 정리했어요」 첫 줄 작업 알림, 동네 흐름 예시가 실제 숫자(동탄 32.9%)라 옮겨 쓸 위험
+check("R386 작업 알림 「확인을 끝내고」 금지", "「확인을 끝내고 정리했어요」" in skill)
+check("R386 동네 흐름 예시 숫자 자리표시", "32.9%" not in _sit307 and "예시 숫자를 옮겨 쓰지 않는다" in _sit307)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
