@@ -3505,6 +3505,12 @@ _tn = budget.R["tax_note_2027"]
 check("R324 세금 노트 기본 3년·경과조치 구분", "그 밖은 3년" not in _tn and "2026-08-03까지 계약" in _tn
       and "2026-08-26까지 계약" in _tn and _tn.count("처분 기한") == 2)
 
+# R325 스크립트 정확성: 지방 40년 넘는 만기는 DSR을 40년으로 본다는 안내(계산은 그대로)·아주 작은 금액 억 짐작 X
+_a325 = ns(years=50, region="50110"); _n325 = budget.cap_term(_a325)
+check("R325 지방 50년 만기 DSR 40년 안내", _a325.years == 50 and "DSR을 40년" in (_n325 or "") and "--years" not in _n325
+      and budget.cap_term(ns(years=50, region="")) is not None and "30년으로" in (budget.cap_term(ns(years=50, region="11440")) or ""))
+check("R325 0.0001 억 짐작 안 함", budget.unit_example("--cash", 0.0001) is None and budget.unit_example("--cash", 0.5) == "0.5억이면 5000 또는 0.5억")
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

@@ -249,7 +249,7 @@ def unit_note(a):
 def unit_example(k, v):
     """작게 넣은 금액을 억(현금·집값 0.5 → 0.5억)이나 천만(연봉 8 → 8천만)으로 읽은 예시. 10 이상이면 짐작 안 하고 None.
     (--cash 0.5에 「3억이면 30000」만 보여 주면 자기 숫자로 바꿔 생각해야 했다)"""
-    if v >= 10: return None
+    if v >= 10 or v < 0.01: return None   # 0.0001처럼 억으로 읽어도 1만 원 안 되는 값은 짐작 안 한다
     if k == "--income":
         return f"연봉 {v:g}천만 원이면 {v * 1000:g}" if v >= 1 else f"연봉 {v:g}억이면 {v * 10000:g}"
     return f"{v:g}억이면 {v * 10000:g} 또는 {v:g}억"
@@ -267,10 +267,17 @@ def risk_weight_note(price, borrow, a):
     return (f"{why} {when} 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
             "한도 규칙은 그대로고 자체 위험 모형을 쓰는 은행만 대상이라, 사전심사를 두 곳 이상 받아 금리를 비교하세요")
 
+# 40년 넘는 만기도 DSR은 40년으로 계산(금융위 2023-09-13, korea.kr newsId=148920212). 확인된 게 2023년 발표라 숫자는 바꾸지 않고 안내만
+DSR_TERM_MAX = 40
+
 def cap_term(a):
     """수도권·규제지역 주담대 만기는 30년까지(금융위 6·27 대책, 2025-06-28 시행). 넘게 넣으면 30년으로 줄이고 안내 한 줄."""
     cap = R["max_term_years_capital_or_regulated"]
     code = a.region or ""
+    if a.years > DSR_TERM_MAX and not (code and is_tight(code)):   # 지방 50년: 계산은 넣은 대로, 은행 DSR은 40년으로 본다고 알린다
+        return (f"{a.years}년 만기로 계산했지만, 은행은 {DSR_TERM_MAX}년 넘는 대출도 DSR을 {DSR_TERM_MAX}년 만기로 계산해요"
+                "(2023-09 금융위, 상환 능력이 뚜렷하면 예외). 그래서 실제 한도는 이 결과보다 낮을 수 있어요. "
+                f"{DSR_TERM_MAX}년 만기로도 계산해 비교하고 은행 사전심사로 확인하세요")
     if not code or a.years <= cap or not is_tight(code): return None
     asked, a.years = a.years, cap
     return (f"수도권·규제지역은 주담대 만기가 최대 {cap}년이라(2025년 6·27 대책) "
