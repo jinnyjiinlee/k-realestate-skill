@@ -33,7 +33,7 @@ def key_check():
     """(통과 여부, 한 줄): 환경변수 DATA_GO_KR_KEY가 있으면 그것, 없으면 키 파일."""
     if os.environ.get("DATA_GO_KR_KEY"):
         where, probs = "환경변수 DATA_GO_KR_KEY", key_problems(os.environ["DATA_GO_KR_KEY"])
-    elif KEY_FILE.exists():
+    elif KEY_FILE.exists() or KEY_FILE.parent.is_file():   # 폴더 자리에 파일이 있으면 read_key_file이 그 안내를 준다
         try: where, probs = str(KEY_FILE), key_problems(common.read_key_file())
         except SystemExit as e: return False, str(e)
     else:
@@ -94,7 +94,7 @@ def api_status(need):
         print(("통과  " if not err else "안 됨 ") + label + ("" if not err else f" - {err}"))
         if err and required: need.append(label)
         denied += err == DENIED
-        if err and ("접속하지 못했어요" in err or "한도" in err):   # 같은 이유로 나머지도 실패한다
+        if err and ("접속하지 못했어요" in err or "한도" in err or "인증서" in err):   # 같은 이유로 나머지도 실패한다
             if checks[i + 1:]: print(f"     → 나머지 {len(checks) - i - 1}개 API는 같은 이유로 확인하지 못했어요. 원인을 고친 뒤 다시 돌려 주세요")
             return err
     if denied == len(checks):

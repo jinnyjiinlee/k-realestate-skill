@@ -39,7 +39,12 @@ def load_state():
 def _write(path, text, what):
     """설정 파일 저장. 쓸 수 없으면(권한·디스크 가득) 오류 대신 한 줄로 끝낸다."""
     try: write_atomic(path, text)
-    except OSError as e: raise SystemExit(f"{what}을 저장하지 못했어요({path}: {e.strerror or e}). 폴더 권한이나 남은 디스크 용량을 확인해 주세요")
+    except OSError as e:
+        blocker = next((d for d in pathlib.Path(path).parents if d.exists() and not d.is_dir()), None)
+        if blocker:   # ~/.config/k-realestate 자리에 같은 이름 파일이 있으면 「File exists」만 나와 무슨 뜻인지 모른다
+            raise SystemExit(f"{what}을 저장하지 못했어요. {blocker} 자리에 폴더가 아니라 같은 이름의 파일이 있어요. "
+                             "인증키를 그 파일에 적었다면 파일 이름을 바꿔 두고, 같은 이름의 폴더를 만든 뒤 그 안에 data_go_kr.key로 옮겨 주세요")
+        raise SystemExit(f"{what}을 저장하지 못했어요({path}: {e.strerror or e}). 폴더 권한이나 남은 디스크 용량을 확인해 주세요")
 
 def save_state(st):
     _write(STATE, json.dumps(st, ensure_ascii=False), "지난 확인 기준")

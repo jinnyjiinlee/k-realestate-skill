@@ -14,6 +14,8 @@ EXAMPLE = "python3 score.py --birth 1990-05 --married 2019-10 --dependents 2 --a
 def day(s):
     """'2016-03' · '2016-03-15' · '2016.03' · '201603' → date. 일이 없으면 1일."""
     t = re.sub(r"\s+", "", str(s))
+    yy = datetime.date.today().year % 100   # 「90년5월」「16년 3월」: 두 자리 연도는 올해 끝자리보다 크면 1900년대
+    t = re.sub(r"^(\d{2})년", lambda g: f"{19 if int(g[1]) > yy else 20}{g[1]}년", t)
     t = re.sub(r"(\d{4})년(\d{1,2})월(?:(\d{1,2})일)?", lambda g: f"{g[1]}-{g[2]}" + (f"-{g[3]}" if g[3] else ""), t)   # 1990년 5월 (3일)
     if re.fullmatch(r"\d{4}년?", t):
         raise argparse.ArgumentTypeError(f"월까지 넣어 주세요('{s}'). 예: {t[:4]}-05")

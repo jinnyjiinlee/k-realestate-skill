@@ -3921,5 +3921,36 @@ _ct365 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
 check("R365 하자담보책임 용어", "**하자담보책임" in _g365 and "제582조" in _g365 and "6개월" in _g365.split("**하자담보책임")[1].split("\n\n")[0])
 check("R365 타임라인 하자 연결", _ct365.count("「하자담보책임」") >= 2)
 check("R365 공동명의 비거주 12억", "둘이 합쳐 12억" in _g365.split("**부부 공동명의**")[1].split("\n\n")[0])
+# R366 에러·예외: 인증서 확인 실패(맥 python.org 파이썬)는 「인터넷 확인」이 아니라 인증서 안내·재시도 없이, 금리 「연 4.5%」, 점수 「90년5월」, 설정 폴더 자리에 파일
+import rates as _rt366, common as _cm366, ssl as _ssl366, urllib.error as _ue366, urllib.request as _ur366, argparse as _ap366, score as _sc366, tempfile as _tf366
+def _cert366(*a, **k): raise _ue366.URLError(_ssl366.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed"))
+_sl366, _uo366, _env366, _naps366 = _cm366.time.sleep, _ur366.urlopen, _cm366.os.environ.get("DATA_GO_KR_KEY"), []
+_cm366.time.sleep, _ur366.urlopen, _cm366.os.environ["DATA_GO_KR_KEY"] = (lambda s: _naps366.append(s)), _cert366, "x" * 60
+try: _cm366._get("https://apis.data.go.kr/x/RTMSDataSvcAptTradeDev", {}); _e366 = ""
+except _cm366.Unreachable as e: _e366 = str(e)
+_rp366 = _rt366.urllib.request.urlopen
+try:
+    _rt366.urllib.request.urlopen = _cert366
+    with _tf366.TemporaryDirectory() as _td366:
+        try: _rt366._daily(pathlib.Path(_td366) / "r.json", lambda j: True, lambda: _rt366.latest(*_rt366.SERIES["mortgage"])); _re366 = ""
+        except _rt366.RatesError as e: _re366 = str(e)
+finally:
+    _cm366.time.sleep, _ur366.urlopen, _rt366.urllib.request.urlopen = _sl366, _uo366, _rp366
+    if _env366 is None: _cm366.os.environ.pop("DATA_GO_KR_KEY", None)
+    else: _cm366.os.environ["DATA_GO_KR_KEY"] = _env366
+check("R366 인증서 실패는 인증서 안내·재시도 X", "Install Certificates.command" in _e366 and "인터넷 연결을 확인" not in _e366 and not _naps366)
+check("R366 한국은행도 인증서 안내", _re366.startswith("한국은행 보안 인증서") and "Install Certificates" in _re366)
+check("R366 doctor 인증서면 나머지 API 멈춤", '"인증서" in err' in (_root / "scripts" / "doctor.py").read_text(encoding="utf-8"))
+check("R366 금리 연·프로", all(_cm366.num(v) == 4.5 for v in ("연4.5", "연 4.5%", "4.5프로", "4.5퍼센트", "4.5%")))
+check("R366 두 자리 연도 년월", _sc366.day("90년5월") == _sc366.datetime.date(1990, 5, 1) and _sc366.day("16년 3월") == _sc366.datetime.date(2016, 3, 1))
+with _tf366.TemporaryDirectory() as _td366:
+    _f366 = pathlib.Path(_td366) / "k-realestate"; _f366.write_text("KEY")
+    try: _cm366.read_key_file(_f366 / "data_go_kr.key"); _k366 = ""
+    except SystemExit as e: _k366 = str(e)
+    import watch as _w366
+    try: _w366._write(_f366 / "watch.json", "[]", "관심 단지 목록"); _ww366 = ""
+    except SystemExit as e: _ww366 = str(e)
+check("R366 키 폴더 자리에 파일", "폴더가 아니라 파일이에요" in _k366 and "data_go_kr.key" in _k366)
+check("R366 감시 저장 폴더 자리에 파일", "같은 이름의 파일이 있어요" in _ww366 and "File exists" not in _ww366)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

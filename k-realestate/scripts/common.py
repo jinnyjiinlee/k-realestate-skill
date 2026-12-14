@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, datetime, difflib, hashlib, http.client, json, math, os, pathlib, re, shlex, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, datetime, difflib, hashlib, http.client, json, math, os, pathlib, re, shlex, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -29,6 +29,9 @@ def clean_key(raw):
 def read_key_file(path=None):
     """키 파일 글자. 메모장이 UTF-16으로 저장했거나 읽을 수 없는 파일이면 사용자용 한 줄로 SystemExit."""
     path = pathlib.Path(path or KEY_FILE)
+    if path.parent.is_file():   # 키를 ~/.config/k-realestate 라는 파일 하나에 적어 둔 실수
+        raise SystemExit(f"{path.parent}가 폴더가 아니라 파일이에요. 그 파일 이름을 바꿔 두고, 같은 이름의 폴더를 만든 뒤 "
+                         f"키를 그 안의 {path.name} 파일에 한 줄로 저장해 주세요")
     if not path.exists(): return ""
     if path.is_dir():
         raise SystemExit(f"인증키 자리({path})가 파일이 아니라 폴더예요. 그 폴더를 지우고 같은 이름의 텍스트 파일에 키를 한 줄로 저장해 주세요")
@@ -72,6 +75,16 @@ class Unreachable(SystemExit):
 QUOTA_MSG = ("공공데이터포털 하루 호출 한도를 다 썼어요. 내일 다시 하거나, 같은 단지는 캐시가 있어 바로 나오니 "
              "이미 본 단지부터 이어서 봐 주세요")
 
+def cert_msg(who="공공데이터포털"):
+    """보안 인증서 확인 실패(맥 python.org 파이썬의 인증서 미설치·회사 보안 프로그램)일 때 한 줄. 인터넷 끊김과 다르게 안내한다."""
+    return (f"{who} 보안 인증서를 확인하지 못했어요(인터넷 끊김이 아니라 이 컴퓨터 파이썬의 인증서 문제예요). "
+            "맥에서 python.org 파이썬을 쓰면 Finder → 응용 프로그램 → Python 3.x 폴더의 「Install Certificates.command」를 한 번 더블클릭한 뒤 다시 해 주세요. "
+            "회사·학교 인터넷이면 보안 프로그램이 막는 것일 수 있어요")
+
+def is_cert_error(e):
+    """urlopen 오류가 인증서 확인 실패인지(URLError로 감싸져 오거나 그대로 오거나)."""
+    return isinstance(e, ssl.SSLCertVerificationError) or isinstance(getattr(e, "reason", None), ssl.SSLCertVerificationError)
+
 def api_error(url, text):
     """공공데이터포털 오류 응답(OpenAPI_ServiceResponse·resultCode≠000)이면 사용자용 한 줄, 정상이면 None."""
     head = text[:600]
@@ -95,7 +108,8 @@ def _get(url, params, retries=3):
             if e.code in (401, 403): raise SystemExit(key_error(url))
             if e.code == 429: raise Unreachable(QUOTA_MSG)
             if last: raise Unreachable(f"공공데이터포털이 지금 응답하지 않아요(HTTP {e.code}). 잠시 뒤 다시 해 주세요")
-        except (urllib.error.URLError, OSError, http.client.HTTPException):   # 응답 도중 끊김(IncompleteRead)도 재시도
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:   # 응답 도중 끊김(IncompleteRead)도 재시도
+            if is_cert_error(e): raise Unreachable(cert_msg())   # 다시 해도 똑같아서 재시도(6초) 없이 바로
             if last: raise Unreachable("공공데이터포털에 접속하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요")
         else:
             err = api_error(url, text)
@@ -268,8 +282,9 @@ def man(s):
     return v
 
 def num(s):
-    """argparse용 보통 숫자(면적·비율·금리). '4.5%'처럼 % 붙여도 된다. nan·inf는 거절."""
-    try: v = float(str(s).replace(",", "").strip().removesuffix("%"))
+    """argparse용 보통 숫자(면적·비율·금리). '4.5%'·'연 4.5%'·'4.5프로'처럼 붙여도 된다. nan·inf는 거절."""
+    t = re.sub(r"^연\s*|\s*(%|퍼센트|프로)$", "", str(s).replace(",", "").strip())
+    try: v = float(t)
     except ValueError: v = float("nan")
     if not math.isfinite(v): raise argparse.ArgumentTypeError(f"숫자가 아니에요('{s}')")
     return v
