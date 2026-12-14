@@ -4,6 +4,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
        python3 watch.py add 마포구 마포래미안푸르지오 84
        python3 watch.py summary   → 감시 중인 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름을 한 줄씩
        python3 watch.py summary 2 | summary 래미안  → list 번호나 단지 이름(일부)으로 그 단지만
+       python3 watch.py summary --jeonse-months 36  → 새 전세 흐름을 3년 치로(12~36, analyze와 같은 기준)
        python3 watch.py list | remove [지역] <단지명> [전용㎡] [--dong 동]  (전용㎡ 없이 넣으면 그 단지의 평형 전부,
          같은 이름이 다른 지역·동에도 있으면 지역이나 --dong으로 어느 쪽인지 정해야 뺀다)
        python3 watch.py remove 2 [3 …]  → list에 붙은 번호로 빼기(같은 이름이 여러 곳일 때 편함)
@@ -11,11 +12,11 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, datetime, difflib, json, re, sys, pathlib
-from common import usage, split_lumped, write_atomic, josa, ro, apt_word, basis_span
+from common import usage, int_opt, split_lumped, write_atomic, josa, ro, apt_word, basis_span
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (split_words as split_add_args, is_size_word, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
-                     fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
+                     fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
 STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
@@ -284,16 +285,16 @@ def eok_dec(v):
     """만원 → 소수 둘째 자리 억(15.38억). 한 줄 요약·알림용(리포트의 report.eok는 「15억 3,800만」)."""
     return f"{v / 10000:.2f}억"
 
-def jeonse_of(code, rows, mine, ref):
+def jeonse_of(code, rows, mine, ref, jm=JEONSE_LINE_MONTHS):
     """summary용 전세: analyze와 같은 jeonse_block(최근 6개월 순수 전세 중위, 같은 동·같은 평형, 단지 번호도 봄)
-    + analyze와 같은 jeonse_trend(최근 12개월 중 앞 3달 → 최근 3달 새 전세 중위, 건수가 모자라면 없음).
+    + analyze와 같은 jeonse_trend(최근 jm개월(기본 12, --jeonse-months) 중 앞 3달 → 최근 3달 새 전세 중위, 건수가 모자라면 없음).
     rows = 같은 단지 모든 평형, mine = 감시 평형, ref = 최근 시세. 전월세를 못 받으면(미신청·끊김) None."""
     if not mine or not ref: return None
-    try: rents = collect("rent", code, JEONSE_LINE_MONTHS)   # analyze와 같은 12개월이라 캐시를 같이 쓴다
+    try: rents = collect("rent", code, jm)   # analyze와 같은 달 수라 캐시를 같이 쓴다
     except SystemExit: return None   # 전세만 빼고 매매 요약은 그대로 보여 준다
     names, area, dong, seqs = {apt_name(r) for r in rows}, area_type(mine[0]), dong_name(rows[0]), complex_seqs(rows)
     out = jeonse_block(rents, names, area, ref, months_back(6), dong, seqs)
-    trend = jeonse_trend(fresh_jeonse(rents, names, area, dong, seqs), months_back(JEONSE_LINE_MONTHS))
+    trend = jeonse_trend(fresh_jeonse(rents, names, area, dong, seqs), months_back(jm))
     if trend: out["trend"] = trend
     return out
 
@@ -415,7 +416,7 @@ def check(item, seen, mine=None):
 REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]  또는  remove <list 번호>"
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
-         "        python3 watch.py summary [번호|단지명] [--json]  → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄(번호·이름을 주면 그 단지만, --json은 결정 리포트 spec \"watch\"용)\n"
+         "        python3 watch.py summary [번호|단지명] [--json] [--jeonse-months 36]  → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄(번호·이름을 주면 그 단지만, --json은 결정 리포트 spec \"watch\"용, --jeonse-months는 새 전세 흐름 기간 12~36개월)\n"
          "        python3 watch.py list                  → 감시 중인 단지를 번호와 함께 보기\n"
          "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
@@ -439,12 +440,16 @@ def summary_pick(args, items):
             raise SystemExit(f"{what}. 번호나 이름으로 골라 주세요(예: summary 1). 지금 목록:\n" + numbered(items))
     return [(items.index(x) + 1, x) for x in picked]
 
-SUMMARY_NOTE = ("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. "
-                "새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
+def summary_note(jm=JEONSE_LINE_MONTHS):
+    """summary 끝 안내. 새 전세 흐름 기간은 --jeonse-months를 따른다(12 → 1년, 24 → 2년, 그 밖엔 N개월)."""
+    span = f"{jm // 12}년" if jm % 12 == 0 else f"{jm}개월"
+    return ("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. "
+            f"새 전세 흐름 = {span} 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
 
-def cmd_summary(items, args=(), as_json=False):
+def cmd_summary(items, args=(), as_json=False, jm=JEONSE_LINE_MONTHS):
     """단지마다 한 줄 요약(args로 list 번호·단지 이름을 주면 그 단지만). 기준(watch_state)은 건드리지 않는다:
-    요약을 봐도 다음 알림이 사라지지 않게. as_json이면 단지마다 summary_data를 묶어 JSON 하나로. → 종료코드"""
+    요약을 봐도 다음 알림이 사라지지 않게. as_json이면 단지마다 summary_data를 묶어 JSON 하나로.
+    jm = 새 전세 흐름 기간(개월, --jeonse-months). → 종료코드"""
     if not items: raise SystemExit(EMPTY_MSG)
     chosen = summary_pick(args, items)
     out, code_ = [], 0
@@ -453,7 +458,7 @@ def cmd_summary(items, args=(), as_json=False):
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
             ref = summary_ref(brokered(mine))[0] if mine else None
-            jeonse = jeonse_of(code, rows, mine, ref)
+            jeonse = jeonse_of(code, rows, mine, ref, jm)
             if as_json: out.append(summary_data(it, mine, jeonse, n))
             else: print(summary_line(it, mine, jeonse, n))
         except (AmbiguousRegion, ValueError) as e:
@@ -465,8 +470,10 @@ def cmd_summary(items, args=(), as_json=False):
             out += [{"num": m, "label": label(x), "error": str(e)} for m, x in chosen[i:]]
             code_ = 1; break
     if as_json:
-        print(json.dumps({"date": datetime.date.today().isoformat(), "items": out, "note": SUMMARY_NOTE}, ensure_ascii=False, indent=1))
-    else: print(SUMMARY_NOTE)
+        res = {"date": datetime.date.today().isoformat(), "items": out, "note": summary_note(jm)}
+        if jm != JEONSE_LINE_MONTHS: res["jeonse_months"] = jm   # analyze의 jeonse.months처럼 기본과 다를 때만
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else: print(summary_note(jm))
     return code_
 
 def cmd_remove(items, args, dong=None, area=None):
@@ -590,6 +597,7 @@ def cmd_check(items):
 OPT_HINT = {"--dong": ("동", "공덕동"), "--area": ("지역", "마포구")}
 CMD_OPTS = {"add": ("--dong",), "remove": ("--dong", "--area")}
 FLAGS = {"summary": ("--json",)}   # 값 없는 옵션
+NUM_OPTS = {"summary": ("--jeonse-months",)}   # 뒤 한 칸이 숫자인 옵션(int_opt로 범위 확인)
 
 def take_opts(argv, names):
     """argv에서 names 옵션과 값을 떼어 낸다 → ({옵션: 값}, 남은 argv). 값이 빠졌으면 예를 들어 한 줄로 멈춘다."""
@@ -604,7 +612,7 @@ def take_opts(argv, names):
     return opts, argv
 
 def main(argv):
-    argv = split_lumped(argv, ("--dong", "--area"))
+    argv = split_lumped(argv, ("--dong", "--area", "--jeonse-months", "--json"))
     if argv and len(argv[0].split()) > 1 and argv[0].split()[0] in CMDS + ("check",):   # 「summary 2」가 따옴표로 한 덩어리
         argv = argv[0].split() + argv[1:]
     if argv[:1] == ["check"]: argv = argv[1:]   # 「watch check」도 기본 확인으로 받는다
@@ -615,6 +623,10 @@ def main(argv):
         near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
     opts, argv = take_opts(argv, CMD_OPTS.get(cmd, ()))
+    nums = {}
+    for opt in NUM_OPTS.get(cmd, ()):
+        nums[opt] = int_opt(argv, opt, JEONSE_LINE_MONTHS, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX)
+        if opt in argv: i = argv.index(opt); argv = argv[:i] + argv[i + 2:]
     dong = opts.get("--dong")
     flags = {a for a in argv if a in FLAGS.get(cmd, ())}
     argv = [a for a in argv if a not in flags]
@@ -623,7 +635,7 @@ def main(argv):
     items = load_items()
     if cmd == "list":
         print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else EMPTY_MSG); return 0
-    if cmd == "summary": return cmd_summary(items, argv[1:], "--json" in flags)
+    if cmd == "summary": return cmd_summary(items, argv[1:], "--json" in flags, nums.get("--jeonse-months", JEONSE_LINE_MONTHS))
     if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)
     return cmd_check(items)

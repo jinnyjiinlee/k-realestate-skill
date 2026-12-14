@@ -3849,5 +3849,21 @@ with _tf.TemporaryDirectory() as _h:
     finally: _cm._get, _cm.CACHE_DIR, _rt354.rt_error, _sb354.odcloud_error = _g356, _cd356, _rte356, _ode356
 _bs356 = (_root / "scripts" / "build_sgg.py").read_text(encoding="utf-8")
 check("R356 지역 코드 파일 write_atomic", "write_atomic(DATA_DIR / \"sgg.json\"" in _bs356 and ".write_text(" not in _bs356)
+# R357 새 기능: watch summary --jeonse-months(12~36) → 새 전세 흐름 기간, JSON jeonse_months, 리포트 「새 전세 3년 +○%」
+check("R357 summary 안내 기간", "새 전세 흐름 = 3년 중" in _wt.summary_note(36) and "1년 중" in _wt.summary_note() and "18개월 중" in _wt.summary_note(18))
+_s357 = _cp333.deepcopy(_s333); _s357["watch"]["jeonse_months"] = 36
+check("R357 리포트 새 전세 기간", "새 전세 3년 +4.0%" in render(_s357) and "새 전세 +4.0%" in _h333 and "새 전세 1년" not in _h333)
+with _tf.TemporaryDirectory() as _h:
+    for _a357, _ok357 in ((["--jeonse-months", "36"], "감시 중인 단지가 없어요"), (["--jeonse-months", "5"], "12~36 사이"),
+                          (["--jeonse-months"], "12~36 사이"), (["--jeonse-months 40"], "12~36 사이"), (["--json", "--jeonse-months", "24"], "감시 중인 단지가 없어요")):
+        _r = _run("watch.py", "summary", *_a357, home=_h)
+        check(f"R357 summary {' '.join(_a357)}", _ok357 in _r.stderr and "옵션이 없어요" not in _r.stderr and "Traceback" not in _r.stderr)
+    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--jeonse-months", "24", home=_h); check("R357 --jeonse-months는 summary에만", "옵션이 없어요" in _r.stderr)
+    _r = _run("watch.py", "--help", home=_h); check("R357 사용법에 --jeonse-months", "--jeonse-months 36" in _r.stdout)
+_jw357 = _wt.jeonse_of.__code__.co_varnames[:5]
+check("R357 jeonse_of 기간 인자", _jw357[4] == "jm")
+check("R357 문서에 summary --jeonse-months", all("summary --jeonse-months 36" in t for t in (
+    (_repo / "README.md").read_text(encoding="utf-8"), (_root / "rules" / "situations.md").read_text(encoding="utf-8")))
+    and "situations 「관심 단지 감시」" in (_root / "SKILL.md").read_text(encoding="utf-8"))   # SKILL은 17.4KB 한도라 situations로 넘김
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

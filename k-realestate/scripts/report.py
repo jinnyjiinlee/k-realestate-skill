@@ -368,8 +368,9 @@ def switch_block(s):
     return (f'<section class="switch"><h2>갈아타기 기한</h2><p class="lead">{note_lines(s.get("summary", ""))}</p>'
             f'{nums}{table}{f"<ul class=bnotes>{li}</ul>" if li else ""}</section>')
 
-def watch_row(w):
-    """감시 단지 한 줄(watch.py summary --json의 items 하나). 못 본 단지는 이유를 한 칸으로."""
+def watch_row(w, span=""):
+    """감시 단지 한 줄(watch.py summary --json의 items 하나). 못 본 단지는 이유를 한 칸으로.
+    span = 새 전세 흐름 기간(summary --jeonse-months로 늘렸을 때만 「3년 」처럼, 기본 1년이면 빈 문자열)."""
     head = f'<td>{tail_nw(E(w["label"]), 1)}'   # 「84㎡」만 혼자 다음 줄로 떨어지지 않게
     if w.get("error") or w.get("no_broker"):
         why = w.get("error") or "지난 24개월 중개거래가 없어요" + (f' (직거래 {w["direct_24m"]}건만 있음)' if w.get("direct_24m") else "")
@@ -384,7 +385,7 @@ def watch_row(w):
     j = w.get("jeonse") or {}
     t = (j.get("trend") or {}).get("change_pct")
     jt = sgn(j.get("ratio_pct"), "%").lstrip("+") if j.get("ratio_pct") is not None else "-"
-    jsub = " · ".join(([f'새 전세 {"그대로" if abs(t) < 0.5 else sgn(t)}'] if t is not None else []) + (["갱신 섞임"] if j.get("mixed_renewals") else []))
+    jsub = " · ".join(([f'새 전세 {span}{"그대로" if abs(t) < 0.5 else sgn(t)}'] if t is not None else []) + (["갱신 섞임"] if j.get("mixed_renewals") else []))
     return (f'<tr>{head}<small>마지막 거래 {E(w.get("last_date", "-"))} · 24개월 {w.get("trades_24m", 0)}건</small></td>'
             f'<td><b class="nw">{eok(w.get("price"))}</b><small>{when.strip()}</small></td>'
             f'<td><b class="nw">{E(gap_text)}</b><small class="nw">{peak_sub}</small></td>'
@@ -393,7 +394,9 @@ def watch_row(w):
 def watch_block(w):
     """watch.py summary --json 결과를 「감시 중인 단지」 표로. 숫자는 스크립트 그대로(금액 만원 → 억 표기만)."""
     if not w or not w.get("items"): return ""
-    rows = "".join(watch_row(x) for x in w["items"])
+    jm = w.get("jeonse_months")
+    span = (f"{jm // 12}년 " if jm % 12 == 0 else f"{jm}개월 ") if isinstance(jm, int) and jm > 12 else ""
+    rows = "".join(watch_row(x, span) for x in w["items"])
     note = f'<p class="wnote">{E(w["note"])}</p>' if w.get("note") else ""
     when = f'<small>{E(date_dot(w["date"]))} 기준 · 지난 24개월 중개거래</small>' if w.get("date") else ""
     return (f'<section class="watch"><h2>감시 중인 단지{when}</h2><table class="wt"><thead><tr><th>단지</th><th>최근 시세</th>'
