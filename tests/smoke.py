@@ -4060,7 +4060,7 @@ _ct377 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
 _pr377 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
 _dn377 = _g377.split("**다운계약 / 업계약")[1].split("\n\n")[0] if "**다운계약 / 업계약" in _g377 else ""
 check("R377 다운계약 용어", "제28조 제3항" in _dn377 and "10% 이하" in _dn377 and "「다운계약 / 업계약」" in _ct377)
-check("R377 용어 수 README와 맞음", sum(1 for l in _g377.splitlines() if l.startswith("**")) == 70 and "용어 사전 70개" in (_root.parent / "README.md").read_text(encoding="utf-8"))
+check("R377 용어 수 README와 맞음", sum(1 for l in _g377.splitlines() if l.startswith("**")) == _gl and f"용어 사전 {_gl}개" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 check("R377 자금조달 토허 증빙", "2026-02-10" in _g377.split("**자금조달계획서**")[1].split("\n\n")[0] and "토지거래허가구역 허가 거래는 증빙" in _ct377)
 check("R377 원칙 표 전세가율 60~70 기준선 X", "| 전세가율 60~70% 이상 |" not in _pr377 and "| 전세가율 40% 이하 / 80% 넘음 |" in _pr377)
 
@@ -4194,5 +4194,15 @@ check("R388 윈도우 파이썬 64-bit 설치본·install manager 아님", _rd38
       and _rd388.count("「Python install manager」") == 2)
 check("R388 파이썬 설치 뒤 설치 요청 다시·curl.exe·안 바꿨다고 알림", "「이거 설치해 줘」를 한 번 더 보내야" in _rd388 and "`curl.exe -fsSL …`" in _rd388
       and "「새 버전으로 바꾸지 않았어요」" in _rd388)
+# R389 용어·원칙: 매도인/매수인·소유권 이전 등기(60일·과태료) 용어(72개)·깡통전세 예시·거주 기간 11.5년
+_g389 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_t389 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+_p389 = (_root / "rules" / "principles.md").read_text(encoding="utf-8")
+check("R389 매도인/매수인 용어", "**매도인 / 매수인 (파는 사람 / 사는 사람)**" in _g389)
+check("R389 소유권 이전 등기 60일·과태료·법 조문", "**소유권 이전 등기 (등기)**" in _g389 and "부동산등기 특별조치법 제2조·제11조" in _g389 and "「소유권 이전 등기」" in _t389 and "넘기면 과태료" in _t389)
+check("R389 타임라인이 가리키는 용어가 glossary에 다 있음", all(f"**{n}" in _g389 for n in _re.findall(r"`glossary.md` 「([^」]+)」", _t389)))
+check("R389 깡통전세 예시 합이 집값을 넘음", "1억 2,000만 원이 있고 전세보증금이 4억이면, 합쳐 5억 2,000만 원" in _g389)
+check("R389 거주 기간 11.5년과 본문 맞춤", "약 11년" not in _p389 and "11년 반쯤" in _p389 and "약 11.5년" in _p389)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
