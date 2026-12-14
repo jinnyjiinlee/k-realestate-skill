@@ -3781,6 +3781,14 @@ _sit350 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R350 포기할까 공감 한 줄 X", "공감 한 줄도 두지 않는다" in _sit350.split("## 매수 시점")[1].split("\n## ")[0])
 check("R350 경매 혼자 하라는 말 X", "직접 챙겨야 해요" in _sit350.split("**경매**")[1].split("\n- **")[0])
 
+# R351 결정 리포트 디자인: 모바일 감시 표 카드(칸 겹침 X)·예시 spec 금액은 리포트 표기(6.2억 X, 손계산 차이 X)
+_css351 = (_root / "templates" / "report.css").read_text(encoding="utf-8")
+_m351 = [b for b in _css351.split("@media (max-width:560px)") if ".wt thead{display:none}" in b]
+check("R351 모바일 감시 표는 카드(머리줄 숨김·칸 이름 붙임)", bool(_m351) and 'content:"최고가 대비"' in _m351[0]
+      and ".wt small.nw{white-space:normal}" in _m351[0] and ".wt tr.miss td:nth-child(2)::before{content:none}" in _m351[0])
+_ex351 = "".join((_root / "templates" / f).read_text(encoding="utf-8") for f in ("spec_example.json", "spec_switch_example.json"))
+check("R351 예시 spec 금액 소수점 억 X", not re.search(r"\d\.\d억", _ex351) and "4.8억" not in _ex351)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
