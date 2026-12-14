@@ -236,7 +236,7 @@ def candidate(c, rng=None):
   <header><div><p class="eyebrow">{E(a["region"])}{" · " + E(str(a["dong"])) if a.get("dong") else ""}</p>
   <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" ({a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
   <p class="verdict {norm_tone(c.get("verdict_tone"), c.get("verdict"))}">{E(c.get("verdict", ""))}</p></header>
-  <p class="lead">{E(c.get("summary", ""))}</p>
+  <p class="lead">{money_nw(E(c.get("summary", "")))}</p>
   <div class="nums">
     <div><span>{"마지막 시세" if stale else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
@@ -270,7 +270,7 @@ def vol_sub(v, monthly=None):
         a, b = st.get("last6m"), st.get("prev6m")
         if span and isinstance(a, int) and isinstance(b, int):
             # 건수 없이 「+60%」만 두면 바로 위 「6건 · 직전 7건」과 어긋나 보여요. 비교한 건수를 같이 둬요
-            lines += [f'신고 끝난 {span} {a}건', f'그 전 6개월 {b}건보다 {pct}']
+            lines += [f'신고 끝난 {span} {a}건', f'그 전 6개월 <span class="nw">{b}건보다 {pct}</span>']   # 「+60.0%」만 혼자 줄에 남지 않게
         else:
             lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
     # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요
@@ -314,11 +314,20 @@ def sentences(text):
             out.append(text[start:i + 1].strip()); start = i + 1
     return out + [text[start:].strip()] * bool(text[start:].strip())
 
+MONEY = re.compile(r"\d[\d,]*억(?: \d[\d,]*만)?(?:원|만원)?")
+
+def money_nw(t):
+    """이미 이스케이프한 글 속 금액(「6억 3,483만」)을 통째로 묶어요. 좁은 화면에서 「6억 / 3,483만을」로 갈라지지 않게."""
+    return MONEY.sub(lambda m: f'<span class="nw">{m[0]}</span>', t)
+
 def note_lines(text):
     """안내 문장을 한 줄에 한 문장씩(토허 안내처럼 긴 글이 한 덩어리로 안 보이게), 날짜는 줄바꿈 없이."""
-    keep = lambda t: re.sub(r"(20\d\d)-(\d\d)-(\d\d)", r'<span class="nw">\1.\2.\3</span>', E(t))   # 리포트 날짜는 점 표기
+    keep = lambda t: money_nw(re.sub(r"(20\d\d)-(\d\d)-(\d\d)", r'<span class="nw">\1.\2.\3</span>', E(t)))   # 리포트 날짜는 점 표기
     texts = text if isinstance(text, list) else [str(text)]
-    parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for x in texts for t in sentences(x)]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
+    parts = [t for x in texts for t in sentences(x)]
+    if len(parts) > 1:   # 줄마다 끝을 맞춰요. 문단 끝 문장만 마침표가 없으면 「해요.」「해요」가 섞여 보여요
+        parts = [t + "." if re.search(r"요\)?$", t) else t for t in parts]
+    parts = [re.sub(r" (\S{1,3})$", "\u00a0\\1", t) for t in parts]   # 「안 됨.」의 「됨.」이 혼자 줄에 남지 않게
     return keep(parts[0]) if len(parts) == 1 else "".join(f'<span class="ln">{keep(t)}</span>' for t in parts)
 
 def budget_block(b, over85=True):
@@ -371,7 +380,7 @@ def switch_block(s):
         gap = {"먼저 팔기": f'{b["days"]}일 먼저 팔아요', "같은 날": "같은 날 팔고 사요"}.get(b["order"], f'두 채 {b["days"]:,}일')
         cells = [f'<div><span>팔고 사는 순서</span><b>{E(b["order"])}</b><em>{E(gap)}</em></div>']
         if b.get("bridge_amount") is not None:
-            cells.append(f'<div><span>그동안 메울 돈</span><b>{eok(b["bridge_amount"]) if b["bridge_amount"] else "없음"}</b><em>매도가 - 남은 대출·보증금 - 중개보수</em></div>')
+            cells.append(f'<div><span>그동안 메울 돈</span><b>{eok(b["bridge_amount"]) if b["bridge_amount"] else "없음"}</b><em>매도가 - 남은 대출·보증금 <span class="nw">- 중개보수</span></em></div>')
         nums = f'<div class="nums{" one" if len(cells) == 1 else ""}">{"".join(cells)}</div>'
     items = [("두 채", b.get("note")), ("메울 돈", b.get("bridge_note")), ("확인", s.get("notes")), ("가정", s.get("assumptions"))]
     li = "".join(f'<li><b>{k}</b><span>{note_lines(v)}</span></li>' for k, v in items if v)
@@ -440,13 +449,13 @@ def render(spec):
     rng = shared_range(spec["candidates"])
     cands = "".join(candidate(c, rng) for c in spec["candidates"])
     rec = spec.get("recommendation", {})
-    reasons = "".join(f"<li>{E(r)}</li>" for r in rec.get("reasons", []))
+    reasons = "".join(f"<li>{money_nw(E(r))}</li>" for r in rec.get("reasons", []))
     todo = "".join(f"<li>{E(t)}</li>" for t in spec.get("checklist", []))
     subs = "".join(f'<li><b>{E(s["name"])}</b><span>{E(s.get("note", ""))}</span></li>' for s in spec.get("subscription", []))
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{title_html(spec["title"])}</h1>
-<section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
+<section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{money_nw(E(rec["pick"]))}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{switch_block(spec.get("switch"))}{cands}
 {watch_block(spec.get("watch"))}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}

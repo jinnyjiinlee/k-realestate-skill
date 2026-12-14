@@ -3920,7 +3920,7 @@ check("R362 LTV 집값=매매가·KB시세 중 낮은 쪽", "중 낮은 쪽" in 
 # R363 리포트 디자인: 거래량 칸 신고 끝난 비교에 건수(「6건·직전 7건」 옆 「+60%」만 X), 제목 낱말 안 줄바꿈 X(84㎡·대림e-편한세상)
 import report as _rp363
 _vs363 = _rp363.vol_sub({"last6m": 6, "prev6m": 7, "settled": {"months": "2026.05~2026.10", "last6m": 8, "prev6m": 5, "change_pct": 60.0}})
-check("R363 신고 끝난 비교에 두 구간 건수", "신고 끝난 5~10월 8건" in _vs363 and "그 전 6개월 5건보다 +60.0%" in _vs363 and "직전보다" not in _vs363)
+check("R363 신고 끝난 비교에 두 구간 건수", "신고 끝난 5~10월 8건" in _vs363 and "그 전 6개월 <span class=\"nw\">5건보다 +60.0%</span>" in _vs363 and "직전보다" not in _vs363)
 _t363 = _rp363.title_html("노원 한화꿈에그린에서 성동 대림e-편한세상으로, 84㎡ 갈아타기")
 check("R363 제목 낱말 묶음", '<span class="nw">84㎡</span>' in _t363 and '<span class="nw">대림e-편한세상으로,</span>' in _t363
       and '<span class="nw">' not in _rp363.title_html("가" * 13) and "&lt;" in _rp363.title_html("<b>"))
@@ -4014,5 +4014,14 @@ check("R373 find 예산 범위 밖 지역 알림", "분당구는 예산 안 단�
 # R374 대화 품질: 전세가율 「좋아 나빠?」에 없으면 줄·관점별 답·기준선 두 개만(60~70% 구간 지어내기 X)
 _jr374 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**전세가율**")[1].split("\n\n")[0]
 check("R374 전세가율 용어 없으면·기준선", "- 없으면:" in _jr374 and "40% 이하·80% 넘음 둘만" in _jr374 and "같은 동네 단지와 견준다" in _jr374)
+# R375 결정 리포트 디자인: 「+60.0%」만 혼자 줄 X·안내 줄 마침표 섞임 X·결론 금액 「6억 / 3,483만」 갈라짐 X
+_n375 = _rp363.note_lines(["두 채예요. 메워야 해요", "기준은 (대출 받은 날이에요)", "확인하세요"])
+check("R375 안내 줄마다 마침표 맞춤", "해요.</span>" in _n375 and "날이에요)." in _n375 and "확인하세요.</span>" in _n375
+      and _rp363.note_lines("한 문장이면 그대로예요") == "한 문장이면 그대로예요")
+_m375 = _rp363.money_nw("그동안 6억 3,483만을 메워요. 4억에 막혀 14억 5,512만원 중")
+check("R375 결론 금액 묶음", '<span class="nw">6억 3,483만</span>을' in _m375 and '<span class="nw">4억</span>' in _m375
+      and '<span class="nw">14억 5,512만원</span>' in _m375)
+_h375 = _rp363.render(_j.loads((_root / "templates" / "spec_switch_example.json").read_text(encoding="utf-8")))
+check("R375 갈아타기 예시 렌더", '<span class="nw">6억 3,483만</span>을 메울' in _h375 and '<span class="nw">- 중개보수</span>' in _h375 and "끝내야\u00a0해요.</span>" in _h375)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
