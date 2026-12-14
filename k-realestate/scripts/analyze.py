@@ -319,8 +319,14 @@ def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
     for c, n in load_sgg().items():
         if c == code or not n.startswith(city): continue
         hit = next(((x, k) for x, k in match_complex(collect("trade", c, probe_months), apt_q) if k), None)
-        if hit and (best is None or hit[1] > best["n"]): best = {"region": n, "region_code": c, "apt": hit[0], "n": hit[1]}
+        if hit and (best is None or hit[1] > best["n"]): best = {"region": n, "region_code": c, "apt": hit[0], "n": hit[1], "months": probe_months}
     return best
+
+def sibling_gu_text(alt):
+    """sibling_gu_hit 결과 → (시 이름, 구 이름, 안내 머리 「같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요(최근 12개월 3건)」).
+    analyze 진단·watch add가 같이 쓴다."""
+    city, gu = alt["region"].split()[-2:]
+    return city, gu, f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 {alt.get('months', 12)}개월 {alt['n']}건)"
 
 def older_hit(code, apt_q, months, probe_months=36):
     """--months를 짧게 줘서 못 찾았을 때, 36개월 안에는 그 이름 거래가 있는지 → {"apt", "last"} 또는 None.
@@ -343,11 +349,11 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None, jeonse_months=J
     cands = match_complex(trades, apt_q)
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
         out = not_found(sgg_name if province_name(area_q) or len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
-        if (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months))) and not is_generic_name(apt_q):
+        # 이름이 아닌 말(아파트·래미안 같은 일반 이름)이면 옆 구를 훑지 않는다: 구마다 12번씩 API를 부르고 결과도 버리니까
+        if not is_generic_name(apt_q) and (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months))):
             out["elsewhere"] = alt
-            city, gu = alt["region"].split()[-2:]
-            out["hint"] = (f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 12개월 {alt['n']}건). "
-                           f"지역을 '{city} {gu}'로 넣어 다시 진단해 주세요")
+            city, gu, head = sibling_gu_text(alt)
+            out["hint"] = f"{head}. 지역을 '{city} {gu}'로 넣어 다시 진단해 주세요"
         elif (older := older_hit(code, apt_q, months)):
             out["error"] = f"{apt_word(apt_q, quote=True)}는 있지만 최근 {months}개월에는 매매 거래가 없어요"
             out["hint"] = f"마지막 거래는 {older['last']}({older['apt']})예요. --months를 빼거나(기본 36개월) 늘려서 다시 진단해 주세요"

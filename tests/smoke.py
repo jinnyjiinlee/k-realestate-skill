@@ -2253,7 +2253,7 @@ _an.load_sgg = lambda: {"52110": "전북특별자치도 전주시", "52111": "�
 _an.collect = lambda kind, code, n: [{"aptNm": "에코시티데시앙14블럭"}] * 3 if code == "52113" else [{"aptNm": "현대에코르"}]
 try:
     _h155 = _an.sibling_gu_hit("52111", "전북특별자치도 전주시 완산구", "에코시티")
-    check("R155 같은 시 옆 구에서 단지 찾음", _h155 == {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티데시앙14블럭", "n": 3})
+    check("R155 같은 시 옆 구에서 단지 찾음", _h155 == {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티데시앙14블럭", "n": 3, "months": 12})
     check("R155 시 밑 구가 아니면 안 찾음", _an.sibling_gu_hit("11680", "서울특별시 강남구", "에코시티") is None
           and _an.sibling_gu_hit("52113", "전북특별자치도 전주시 덕진구", "없는이름") is None)
 finally: _an.load_sgg, _an.collect = _osg155, _oc155
@@ -2353,7 +2353,7 @@ try:
     try: _wt164.complex_pick({"area": "완산구", "apt": "에코시티", "size": 84}); _e164 = ""
     except ValueError as e: _e164 = str(e)
 finally: _wt164.locate_complex, _wt164.collect, _wt164.sibling_gu_hit, _wt164.load_sgg = _o164
-check("R164 watch 옆 구 안내", _e164 == "완산구에서 '에코시티' 거래를 못 찾았어요. 같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요. 지역을 '전주시 덕진구'로 넣어 다시 add 해 주세요")
+check("R164 watch 옆 구 안내", _e164 == "완산구에서 '에코시티' 거래를 못 찾았어요. 같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요(최근 12개월 3건). 지역을 '전주시 덕진구'로 넣어 다시 add 해 주세요")
 
 # R165 새 기능: watch summary 2·summary 래미안·summary 수성구로 한 단지(지역)만, 줄 앞에 list 번호, 「summary 2」 한 덩어리도
 _it165 = [{"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}, {"area": "노원구", "apt": "상계주공7", "size": 41},
@@ -4074,6 +4074,34 @@ _sit379 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split(
 check("R379 두 단지 비교 한쪽 손 X(situations·SKILL)", "한쪽 손을 들지 않는다" in _sit379 and "한쪽 손 X" in skill)
 check("R379 두 단지 비교 줄임말 X·합산 이름", "줄임말" in _sit379 and "included_names" in _sit379)
 check("R379 두 단지 비교 전세가율 기준선", "40% 이하·80% 넘음" in _sit379 and "40% 이하·80% 넘음 둘만" in (_root / "rules" / "glossary.md").read_text(encoding="utf-8"))
+
+# R380: 코드 품질 - 일반 이름이면 옆 구 훑기(구마다 API 12번) 안 함, 옆 구 안내 한 곳(본 개월 수), summary 시세 한 번만
+_an380 = _an
+check("R380 옆 구 안내 개월 수", _an380.sibling_gu_text({"region": "전북특별자치도 전주시 덕진구", "apt": "에코시티더샵", "n": 3, "months": 6})
+      == ("전주시", "덕진구", "같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요(최근 6개월 3건)"))
+_o380 = (_an380.locate_complex, _an380.collect, _an380.sale_rows, _an380.sibling_gu_hit)
+_calls380 = []
+_an380.locate_complex = lambda a, b, probe_months=12: ("52111", "전북특별자치도 전주시 완산구")
+_an380.collect = lambda k, c, n: [{"aptNm": "효자현대", "umdNm": "효자동"}]
+_an380.sale_rows = lambda rows: rows
+_an380.sibling_gu_hit = lambda *a: _calls380.append(a) or {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티더샵", "n": 3, "months": a[3]}
+try:
+    _g380 = _an380.analyze("완산구", "아파트")
+    _s380 = _an380.analyze("완산구", "에코시티", months=6)
+finally: _an380.locate_complex, _an380.collect, _an380.sale_rows, _an380.sibling_gu_hit = _o380
+check("R380 일반 이름이면 옆 구 안 훑음", len(_calls380) == 1 and "elsewhere" not in _g380)
+check("R380 --months 6이면 옆 구 안내도 6개월", "(최근 6개월 3건)" in _s380.get("hint", ""))
+_wt380 = _wt164
+_cnt380 = []
+_of380 = _wt380.summary_facts
+_wt380.summary_facts = lambda *a: _cnt380.append(1) or _of380(*a)
+_oc380 = (_wt380.complex_pick, _wt380.jeonse_of)
+_wt380.complex_pick = lambda it: ("11440", [], [], [], [])
+_wt380.jeonse_of = lambda *a: None
+try:
+    with contextlib.redirect_stdout(io.StringIO()): _wt380.cmd_summary([{"area": "마포구", "apt": "래미안", "size": 84}], as_json=True)
+finally: _wt380.summary_facts, (_wt380.complex_pick, _wt380.jeonse_of) = _of380, _oc380
+check("R380 summary 시세 한 번만 계산", _cnt380 == [1])
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

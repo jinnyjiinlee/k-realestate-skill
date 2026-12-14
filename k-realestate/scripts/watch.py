@@ -15,7 +15,7 @@ import collections, datetime, difflib, json, re, sys, pathlib
 from common import usage, int_opt, split_lumped, write_atomic, josa, ro, apt_word, basis_span
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, prefixed_dong, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
-from analyze import (split_words as split_add_args, is_size_word, order_mixup, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (split_words as split_add_args, is_size_word, order_mixup, sibling_gu_hit, sibling_gu_text, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -214,8 +214,8 @@ def complex_pick(item, fix_name=False):
     if not any(c for _, c in cands):
         alt = sibling_gu_hit(code, load_sgg().get(code, ""), item["apt"])   # 에코시티를 완산구로 넣음 → 덕진구에 있다고
         if alt:
-            city, gu = alt["region"].split()[-2:]
-            more = f". 같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
+            city, gu, head = sibling_gu_text(alt)
+            more = f". {head}. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
         elif parts := several_names(item["apt"]):   # '래미안푸르지오, 마포자이'를 한 칸에
             more = ". " + several_names_msg(parts, f'python3 watch.py add "{item["area"]}" "{parts[0]}" {item["size"]:g}')
         elif cands: more = f'(비슷한 이름: {", ".join(suggest_names([n for n, _ in cands], item["apt"])[:3])})'
@@ -383,10 +383,10 @@ def jeonse_data(jeonse):
         j["trend"] = {k: tr[k] for k in ("from_months", "from", "to_months", "to", "change_pct")}
     return j
 
-def summary_data(item, mine, jeonse=None, num=None):
+def summary_data(item, mine, jeonse=None, num=None, facts=None):
     """summary --json 한 단지: summary_line과 같은 숫자를 칸으로(금액은 만원). 결정 리포트 spec "watch"에 통째로 넣는다.
-    line = 같은 단지의 summary 한 줄(말로 전할 때 그대로 읽는다)."""
-    f = summary_facts(item, mine)
+    line = 같은 단지의 summary 한 줄(말로 전할 때 그대로 읽는다). facts = 이미 구한 summary_facts."""
+    f = facts or summary_facts(item, mine)
     d = {"num": num, "label": label(item), "line": summary_line(item, mine, jeonse, num, f)}
     if f["trade_size"] is not None: d["trade_size"] = f["trade_size"]
     brk = f["brk"]
@@ -468,10 +468,10 @@ def cmd_summary(items, args=(), as_json=False, jm=JEONSE_LINE_MONTHS):
         try:
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
-            ref = summary_ref(brokered(mine))[0] if mine else None
-            jeonse = jeonse_of(code, rows, mine, ref, jm)
-            if as_json: out.append(summary_data(it, mine, jeonse, n))
-            else: print(summary_line(it, mine, jeonse, n))
+            facts = summary_facts(it, mine)   # 시세·최고가를 한 번만 구해 전세가율·한 줄·JSON이 같이 쓴다
+            jeonse = jeonse_of(code, rows, mine, facts.get("ref"), jm)
+            if as_json: out.append(summary_data(it, mine, jeonse, n, facts))
+            else: print(summary_line(it, mine, jeonse, n, facts))
         except (AmbiguousRegion, ValueError) as e:
             if as_json: out.append({"num": n, "label": label(it), "error": str(e)})
             else: print(f'{n}. [확인 필요] {it["apt"]}: {e}')
