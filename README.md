@@ -194,6 +194,8 @@ python3 ~/.claude/skills/k-realestate/scripts/doctor.py
 - **후보 카드:** 지표 5개, 월별 중위가 그래프(아래에 최근 1년 전세 새 계약 흐름을 같은 가로축으로, 신고 기한 30일이 안 끝나 거래가 더 들어올 수 있는 최근 달은 옅은 칸으로), 최근 실거래 5건, 판단 원칙 체크. 석 달 넘게 중개거래가 없으면 「최근 시세」 대신 「마지막 시세」로 적고, 비교표에도 그 시세를 낸 거래 기간(예: 「2026.05~06 거래」)을 붙여요
 - **맨 아래:** 근처 청약, 계약 전에 할 일, 데이터 출처와 기준일
 
+갈아타기 예시도 있어요. `templates/spec_switch_example.json`은 노원 84㎡를 팔고 성동 84㎡로 옮기는 1주택자 사례라 「갈아타기 기한」 칸과 「감시 중인 단지」 표가 어떻게 붙는지 바로 볼 수 있어요(`scripts` 폴더에서 `python3 report.py ../templates/spec_switch_example.json ~/갈아타기-예시.html`).
+
 대화하던 폴더의 `k-realestate-reports/`에 저장되고, 휴대폰에서도 볼 수 있게 만들어져요.
 
 ## 설치 (10분)
@@ -497,6 +499,7 @@ python3 find.py --max 70000 --areas "은평구,서대문구" --size 84
 - `python3 watch.py summary 2`: 2번 단지만(이름 일부 「summary 래미안」, 지역 「summary 수성구」도 돼요)
 - `python3 watch.py summary --json`: 같은 내용을 JSON으로(금액 만원). 결정 리포트 spec의 `"watch"`에 통째로 넣으면 「감시 중인 단지」 표가 생겨요
 - `python3 report.py ../templates/spec_example.json ~/리포트-예시.html`: 결정 리포트 예시 만들기
+- `python3 report.py ../templates/spec_switch_example.json ~/갈아타기-예시.html`: 갈아타기 예시(갈아타기 기한 칸·감시 중인 단지 표까지)
 - `open ~/리포트-예시.html`: 맥에서 열기(윈도우: start, 리눅스: xdg-open)
 - `python3 build_sgg.py`: 지역 코드 최신화(법정동코드 API 필요)
 

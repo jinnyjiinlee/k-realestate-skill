@@ -3718,5 +3718,17 @@ check("R344 last_day_deals 같은 날 3건까지", len(_wt.last_day_deals([_mk45
 _h344 = [("1", "경기도 수원시 장안구"), ("2", "경기도 수원시 권선구"), ("3", "경기도 성남시 분당구"), ("4", "경기도 가평군")]
 check("R344 province_city_examples 시·군 이름 겹치지 않게", _rt.province_city_examples(_h344, 3) == ["수원", "성남", "가평"])
 
+# R345 갈아타기 예시 spec(갈아타기 기한 칸·감시 중인 단지 표)
+_sw345 = _j.loads((_root / "templates" / "spec_switch_example.json").read_text(encoding="utf-8"))
+with _tf.TemporaryDirectory() as _d345:
+    _r = _run("report.py", str(_root / "templates" / "spec_switch_example.json"), str(pathlib.Path(_d345) / "s.html"), home=_d345)
+    _h345 = (pathlib.Path(_d345) / "s.html").read_text(encoding="utf-8") if _r.returncode == 0 else ""
+check("R345 갈아타기 예시 spec → 기한 칸·감시 표·후보 카드", all(x in _h345 for x in ('<section class="switch">', '<section class="watch">', "대림e-편한세상", "한화꿈에그린", "나중에 팔기")))
+_r = _run("switch.py", "--new-date", "2027-04-30", "--new-region", "성동구", "--old-region", "노원구", "--sell-date", "2027-06-30", "--old-date", "2019-05-20", "--sell-price", "94000", "--sell-loan", "30000", "--today", "2026-12-14")
+check("R345 예시 switch = switch.py 지금 결과(규칙 바뀌면 예시도 다시)", _r.returncode == 0 and _j.loads(_r.stdout) == _sw345["switch"])
+check("R345 예시 토허 안내 = loan_rules", _sw345["budget"]["land_permit"] == budget.R["land_permit_note"])
+check("R345 예시 숫자 맞물림(매도가·감시 시세·예산 가격·후보 시세)", _sw345["budget"]["sale"]["sell_price"] == _sw345["watch"]["items"][1]["price"] and _sw345["budget"]["price"] == _sw345["candidates"][0]["analysis"]["price"]["recent_median"] == _sw345["watch"]["items"][0]["price"])
+check("R345 README·situations에 갈아타기 예시 안내", "spec_switch_example.json" in _readme and "spec_switch_example.json" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
