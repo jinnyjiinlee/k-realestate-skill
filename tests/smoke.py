@@ -3164,7 +3164,7 @@ check("R289 unit_note 예시가 넣은 숫자로", "0.5억이면 5000 또는 0.5
 
 # R290 페르소나(bank 5·6): 거래량 note 「신고가 끝난」이 신고가(최고가)로 읽혀 답장에 그대로 옮겨짐, 초급 원칙 줄 비교 숫자·특이 거래 줄
 check("R290 거래량 note는 「신고 기한이 지난」(신고가 X)", "신고 기한이 지난 2026.05~2026.10" in _v93["note"] and "신고가" not in _v93["note"])
-check("R290 초급 원칙 비교 숫자도 셈·특이 거래 줄 X", "숫자 하나, 비교값도" in skill and "→토허(특이 거래 X)" in skill)
+check("R290 초급 원칙 비교 숫자도 셈·특이 거래 줄 X", "숫자 하나, 비교값도" in skill and "→토허(유예·특이 거래 X)" in skill)
 
 # R291 리포트 디자인: 360·390폭 휴대폰에서 월 상환 칸 「한국은행 주담대 평균금리 2026.10」이 통째로 안 끊겨 옆 칸 경계를 넘음
 check("R291 긴 설명 줄은 끝 낱말만 붙임", _rp93.tail_nw("한국은행 주담대 평균금리 2026.10") == '한국은행 주담대 <span class="nw">평균금리 2026.10</span>'
@@ -3651,6 +3651,9 @@ check("R337 다른 단지 같은 평형: 정확한 평형 먼저(건수 적어�
 check("R337 다른 단지 없음·평형 안 물음 → None", _an.other_with_area(_tr337, _cd337, ["힐스테이트황금엘포레"], 114) is None
       and _an.other_with_area(_tr337, _cd337, ["힐스테이트황금엘포레"], None) is None
       and _an.other_with_area(_tr337, [("힐스테이트황금엘포레", 7)], ["힐스테이트황금엘포레"], 59) is None)
+
+check("R338 한쪽이 동네뿐이면 평형 차이 줄은 다음 답장", "두 단지가 한 표에 놓이는 다음 답장에서" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
+check("R338 단지 첫 답장 토허 줄에 실거주 유예 X", "토허(유예·특이 거래 X)" in skill)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
