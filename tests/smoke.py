@@ -4135,5 +4135,16 @@ _e382 = subprocess.run([sys.executable, str(_root / "scripts" / "budget.py"), "-
 check("R382 budget 「서구」는 지방 규칙으로 몰래 계산 X", '"candidates"' in _e382.stdout and "서해구·검단구로 바뀌었어요" in _e382.stdout)
 check("R382 SKILL 트리거 「살고 싶어」·regions 인천 옛 구", "살고 싶어" in _desc and "인천 옛 구" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
 
+# R383: 스크립트 정확성 - 「9억5천5백만」 금액, 6개월 안 거래가 없을 때 해가 다른 거래를 섞은 시세
+from common import man as _man383
+check("R383 금액 「9억5천5백만」「2억3천5백」「5천5백만원」", (_man383("9억5천5백만"), _man383("2억3천5백"), _man383("5천5백만원"), _man383("3억 5천 5백"), _man383("9억5")) == (95500, 23500, 5500, 35500, 95000))
+import analyze as _an383, datetime
+def _d383(y, m, price): return {"dealYear": str(y), "dealMonth": str(m), "dealDay": "10", "ym": f"{y}{m:02d}", "dealAmount": f"{price:,}", "dealingGbn": "중개거래"}
+_b383 = [_d383(2024, 11, 390000), _d383(2025, 11, 570000)]
+_p383 = _an383.price_block(_b383, _an383.months_back(36, datetime.date(2026, 12, 14)))
+check("R383 6개월 안 거래 없으면 마지막 거래 둘레로만 시세(1년 전 거래 안 섞음)", _p383["recent_median"] == 570000 and _p383["recent_basis"] == ["2025.11"] and _p383["from_peak_pct"] == 0.0)
+_q383 = _an383.recent_price([_d383(2025, 3, 100000), _d383(2025, 5, 110000), _d383(2025, 8, 120000)], _an383.months_back(36, datetime.date(2026, 12, 14)))
+check("R383 마지막 거래부터 6개월 안이면 같이 묶음", _q383[0] == 110000 and len(_q383[1]) == 3)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

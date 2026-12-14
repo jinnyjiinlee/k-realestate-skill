@@ -255,10 +255,16 @@ def _is_known_opt(tok, known):
 WON_SUSPECT = 10_000_000   # 만원 단위로 1000억: 이 이상이면 원 단위로 넣은 실수로 본다
 AMOUNT = re.compile(r"^(-)?(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?(만)?)?(원)?$")
 
+def _join_cheon_baek(t):
+    """'5천5백'·'5천500'·'5백' → '5500'·'5500'·'500'. 「9억5천5백만」「2억3천5백」처럼 말하는 그대로 넣어도 읽게."""
+    t = re.sub(r"(?<![\d.])(\d+)천(\d+)백(\d*)", lambda m: str(int(m[1]) * 1000 + int(m[2]) * 100 + int(m[3] or 0)), t)
+    t = re.sub(r"(?<![\d.])(\d+)천(\d{1,3})(?=만|원|$)", lambda m: str(int(m[1]) * 1000 + int(m[2])), t)
+    return re.sub(r"(?<![\d.])(\d+)백(\d*)", lambda m: str(int(m[1]) * 100 + int(m[2] or 0)), t)
+
 def man(s):
-    """금액 → 만원(float). '90000', '9억', '3.5억', '3억5000', '3억 5천만', '5천만원', '9,000' 모두 받는다.
+    """금액 → 만원(float). '90000', '9억', '3.5억', '3억5000', '3억 5천만', '5천만원', '9억5천5백만', '9,000' 모두 받는다.
     argparse type으로 쓰면 못 읽을 때 한국어 한 줄이 나온다."""
-    t = re.sub(r"[\s,₩]", "", str(s)).replace("만원", "만")
+    t = _join_cheon_baek(re.sub(r"[\s,₩]", "", str(s)).replace("만원", "만"))
     if "₩" in str(s) and not t.endswith("원"): t += "원"   # ₩300000000 = 원 단위
     m = AMOUNT.match(t)
     if not t or not m or not (m.group(2) or m.group(3)):

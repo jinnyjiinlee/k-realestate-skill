@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word, ro
-from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
+from rt import (month_index, SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg, find_sgg_addr)
 
@@ -54,9 +54,14 @@ def window(rows, months):
 def newest(rows): return sorted(rows, key=deal_order, reverse=True)
 
 def recent_price(brk, ms):
-    """중개거래 → (시세, 쓴 거래들): 최근 6개월 최신 3건 중위, 6개월 안에 없으면 전체 최신 3건.
-    watch summary도 이 기준을 써서 같은 단지 시세가 analyze·summary에서 다르게 나오지 않게 한다."""
-    rows = newest(window(brk, ms[:6]))[:3] or newest(brk)[:3]
+    """중개거래 → (시세, 쓴 거래들): 최근 6개월 최신 3건 중위, 6개월 안에 없으면 마지막 거래부터 6개월 안 최신 3건.
+    watch summary도 이 기준을 써서 같은 단지 시세가 analyze·summary에서 다르게 나오지 않게 한다.
+    마지막 거래 둘레로 묶는 건 해가 다른 거래를 섞지 않으려고(해운대 I PARK 205㎡ 2026-12: 2025.11 57억과 2024.11 39억의
+    중위 48억이 시세가 돼, 마지막 거래가 최고가인데 「최고가 대비 -15.8%」로 보였음)"""
+    rows = newest(window(brk, ms[:6]))[:3]
+    if not rows and brk:
+        last = month_index(newest(brk)[0])
+        rows = [r for r in newest(brk) if last - month_index(r) < 6][:3]
     return med_price(rows), rows
 
 LOW_FLOOR = 3   # 1~3층은 보통 몇 % 싸게 거래돼, 최근 3건이 다 여기면 시세가 낮게 잡힌다
@@ -74,7 +79,7 @@ def low_floor_note(recent_rows, brk6):
             f"최근 6개월 4층 이상 {len(high)}건 중위는 {eok(med_price(high))}이에요")   # 억·만 모두 받침이라 「이에요」
 
 def price_block(rows, ms):
-    """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 전체 최신 3건."""
+    """시세는 중개거래만(직거래는 가족 간 거래가 섞여 왜곡). 최근 6개월 최신 3건 중위, 없으면 마지막 거래부터 6개월 안 최신 3건."""
     brk = broker_rows(rows)
     brk6 = window(brk, ms[:6])
     recent, recent_rows = recent_price(brk, ms)

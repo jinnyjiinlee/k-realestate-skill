@@ -282,7 +282,7 @@ def market(brk):
     return peak, med_price(brk[-5:]) or 0   # 짝수 건이면 가운데 두 값 평균(analyze와 같은 중위)
 
 def summary_ref(brk):
-    """summary의 최근 시세: analyze와 같은 기준(최근 6개월 최신 3건 중위, 없으면 마지막 3건) → (시세, 쓴 거래들).
+    """summary의 최근 시세: analyze와 같은 기준(최근 6개월 최신 3건 중위, 없으면 마지막 거래부터 6개월 안 최신 3건) → (시세, 쓴 거래들).
     알림의 급매 기준(market, 최근 5건)과는 따로 둔다: 요약 숫자는 리포트와 같아야 한다."""
     return recent_price(brk, months_back(6))
 
