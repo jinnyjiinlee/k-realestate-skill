@@ -3830,5 +3830,8 @@ with _tf.TemporaryDirectory() as _h:
               and "위 공고와 같은 이유" in _ns354[1]["competition_note"])
     finally: _cm._get, _cm.CACHE_DIR = _g354, _cd354
 _r = _run("find.py", ""); check("R354 빈 값 → 빈 예시 X", "(예: --areas )" not in _r.stderr and "빠졌어요" in _r.stderr)
+# R355 대화 품질: 가계약 깨짐 「합의로 보일 말」 예시를 깬 쪽(집주인·나)에 맞게 하나만
+_brk355 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("**가계약이 깨짐**")[1].split("\n- **")[0]
+check("R355 가계약 깨짐 합의 말 예시 양쪽", "돌려받고 끝낼게요" in _brk355 and "가계약금은 포기할게요" in _brk355 and "그 쪽 하나만" in _brk355)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
