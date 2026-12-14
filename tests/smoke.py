@@ -3915,5 +3915,11 @@ check("R364 README 시·군·구 수 = sgg.json(구 있는 시는 구로)", f"�
 import watch as _w364
 check("R364 빈 감시 목록 안내는 예시 명령 그대로", _w364.EMPTY_MSG.endswith("예: python3 watch.py add 마포구 마포래미안푸르지오 84") and "<전용㎡> 로" not in _w364.EMPTY_MSG + _w364.REMOVE_EMPTY_MSG)
 check("R364 빠른 시작 여는 법·직접 할 일", "Claude Code를 열고(터미널에서 `claude`를 쳐요)" in _rd364 and "직접 해야 하는 건 인증키 받기뿐이에요" in _rd364)
+# R365 용어·원칙: 하자담보책임 용어(6개월·제582조)·타임라인 연결, 공동명의 비거주 2027년분 12억
+_g365 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+_ct365 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
+check("R365 하자담보책임 용어", "**하자담보책임" in _g365 and "제582조" in _g365 and "6개월" in _g365.split("**하자담보책임")[1].split("\n\n")[0])
+check("R365 타임라인 하자 연결", _ct365.count("「하자담보책임」") >= 2)
+check("R365 공동명의 비거주 12억", "둘이 합쳐 12억" in _g365.split("**부부 공동명의**")[1].split("\n\n")[0])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
