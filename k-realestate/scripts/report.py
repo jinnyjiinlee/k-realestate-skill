@@ -38,11 +38,19 @@ def line_paths(ps, X, Y):
         (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
     return "".join(solid), "".join(dashed), "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in ps)
 
+def basis_span(dates):
+    """시세 근거 거래 달들 → 표에 들어갈 짧은 기간 '2026.05~06'(해가 다르면 '2025.12~2026.01'). 없으면 ''.
+    마지막 달만 쓰면 그달 거래 하나가 시세인 것처럼 읽혀서, 카드 「마지막 시세」와 같은 기간을 보여요."""
+    d = sorted(str(x) for x in (dates or ()) if x)
+    if not d: return ""
+    if d[0] == d[-1]: return d[0]
+    return f"{d[0]}~{d[-1][5:]}" if d[0][:4] == d[-1][:4] else f"{d[0]}~{d[-1]}"
+
 def price_cell(a):
     """비교표 시세 칸. 몇 달째 거래가 끊겼으면 그 시세가 언제 것인지 같이 보여요."""
     v = f'<span class="nw">{eok(a["price"].get("recent_median"))}</span>'   # 모바일 3열에서 「30억 / 3,500만」으로 갈라지지 않게
     if idle_months(a.get("monthly")) >= STALE_MONTHS:
-        v += f' <span class="sub nw">({last_ym(a["monthly"])} 거래)</span>'
+        v += f' <span class="sub nw">({E(basis_span(a["price"].get("recent_basis")) or last_ym(a["monthly"]))} 거래)</span>'
     return v
 
 def pending_band(monthly, pending, X, w, h):

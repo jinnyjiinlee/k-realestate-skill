@@ -2280,7 +2280,7 @@ _spec159 = _j159.loads((_root / "templates" / "spec_example.json").read_text(enc
 _spec159["recommendation"] = {"headline": "결론 다른 이름", "reasons": ["이유"]}
 check("R159 recommendation.headline → 결론", _rp159.written_problem(_spec159) is None and _spec159["recommendation"]["pick"] == "결론 다른 이름")
 _h159 = _rp159.render(_spec159)
-check("R159 거래 끊긴 단지 「마지막 시세」·비교표 달", _h159.count("마지막 시세") == 1 and "(2026.06 거래)" in _h159
+check("R159 거래 끊긴 단지 「마지막 시세」·비교표 달", _h159.count("마지막 시세") == 1 and "(2026.05~06 거래)" in _h159
       and _rp159.idle_months(_spec159["candidates"][0]["analysis"]["monthly"]) < _rp159.STALE_MONTHS)
 check("R159 막히는 곳 한 덩어리", '막히는 곳: <span class="nw">' in _h159)
 _spec159["recommendation"] = {"reasons": ["이유"]}; _rp159.written_problem(_spec159)
@@ -3513,6 +3513,14 @@ check("R325 0.0001 억 짐작 안 함", budget.unit_example("--cash", 0.0001) is
 
 # R326 대화 품질: 동네+현금만 첫 답장에 LTV 비율·실거주 유예를 미리 풀지 않음(bank 36)
 check("R326 동네만이면 규제·토허 한 줄+다음 질문", "동네만이면 규제·토허 한 줄+다음 질문(LTV·실거주 유예 X)" in skill)
+
+# R327 결정 리포트 디자인: 비교표 끊긴 단지 시세에 마지막 달만 쓰면 그달 거래 하나가 시세처럼 읽혀서, 카드와 같은 기간을 보여요
+_rp327 = _il323.import_module("report")
+check("R327 비교표 마지막 시세 기간", _rp327.basis_span(["2026.06", "2026.05", "2026.05"]) == "2026.05~06"
+      and _rp327.basis_span(["2026.01", "2025.12"]) == "2025.12~2026.01" and _rp327.basis_span(["2026.06"]) == "2026.06"
+      and _rp327.basis_span(None) == "")
+_spec327 = _j.loads((_repo / "k-realestate/templates/spec_example.json").read_text(encoding="utf-8"))
+check("R327 예시 리포트 파크뷰 칸 (2026.05~06 거래)", "(2026.05~06 거래)" in _rp327.price_cell(_spec327["candidates"][1]["analysis"]))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
