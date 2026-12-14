@@ -316,6 +316,37 @@ def budget_block(b, over85=True):
     <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{ln(f"{eok(b['price'])}에 살 때", f'필요한 현금 <span class="nw">{eok(b["cash_used"])}</span>' if b.get("cash_used") is not None else "", f'취득세·부대비 <span class="nw">{eok(b.get("acq_cost"))} 포함</span>')}</em></div>
   </div>{table}{budget_notes(b, over85)}</section>'''
 
+def days_text(n):
+    """기한까지 남은 날 → 「290일 남음」·「오늘까지」·「12일 지남」"""
+    if n is None: return "-"
+    return f"{n:,}일 남음" if n > 0 else "오늘까지" if n == 0 else f"{-n:,}일 지남"
+
+def switch_block(s):
+    """switch.py 결과(갈아타기 기한 달력)를 한 칸으로: 맨 위 한 줄, 기한 표(매도 잔금일을 넣었으면 지키는지), 두 채 기간·메울 돈, 안내.
+    문장과 날짜는 스크립트 그대로 써요."""
+    if not s: return ""
+    b = s.get("bridge") or {}
+    check = {c["name"]: c for c in b.get("checks", [])}
+    head = '<tr><th>기한</th><th>날짜</th><th>' + ("매도 잔금일" if check else "남은 날") + '</th></tr>'
+    def state(d):
+        c = check.get(d["name"])
+        if not c: return days_text(d.get("days_left"))
+        return "안에 팔아요" if c["ok"] else f'<b class="over">{c["over_days"]:,}일 늦어요</b>'
+    rows = "".join(f'<tr{" class=bind" if i == 0 else ""}><td>{E(d["name"])} <small>{E(d["rule"])}</small></td>'
+                   f'<td class="nw">{E(date_dot(d["date"]))}</td><td>{state(d)}</td></tr>' for i, d in enumerate(s.get("deadlines", [])))
+    table = f'<table class="dl"><caption>새 집 잔금 {E(date_dot(s.get("new_date", "")))}부터 센 기한 - 빠른 순</caption>{head}{rows}</table>' if rows else ""
+    nums = ""
+    if b.get("order"):
+        gap = {"먼저 팔기": f'{b["days"]}일 먼저 팔아요', "같은 날": "같은 날 팔고 사요"}.get(b["order"], f'두 채 {b["days"]:,}일')
+        cells = [f'<div><span>팔고 사는 순서</span><b>{E(b["order"])}</b><em>{E(gap)}</em></div>']
+        if b.get("bridge_amount") is not None:
+            cells.append(f'<div><span>그동안 메울 돈</span><b>{eok(b["bridge_amount"]) if b["bridge_amount"] else "없음"}</b><em>매도가 - 남은 대출·보증금 - 중개보수</em></div>')
+        nums = f'<div class="nums{" one" if len(cells) == 1 else ""}">{"".join(cells)}</div>'
+    items = [("두 채", b.get("note")), ("메울 돈", b.get("bridge_note")), ("확인", s.get("notes")), ("가정", s.get("assumptions"))]
+    li = "".join(f'<li><b>{k}</b><span>{note_lines(v)}</span></li>' for k, v in items if v)
+    return (f'<section class="switch"><h2>갈아타기 기한</h2><p class="lead">{note_lines(s.get("summary", ""))}</p>'
+            f'{nums}{table}{f"<ul class=bnotes>{li}</ul>" if li else ""}</section>')
+
 def tail_nw(text, n=2):
     """긴 설명 줄은 마지막 낱말 n개만 붙여 두고 앞에서는 줄을 바꿀 수 있게(「한국은행 주담대 평균금리 2026.10」이
     통째로 안 끊기면 390폭 휴대폰에서 옆 칸 경계를 넘어요)."""
@@ -351,7 +382,7 @@ def render(spec):
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
 <p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
 <section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
-{budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{cands}
+{budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{switch_block(spec.get("switch"))}{cands}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 {f'<section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>' if todo else ""}
 <footer>{source_line(spec, bool(subs))}<br>
@@ -388,12 +419,16 @@ def _recommendation_problem(spec):
     return None
 
 def _extras_problem(spec):
-    """budget·subscription 칸(없어도 되는 칸)"""
+    """budget·switch·subscription 칸(없어도 되는 칸)"""
     b = spec.get("budget")
     if b is not None and not isinstance(b, dict):
         return "spec의 budget은 budget.py 결과 묶음({ ... }) 그대로여야 해요(예산 칸이 필요 없으면 빼도 돼요)"
     if isinstance(b, dict) and "error" in b:
         return f"spec의 budget이 오류 결과예요({b['error']}). budget.py를 고쳐 다시 돌린 결과를 넣거나 budget을 빼 주세요"
+    sw = spec.get("switch")
+    if sw is not None and not (isinstance(sw, dict) and isinstance(sw.get("deadlines"), list) and _is_text(sw.get("summary"))
+                               and all(isinstance(d, dict) and all(_is_text(d.get(f)) for f in ("name", "date", "rule")) for d in sw["deadlines"])):
+        return "spec의 switch는 switch.py 결과 묶음({ ... }) 그대로여야 해요(갈아타기 기한 칸이 필요 없으면 빼도 돼요)"
     subs = spec.get("subscription")
     if subs is None: spec["subscription"] = []
     elif not isinstance(subs, list) or not all(isinstance(s, dict) and _is_text(s.get("name")) for s in subs):

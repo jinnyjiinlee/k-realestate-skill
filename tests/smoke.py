@@ -3452,6 +3452,32 @@ _r320 = _sw309.two_home_rule("양도세 일시적 2주택", _D(2027, 3, 31), Tru
 check("R320 two_home_rule 경과조치 3년 문구", _r320["rule"] == "3년" and _r320["date"] == "2030-03-31" and "2026-08-03까지 계약" in _r320["why"])
 check("R320 switch plan 함수 분리(요약·안내·가정)", all(hasattr(_sw309, f) for f in ("summary_text", "plan_notes", "assumptions", "check_args")))
 
+# R321 새 기능: 결정 리포트에 「갈아타기 기한」 칸(spec의 switch = switch.py 결과 그대로)
+import copy as _cp321, report as _rp321
+def _swp321(**k):
+    _c = lambda r: _sw309.resolve_region(r)
+    return _sw309.plan(k.pop("new"), *_c(k.pop("nr")), *_c(k.pop("or_")), _D(2026, 12, 14), **k)
+_s321 = _cp321.deepcopy(_spec); _s321["switch"] = _swp321(new=_D(2027, 3, 31), nr="성동구", or_="노원구", sell_date=_D(2027, 10, 31), sell_price=140000, sell_loan=30000)
+_h321 = render(_s321)
+check("R321 리포트 갈아타기 칸·기한 넘김 표시", "<h2>갈아타기 기한</h2>" in _h321 and "31일 늦어요" in _h321 and "2027.09.30" in _h321 and "그동안 메울 돈" in _h321)
+check("R321 switch 없으면 칸 없음", "갈아타기 기한" not in render(_spec))
+_s321["switch"] = _swp321(new=_D(2027, 3, 31), nr="성동구", or_="노원구", sell_date=_D(2027, 3, 1))
+_h321b = render(_s321)
+check("R321 먼저 팔기 = 순서·남은 날 대신 지킴 표 X", "먼저 팔기" in _h321b and "30일 먼저 팔아요" in _h321b and "남은 날" in _h321b and "None" not in _h321b)
+_s321["switch"] = _swp321(new=_D(2027, 3, 31), nr="창원시 성산구", or_="창원시 의창구", loan=False, old_date=_D(2026, 10, 1))
+_h321c = render(_s321)
+check("R321 기한 0개(비수도권·현금)면 표 없이 한 줄", "처분 기한은 없어요" in _h321c and 'class="dl"' not in _h321c)
+check("R321 days_text", _rp321.days_text(290) == "290일 남음" and _rp321.days_text(0) == "오늘까지" and _rp321.days_text(-12) == "12일 지남")
+for _bad321 in ("성동구 2027-09-30", {"deadlines": "x", "summary": "a"}, {"summary": "a"}):
+    _sb321 = _cp321.deepcopy(_spec); _sb321["switch"] = _bad321
+    check(f"R321 모양 틀린 switch 안내({str(_bad321)[:12]})", "switch.py 결과" in (_rp321.written_problem(_sb321) or ""))
+with _tf.TemporaryDirectory() as _d321:
+    _p321 = pathlib.Path(_d321) / "s.json"; _s321["switch"] = _swp321(new=_D(2027, 3, 31), nr="성동구", or_="노원구")
+    _p321.write_text(_j.dumps(_s321, ensure_ascii=False), encoding="utf-8")
+    _r = _run("report.py", str(_p321), str(pathlib.Path(_d321) / "o.html"))
+    check("R321 report CLI switch 칸", _r.returncode == 0 and "갈아타기 기한" in (pathlib.Path(_d321) / "o.html").read_text(encoding="utf-8"))
+check("R321 SKILL·README switch 칸 안내", '"switch"' in skill and '"switch"' in (_repo / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
