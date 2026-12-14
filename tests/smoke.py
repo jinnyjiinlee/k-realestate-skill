@@ -3639,6 +3639,10 @@ check("R335 시장 5% 갱신·2건뿐인 금액은 그대로, 끝자리 갱신 �
 check("R335 새 전세 흐름도 묶음 뺌", [r["deposit"] for r in _an.fresh_jeonse(_rows335, {"가"}, 59, "갑동")] == ["130,000", "140,000", "135,000"])
 check("R335 watch 한 줄에 뺀 건수", "공공임대로 보이는 같은 금액 5건 뺌" in _wt.jeonse_text(_jb335))
 
+# R336: 생애최초 감면 추징 사유 2호(3개월 안 추가 취득, 상속 제외)가 스크립트·규칙·용어집 세 곳에 같이
+check("R336 감면 추징에 3개월 안 추가 취득(상속 제외)", "집을 하나 더 사거나(상속은 빼고)" in budget.RELIEF_STAY_NOTE
+      and "추가로 사거나(상속 제외)" in budget.R["acq_relief_note"] and "집을 하나 더 사거나(상속은 빼고)" in _gt)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
