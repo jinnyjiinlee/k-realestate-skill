@@ -126,10 +126,8 @@ def call_json(url, params, cache_days=None, check=None):
     key = hashlib.md5((url + json.dumps(params, sort_keys=True)).encode()).hexdigest()
     cf = CACHE_DIR / f"{key}.json"
     if cache_days and cf.exists() and time.time() - cf.stat().st_mtime < cache_days * 86400:
-        try:
-            data = json.loads(cf.read_text(encoding="utf-8"))
-            if not (check and check(data)): return data   # 예전에 저장된 빈 응답도 다시 받는다
-        except (ValueError, OSError): pass   # 깨진 캐시는 무시하고 새로 받는다
+        data = read_json(cf)   # 깨진 캐시는 None → 새로 받는다
+        if data is not None and not (check and check(data)): return data   # 예전에 저장된 빈 응답도 다시 받는다
     if _STALE_TOLD and cache_days:   # 이번 실행에서 이미 못 받았으면 남은 달도 재시도(한 번에 6초) 없이 저장본으로
         old = stale_cache(cf, check)
         if old is not None: return old
@@ -146,11 +144,15 @@ def call_json(url, params, cache_days=None, check=None):
     if cache_days: save_cache(cf, text)
     return data
 
+def read_json(path):
+    """파일의 JSON. 없거나 읽을 수 없거나 깨졌으면 None(캐시 읽기 공통)."""
+    try: return json.loads(pathlib.Path(path).read_text(encoding="utf-8"))
+    except (ValueError, OSError): return None
+
 def stale_cache(cf, check=None):
     """기간이 지난 캐시라도 읽어 돌려준다(없거나 깨졌거나 check에 걸리면 None). 처음 쓸 때 한 번 stderr로 알린다."""
-    try: data = json.loads(cf.read_text(encoding="utf-8"))
-    except (ValueError, OSError): return None
-    if check and check(data): return None
+    data = read_json(cf)
+    if data is None or (check and check(data)): return None
     if not _STALE_TOLD:
         days = int((time.time() - cf.stat().st_mtime) // 86400)
         print(f"참고: 지금 공공데이터포털에서 새 자료를 받지 못해서 {'오늘' if days == 0 else f'{days}일 전'} 저장해 둔 자료로 보여줘요. "

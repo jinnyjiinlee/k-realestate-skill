@@ -1,7 +1,7 @@
 """한국은행 ECOS: 최신 주택담보대출 평균금리(신규취급) + 기준금리, 환율(매매기준율). 키 없으면 공개 sample 키 사용.
 usage: python3 rates.py | python3 rates.py --fx usd [--amount 300000]"""
-import json, os, sys, datetime, http.client, urllib.request
-from common import CACHE_DIR, cert_msg, clean_key, is_cert_error, save_cache, unknown_opts, usage
+import json, math, os, sys, datetime, http.client, urllib.request
+from common import CACHE_DIR, cert_msg, clean_key, is_cert_error, read_json, save_cache, unknown_opts, usage
 
 KEY = clean_key(os.environ.get("ECOS_KEY") or "") or "sample"   # 빈 값·따옴표·앞뒤 빈칸은 걸러 낸다
 class RatesError(Exception): pass
@@ -37,8 +37,7 @@ def latest(stat, item, cycle="M"):
 
 def _read_cache(cf, valid):
     """캐시 파일 JSON(valid(j)가 참일 때만). 없거나 깨졌거나 모양이 다르면 None(새로 받는다)."""
-    try: j = json.loads(cf.read_text(encoding="utf-8"))
-    except (ValueError, OSError): return None
+    j = read_json(cf)
     return j if isinstance(j, dict) and valid(j) else None
 
 def _daily(cf, valid, fetch):
@@ -104,8 +103,8 @@ def parse_amount(text):
                 a += _small(head) * mul
         a += _small(t)
     except ValueError: a = float("nan")
-    if a == a and a != float("inf") and a <= 0: raise SystemExit(f"--amount는 0보다 큰 금액으로 넣어 주세요({text}). 예: --amount 300000 또는 30만")
-    if not (a == a) or a == float("inf"): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자로 넣어 주세요(예: --amount 300000 또는 30만)")
+    if not math.isfinite(a): raise SystemExit(f"--amount 값({text})을 못 읽었어요. 숫자로 넣어 주세요(예: --amount 300000 또는 30만)")
+    if a <= 0: raise SystemExit(f"--amount는 0보다 큰 금액으로 넣어 주세요({text}). 예: --amount 300000 또는 30만")
     return a
 
 def fx_main(argv):

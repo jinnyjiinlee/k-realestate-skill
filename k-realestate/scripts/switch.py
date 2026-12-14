@@ -7,7 +7,7 @@ usage: python3 switch.py --new-date 2027-03-31 --new-region 성동구 --old-regi
 import argparse, datetime, json, re, sys
 from common import KoParser, eok, man, month_end
 from score import day, add_years
-from budget import R, resolve_region, is_regulated, is_capital, sale_plan
+from budget import R, SELL_LOAN_ALONE, resolve_region, is_regulated, is_capital, sale_plan
 
 EXAMPLE = "python3 switch.py --new-date 2027-03-31 --new-region 성동구 --old-region 노원구 --sell-date 2027-06-30"
 CGT_2Y_FROM = datetime.date(2026, 8, 4)    # 양도세: 조정→조정 새 집을 이날 이후 사면 2년(2026-10-01 시행)
@@ -156,7 +156,7 @@ def check_args(a, today):
     """옵션끼리 안 맞거나 말이 안 되는 날짜·금액이면 한 줄 안내로 멈춘다."""
     for opt, v in (("--new-region", a.new_region), ("--old-region", a.old_region)):
         if not v.strip(): raise SystemExit(f"{opt}이 비어 있어요. 시·군·구 이름을 넣어 주세요(예: {opt} 성동구)")
-    if a.sell_loan and a.sell_price is None: raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
+    if a.sell_loan and a.sell_price is None: raise SystemExit(SELL_LOAN_ALONE)
     if (a.sell_price is not None and a.sell_price <= 0) or a.sell_loan < 0:
         raise SystemExit("--sell-price는 0보다 큰, --sell-loan은 0 이상인 만원 단위 숫자로 넣어 주세요")
     if a.sell_price is not None and not a.sell_date:

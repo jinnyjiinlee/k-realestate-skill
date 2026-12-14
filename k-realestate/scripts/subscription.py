@@ -32,12 +32,16 @@ def _all(url, cond, cache_days, per=500, check=None):
 PROVINCE_SHORT = {"경남": "경상남도", "경북": "경상북도", "충남": "충청남도", "충북": "충청북도", "전남": "전라남도", "전북": "전라북도"}
 OLD_GWANGJU_GU = {"동구", "서구", "남구", "북구", "광산구"}   # 전남광주통합특별시 안의 옛 광주광역시 구
 
+def is_old_gwangju(parts):
+    """['전남광주통합특별시', '북구', …]처럼 통합시 주소 낱말의 두 번째가 옛 광주광역시 구인가."""
+    return len(parts) > 1 and parts[1] in OLD_GWANGJU_GU
+
 def addr_parts(addr):
     """대표 주소(첫 쉼표 앞)의 낱말. 2026년 광주·전남 통합 전후 주소가 서로 찾아지게 옛·새 시·도 이름을 덧붙인다:
     '전남광주통합특별시 북구' → +광주광역시, '전남광주통합특별시 광양시' → +전라남도, '광주광역시'·'전라남도' → +전남광주통합특별시."""
     parts = addr.split(",")[0].split()
     if parts and parts[0] == "전남광주통합특별시":
-        parts.append("광주광역시" if len(parts) > 1 and parts[1] in OLD_GWANGJU_GU else "전라남도")
+        parts.append("광주광역시" if is_old_gwangju(parts) else "전라남도")
     elif parts and parts[0] in ("광주광역시", "전라남도"): parts.append("전남광주통합특별시")
     return parts
 
@@ -92,9 +96,9 @@ def short_province(addr):
     parts = addr_parts(addr)
     if not parts: return ""
     p = parts[0]
-    if p == "전남광주통합특별시": return "광주" if len(parts) > 1 and parts[1] in OLD_GWANGJU_GU else "전남"
+    if p == "전남광주통합특별시": return "광주" if is_old_gwangju(parts) else "전남"
     if p in SHORT_PROVINCE: return SHORT_PROVINCE[p]
-    for suf in ("특별자치시", "특별자치도", "특별시", "광역시", "도"):
+    for suf in FULL_SUFFIX + ("도",):
         if p.endswith(suf) and len(p) > len(suf) + 1: return p[:-len(suf)]
     return p
 

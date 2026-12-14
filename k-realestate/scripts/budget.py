@@ -98,6 +98,8 @@ def brokerage_fee(price):
             return round(min(fee, cap) * 1.1 if cap else fee * 1.1)
     return round(price * R["brokerage_sale"][-1][1] * 1.1)   # 표 마지막 구간보다 비싸도 최고 요율
 
+SELL_LOAN_ALONE = "--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요"   # budget·switch 공통
+
 def sale_plan(sell_price, sell_loan, other_cash):
     """갈아타기: 지금 집을 팔면 손에 남는 돈과 새 집에 쓸 현금(만원)"""
     fee = brokerage_fee(sell_price)
@@ -312,7 +314,7 @@ def check_args(a):
     if a.price is not None and a.price <= 0: raise SystemExit("--price(집값)는 0보다 큰 만원 단위 숫자로 넣어 주세요. 예: --price 90000 (9억)")
     if a.sell_price is not None and a.sell_price <= 0: raise SystemExit("--sell-price(지금 집 매도가)는 0보다 큰 만원 단위 숫자로 넣어 주세요")
     if a.sell_loan is not None and a.sell_price is None:
-        raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
+        raise SystemExit(SELL_LOAN_ALONE)
     if a.sell_price is not None and a.first:
         raise SystemExit("지금 집을 파는 갈아타기는 생애최초가 아니에요. --first를 빼고 다시 돌려 주세요")
     if not 1 <= a.years <= 50: raise SystemExit("--years(대출 기간)는 1~50년 사이로 넣어 주세요")

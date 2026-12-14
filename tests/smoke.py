@@ -3957,5 +3957,23 @@ with _tf366.TemporaryDirectory() as _td366:
     except SystemExit as e: _ww366 = str(e)
 check("R366 키 폴더 자리에 파일", "폴더가 아니라 파일이에요" in _k366 and "data_go_kr.key" in _k366)
 check("R366 감시 저장 폴더 자리에 파일", "같은 이름의 파일이 있어요" in _ww366 and "File exists" not in _ww366)
+# R368 코드 품질: 캐시 읽기 한 곳(read_json)·광주 통합시 판정 한 곳·--amount 무한대·NaN 판정
+import common as _cm368, subscription as _sb368, rates as _rt368, tempfile as _tf368
+with _tf368.TemporaryDirectory() as _td368:
+    _p368 = pathlib.Path(_td368)
+    (_p368 / "ok.json").write_text('{"a": 1}', encoding="utf-8"); (_p368 / "bad.json").write_text("{깨짐", encoding="utf-8")
+    check("R368 read_json 정상·깨짐·없음", _cm368.read_json(_p368 / "ok.json") == {"a": 1} and _cm368.read_json(_p368 / "bad.json") is None
+          and _cm368.read_json(_p368 / "none.json") is None)
+    check("R368 rates 캐시도 read_json", _rt368._read_cache(_p368 / "bad.json", lambda j: True) is None and _rt368._read_cache(_p368 / "ok.json", lambda j: True) == {"a": 1})
+check("R368 옛 광주 구 판정", _sb368.short_province("전남광주통합특별시 북구 용두동") == "광주" and _sb368.short_province("전남광주통합특별시 광양시") == "전남"
+      and "광주광역시" in _sb368.addr_parts("전남광주통합특별시 광산구 신창동") and "전라남도" in _sb368.addr_parts("전남광주통합특별시 순천시")
+      and _sb368.short_province("세종특별자치시 반곡동") == "세종" and _sb368.short_province("경기도 성남시") == "경기")
+_am368 = []
+for _v368 in ("inf", "nan", "abc", "0", "30만"):
+    try: _am368.append(_rt368.parse_amount(_v368))
+    except SystemExit as e: _am368.append(str(e))
+check("R368 --amount 판정", all("못 읽었어요" in str(x) for x in _am368[:3]) and "0보다 큰" in _am368[3] and _am368[4] == 300000)
+import budget as _bg368, switch as _sw368
+check("R368 매도 대출 문구 한 곳", _sw368.SELL_LOAN_ALONE is _bg368.SELL_LOAN_ALONE and '"--sell-loan은' not in (_root / "scripts" / "switch.py").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
