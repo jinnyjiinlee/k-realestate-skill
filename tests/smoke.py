@@ -3991,5 +3991,11 @@ for _v368 in ("inf", "nan", "abc", "0", "30만"):
 check("R368 --amount 판정", all("못 읽었어요" in str(x) for x in _am368[:3]) and "0보다 큰" in _am368[3] and _am368[4] == 300000)
 import budget as _bg368, switch as _sw368
 check("R368 매도 대출 문구 한 곳", _sw368.SELL_LOAN_ALONE is _bg368.SELL_LOAN_ALONE and '"--sell-loan은' not in (_root / "scripts" / "switch.py").read_text(encoding="utf-8"))
+# R371 스크립트 정확성: 모든 주택형이 몇 세대뿐이면 「공급이 많은 주택형 경쟁률로 보세요」라고 하지 않는다(제주 삼도이동 1지구)
+_cnt371 = ({"49A": 9, "59A": 13}, {"49A": 2, "59A": 5})
+_n371 = _sb368.small_supply_note([], _cnt371)
+_m371 = _sb368.small_supply_note([], ({"49A": 9, "84A": 300}, {"49A": 2, "84A": 120}))
+check("R371 전부 소형 공급 안내", "49A 2세대, 59A 5세대로 주택형마다" in _n371 and "공급이 많은" not in _n371
+      and "공급이 많은 주택형" in _m371 and "84A" not in _m371)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

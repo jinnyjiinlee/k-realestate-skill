@@ -178,8 +178,12 @@ def small_supply_note(rows, counts=None):
     미달(1 미만)인 주택형은 부풀려 보일 게 없어서 넣지 않는다(미달 안내에 따로 나온다)."""
     req, sup = counts or rank1_counts(rows)
     few = [f"{t} {int(n)}세대" for t, n in sup.items() if 0 < n <= SMALL_SUPPLY and req.get(t, 0) >= n]
-    return (f"{', '.join(few)}는 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. 동네 수요는 공급이 많은 주택형 경쟁률로 보세요"
-            if few else None)
+    if not few: return None
+    # 모든 주택형이 몇 세대뿐이면 「공급이 많은 주택형」이 없다(제주 삼도이동 1지구 32세대: 49A 2·59A 5세대)
+    if all(n <= SMALL_SUPPLY for n in sup.values() if n > 0):
+        return (f"{', '.join(few)}로 주택형마다 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. "
+                "경쟁률 숫자만으로 동네 수요를 판단하지 마세요")
+    return f"{', '.join(few)}는 공급이 아주 적어서 몇 명만 넣어도 경쟁률이 크게 보여요. 동네 수요는 공급이 많은 주택형 경쟁률로 보세요"
 
 def competition_note(rank1_date, today):
     """경쟁률이 비었을 때 이유: 1순위 접수 전이거나, 공공분양(LH·SH 등)처럼 이 자료에 경쟁률이 없는 공고."""
