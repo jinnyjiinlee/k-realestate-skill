@@ -3522,6 +3522,14 @@ check("R327 비교표 마지막 시세 기간", _rp327.basis_span(["2026.06", "2
 _spec327 = _j.loads((_repo / "k-realestate/templates/spec_example.json").read_text(encoding="utf-8"))
 check("R327 예시 리포트 파크뷰 칸 (2026.05~06 거래)", "(2026.05~06 거래)" in _rp327.price_cell(_spec327["candidates"][1]["analysis"]))
 
+# R328 README·설치 경험: 리포트 설명이 R327 비교표 표기(거래 기간)와 맞음, 지역 수·경기 수 = sgg.json
+_rd328 = (_root.parent / "README.md").read_text(encoding="utf-8")
+check("R328 README 비교표 끊긴 단지 = 거래 기간", "비교표에 그 달을 붙여요" not in _rd328 and "그 시세를 낸 거래 기간" in _rd328)
+import json as _js328; _sg328 = _js328.loads((_root / "data" / "sgg.json").read_text(encoding="utf-8")); _nm328 = list(_sg328.values())
+_leaf328 = [n for n in _nm328 if not any(o != n and o.startswith(n + " ") for o in _nm328)]
+check("R328 README 시·군·구 수·경기 수 = sgg.json", f"시·군·구 {len(_leaf328)}곳" in _rd328
+      and f"시·군·구가 {sum(n.startswith('경기') for n in _leaf328)}곳인 경기" in _rd328)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
