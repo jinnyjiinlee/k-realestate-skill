@@ -4278,5 +4278,9 @@ check("R469 옛 시세가 너무 오래돼 1년 전 창이 모자라면 비움",
 _s469 = _cp.deepcopy(_spec); _s469["candidates"][0]["analysis"]["price"]["yoy_note"] = _pb469["yoy_note"]
 check("R469 리포트·SKILL에 yoy_note", _pb469["yoy_note"] in render(_s469) and "`yoy_note`" in skill)
 
+# R470 페르소나: 갈아타기 대출 지방 비규제 뒤 「지방이라도」 뒤집기 X, 재건축 단계 이름 재건축진단
+check("R470 갈아타기 처분 조건 뒤집는 말 X", "뒤집는 말을 덧붙이지 않고" in _sit and "파는 조건이 붙을 수 있어 은행 사전심사에서 확인하라고" not in _sit)
+check("R470 재건축 단계 재건축진단(옛 안전진단)", "재건축진단(옛 안전진단) → 조합설립" in _sit)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
