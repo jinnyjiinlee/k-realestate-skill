@@ -87,7 +87,7 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** situations 「동네 흐름」대로. `region_trend.yoy_pct`(`basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
    - 최고가 대비는 `price.peak_when`과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
-   - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 않고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`(전월세 자료 못 받음)면 이유와 `doctor.py` 점검
+   - `jeonse.note`(이 평형 전세 0건)면 전세가율 짐작 없이 그 한 줄 그대로(`jeonse.basis_note`·`public_note`). `jeonse.error`(전월세 자료 못 받음)면 이유와 `doctor.py` 점검
    - 「전세 올라?」는 `jeonse.trend`(기간 같이)로, 몇 년 치는 `--jeonse-months 36`
    - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하게
 4. **근처 청약**: `python3 subscription.py "<시군구 이름>" [--months 6]` → `competition_rank1`은 주택형(84A)별 해당지역 1순위 경쟁률(1 미만이면 미달). `competition_note`(비었을 때)·`small_supply_note`·`undersubscribed_note`는 한 줄 그대로 같이

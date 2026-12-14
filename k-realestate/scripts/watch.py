@@ -302,7 +302,8 @@ def jeonse_text(j):
     if not j.get("jeonse_median"): return " · 최근 6개월 이 평형 전세(월세 0) 신고 없음"
     # 새 계약이 모자라 5% 상한 갱신 계약까지 섞었으면 그렇다고(analyze basis_note와 같은 경우, 지금 시세보다 낮게 보일 수 있다)
     mixed = ", 갱신 계약 섞여 실제보다 낮을 수 있음" if j.get("basis_note") else ""
-    return f' · 전세 {eok_dec(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건{mixed})' + jeonse_trend_text(j.get("trend"))
+    public = f', 공공임대로 보이는 같은 금액 {j["public_excluded"]}건 뺌' if j.get("public_excluded") else ""
+    return f' · 전세 {eok_dec(j["jeonse_median"])}(전세가율 {j["ratio_pct"]:.1f}%, 최근 6개월 {j["n"]}건{mixed}{public})' + jeonse_trend_text(j.get("trend"))
 
 def jeonse_trend_text(t):
     """새 전세 흐름 한 토막: ' · 새 전세 2026.01~2026.03 5.00억 → 2026.10~2026.12 5.20억(+4.0%)'. 건수가 모자라 흐름이 없으면 빈 문자열."""
@@ -370,6 +371,7 @@ def summary_data(item, mine, jeonse=None, num=None):
     if jeonse:
         j = {"median": jeonse.get("jeonse_median"), "ratio_pct": jeonse.get("ratio_pct"), "n": jeonse.get("n")}
         if jeonse.get("basis_note"): j["mixed_renewals"] = True
+        if jeonse.get("public_excluded"): j["public_excluded"] = jeonse["public_excluded"]
         tr = jeonse.get("trend")
         if tr and tr.get("change_pct") is not None:
             j["trend"] = {k: tr[k] for k in ("from_months", "from", "to_months", "to", "change_pct")}

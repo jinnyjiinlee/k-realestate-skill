@@ -174,10 +174,29 @@ def complex_seqs(rows):
     """거래들의 단지 번호(aptSeq) 모음. 전월세 자료에서 이름이 다르게 적힌 같은 단지를 잡을 때 쓴다."""
     return {r.get("aptSeq") for r in rows if r.get("aptSeq")}
 
-def pure_jeonse(rent_rows, names, dong=None, seqs=()):
-    """같은 단지(이름이 names에 있거나 단지 번호가 seqs에 있음)·같은 동의 순수 전세(월세 0). 평형·계약 종류는 안 가린다."""
+BULK_LEASE_MIN = 3   # 같은 단지에서 끝자리까지 같은 보증금이 이만큼 신고되면 공공임대 묶음으로 본다
+
+def bulk_deposits(rows):
+    """공공임대(장기전세·매입임대) 묶음으로 보이는 보증금들. 100만 원 단위로 떨어지지 않는 금액(9억 5,940만 원)이
+    같은 단지에서 BULK_LEASE_MIN번 넘게 나오면 시장 계약이 아니라 공공 기관이 정한 값이다
+    (반포자이 59㎡: 시장 새 전세 13~14억 사이에 9억 5,940만 원 신규 15건이 섞여 중위가 9.59억, 흐름 -31%로 나왔다)."""
+    def odd(v): return to_num(v or 0) % 100 != 0
+    # 시장 갱신(직전 9억 5,000만 → 5% 올린 9억 9,750만)도 끝자리가 같아 큰 단지에선 겹친다(헬리오시티). 직전 보증금이
+    # 딱 떨어지는 갱신은 세지 않고, 직전도 끝자리 금액인 갱신(공공임대 재계약 6억 9,875만 → 7억 3,368만)은 센다
+    c = collections.Counter(to_num(r.get("deposit", 0)) for r in rows if odd(r.get("deposit"))
+                            and not (r.get("contractType") == "갱신" and not odd(r.get("preDeposit"))))
+    return {d for d, n in c.items() if n >= BULK_LEASE_MIN}
+
+def complex_jeonse(rent_rows, names, dong=None, seqs=()):
+    """같은 단지(이름이 names에 있거나 단지 번호가 seqs에 있음)·같은 동의 순수 전세(월세 0). 공공임대 묶음도 그대로."""
     return [r for r in rent_rows if (apt_name(r) in names or (r.get("aptSeq") and r.get("aptSeq") in seqs))
             and (not dong or dong_name(r) == dong) and to_num(r.get("monthlyRent", 0)) == 0]
+
+def pure_jeonse(rent_rows, names, dong=None, seqs=()):
+    """complex_jeonse에서 공공임대 묶음(bulk_deposits)을 뺀 것. 평형·계약 종류는 안 가린다."""
+    same = complex_jeonse(rent_rows, names, dong, seqs)
+    bulk = bulk_deposits(same)
+    return [r for r in same if to_num(r.get("deposit", 0)) not in bulk]
 
 JEONSE_LINE_MONTHS = 12   # 전세 선·흐름은 기본 최근 12개월만(전월세 자료는 매매보다 많아 36개월을 다 받으면 호출이 크게 늘어요)
 JEONSE_MONTHS_MAX = 36    # --jeonse-months로 늘릴 수 있는 끝(「전세 3년 흐름」)
@@ -186,7 +205,9 @@ JEONSE_MIN_FRESH = 2   # 신규 전세가 이만큼은 있어야 신규만으로
 def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     """같은 단지의 최근 6개월 순수 전세(월세 0) 중위 보증금(신규 계약 우선). 전월세 자료는 단지 이름이 매매와 다를 수 있어
     (매매 '강남브리즈힐(토지임대부아파트)' ↔ 전월세 '강남브리즈힐') 단지 번호(aptSeq)가 같아도 같은 단지로 본다."""
-    same = pure_jeonse(window(rent_rows, ms[:6]), names, dong, seqs)
+    raw = complex_jeonse(window(rent_rows, ms[:6]), names, dong, seqs)
+    bulk = bulk_deposits(raw)
+    same = [r for r in raw if to_num(r.get("deposit", 0)) not in bulk]
     rs = [r for r in same if area_type(r) == area]
     # 갱신 계약은 5% 상한(계약갱신요구권)이라 지금 전세 시세보다 낮다(마포 84㎡ 신규 11억 vs 섞으면 10.5억).
     # 신규가 2건 이상이면 신규만, 아니면 전부 쓰고 갱신이 섞였다고 적는다
@@ -194,6 +215,11 @@ def jeonse_block(rent_rows, names, area, sale_recent, ms, dong=None, seqs=()):
     use = fresh if len(fresh) >= JEONSE_MIN_FRESH else rs
     dep = med_deposit(use)
     out = {"jeonse_median": dep, "n": len(use), "ratio_pct": round(dep / sale_recent * 100, 1) if dep and sale_recent else None}
+    public = [to_num(r.get("deposit", 0)) for r in raw if area_type(r) == area and to_num(r.get("deposit", 0)) in bulk]
+    if public:
+        out["public_excluded"] = len(public)
+        out["public_note"] = (f"보증금이 끝자리까지 같은 계약({', '.join(eok(d) for d in sorted(set(public)))}) {len(public)}건은 "
+                              "장기전세 같은 공공임대로 보여 전세 시세에서 뺐어요")
     if len(use) < len(rs):
         out["renewals_excluded"] = len(rs) - len(use)
     elif use and len(fresh) < len(rs):

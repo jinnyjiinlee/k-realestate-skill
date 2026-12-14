@@ -3624,6 +3624,21 @@ check("R334 트리거 전세 만기", "전세 만기" in _d334 and len(_d334) <=
 check("R334 SKILL이 부르는 situations 이름 존재", all(any(r in h for h in _heads334) for r in _refs334))
 check("R334 리포트 spec 키 표기 통일", '`"analysis"`·`"budget"`·`"switch"`·`"watch"`(`watch.py summary --json`)' in skill)
 
+# R335: 스크립트 정확성 - 끝자리까지 같은 보증금이 3번 넘게 나오는 공공임대(장기전세) 묶음을 전세 시세에서 뺀다
+def _j335(dep, ct="신규", pre="", ym="202611", area="59.98"):
+    return {"aptNm": "가", "umdNm": "갑동", "excluUseAr": area, "deposit": f"{dep:,}", "monthlyRent": "0", "contractType": ct,
+            "preDeposit": pre, "ym": ym, "dealYear": ym[:4], "dealMonth": str(int(ym[4:])), "dealDay": "5"}
+_ms335 = [f"2026{m:02d}" for m in range(12, 0, -1)]
+_rows335 = [_j335(95940) for _ in range(5)] + [_j335(130000), _j335(140000), _j335(135000)]
+_jb335 = _an.jeonse_block(_rows335, {"가"}, 59, 365000, _ms335, "갑동")
+check("R335 공공임대 묶음 빼고 전세 중위", _jb335["jeonse_median"] == 135000 and _jb335["n"] == 3 and _jb335["public_excluded"] == 5
+      and "9억 5,940만" in _jb335["public_note"] and "공공임대" in _jb335["public_note"])
+_mk335 = [_j335(99750, "갱신", "95,000") for _ in range(4)] + [_j335(73368, "갱신", "69,875") for _ in range(3)] + [_j335(85020), _j335(85020)]
+check("R335 시장 5% 갱신·2건뿐인 금액은 그대로, 끝자리 갱신 재계약은 묶음", _an.bulk_deposits(_mk335) == {73368}
+      and _an.bulk_deposits([_j335(130000) for _ in range(5)]) == set())
+check("R335 새 전세 흐름도 묶음 뺌", [r["deposit"] for r in _an.fresh_jeonse(_rows335, {"가"}, 59, "갑동")] == ["130,000", "140,000", "135,000"])
+check("R335 watch 한 줄에 뺀 건수", "공공임대로 보이는 같은 금액 5건 뺌" in _wt.jeonse_text(_jb335))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
