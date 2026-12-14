@@ -4023,5 +4023,17 @@ check("R375 결론 금액 묶음", '<span class="nw">6억 3,483만</span>을' in
       and '<span class="nw">14억 5,512만원</span>' in _m375)
 _h375 = _rp363.render(_j.loads((_root / "templates" / "spec_switch_example.json").read_text(encoding="utf-8")))
 check("R375 갈아타기 예시 렌더", '<span class="nw">6억 3,483만</span>을 메울' in _h375 and '<span class="nw">- 중개보수</span>' in _h375 and "끝내야\u00a0해요.</span>" in _h375)
+# R376 README·설치 경험: 지우기는 단계마다 따로 복사, doctor 성공 예시와 스크립트 출력 분리, 윈도우 ZIP 업데이트, rm -rf 설명, 윈도우 PATH·diff 없을 때
+_rd376 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_del376 = _rd376.split("### 지우기")[1].split("## 직접 실행하기")[0]
+_blocks376 = _re.findall(r"```bash\n(.*?)```", _del376, _re.S)
+check("R376 지우기는 블록마다 rm 한 줄", len(_blocks376) == 3 and all(b.count("rm -rf") == 1 for b in _blocks376))
+_doc376 = [b for b in _re.split(r"^```[a-z]*$", _rd376, flags=_re.M)[1::2] if "다 됐어요. Claude Code를 새로" in b]
+check("R376 doctor 성공 예시에 JSON 안 섞임", len(_doc376) == 1 and "{" not in _doc376[0])
+_up376 = _rd376.split("### 업데이트")[1].split("### 지우기")[0]
+check("R376 윈도우 ZIP 업데이트 블록", "Invoke-WebRequest" in _up376 and "Remove-Item -Recurse -Force \"$HOME\\.claude\\skills\\k-realestate\"" in _up376)
+check("R376 rm -rf 설명에 ZIP 원본·윈도우 PATH·diff 없을 때", "ZIP으로 받을 때 홈 폴더에 받아 둔 옛 원본" in _rd376 and "PowerShell을 닫았다 다시 열어" in _rd376
+      and "`diff`·`ls -ld`를 못 쓸 때도" in _rd376 and "`diff`·`ls -ld`를 못 쓸 때도" in (_root / "rules" / "setup.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

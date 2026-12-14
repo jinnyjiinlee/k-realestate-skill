@@ -35,7 +35,7 @@
 
 ### 가장 쉬운 방법: Claude Code에게 맡기기
 
-Claude Code를 열고(터미널에서 `claude`를 쳐요) 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요.
+Claude Code를 열고(터미널에서 `claude`를 쳐요) 이 한 줄을 보내세요. 터미널은 맥이면 ⌘+스페이스로 「터미널」을 검색하고, 윈도우면 시작 메뉴에서 「PowerShell」을 열어요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요.
 
 ```text
 https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
@@ -43,17 +43,17 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 > **설치를 맡은 Claude Code에게:** 아래 「Claude Code가 설치할 때 따라 할 순서」 1~6번을 그대로 따라 하세요. 그 아래 「직접 설치하기」는 사람이 치는 짧은 판이라, 이미 깔린 폴더 확인과 인증키 받기를 건너뛰어요. 웹 요약에서 명령이 빠졌으면 `curl -fsSL https://raw.githubusercontent.com/jinnyjiinlee/k-realestate-skill/main/README.md`로 원문을 받아 보세요.
 
-**직접 해야 하는 건 인증키 받기뿐이에요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 **직접 쳐서** 보내면 Claude가 파일로 저장해요(이 말을 복사해 붙이면 키 대신 그 글이 클립보드에 들어가요). 컴퓨터에 파이썬이 없을 때만 그 설치를 직접 눌러야 해요(Claude가 알려 줘요).
+**직접 해야 하는 건 인증키 받기뿐이에요.** 공공데이터포털에서 회원가입 → API 활용신청 → 키 복사까지 5분이면 돼요([2단계](#2-공공데이터포털-인증키-받기-무료)). 나머지는 Claude가 하고, 사람은 아래처럼 대답만 하면 돼요. 키를 복사해 두고 Claude에게 「키 복사했어」라고 **직접 쳐서** 보내면 Claude가 파일로 저장해요(이 말을 복사해 붙이면 키 대신 그 글이 클립보드에 들어가요). 컴퓨터에 파이썬이 없을 때만 그 설치를 직접 눌러야 해요(Claude가 알려 줘요).
 
-설치 중에 Claude Code가 「이 명령을 실행해도 될까요?」라고 물으면 명령을 보고 허락(Yes)하면 돼요. 받기(`git clone`)·복사·키 저장·점검 명령뿐이고, `rm -rf`는 스킬 폴더(`~/.claude/skills/k-realestate`)를 새 버전으로 바꿀 때만 지워요. 설치가 끝나면 Claude Code를 새로 열어요(`/exit`로 나간 뒤 터미널에서 `claude`를 다시 쳐요). 스킬은 새 대화부터 잡혀요.
+설치 중에 Claude Code가 「이 명령을 실행해도 될까요?」라고 물으면 명령을 보고 허락(Yes)하면 돼요. 받기(`git clone`)·복사·키 저장·점검 명령뿐이에요. `rm -rf`는 스킬 폴더(`~/.claude/skills/k-realestate`)를 새 버전으로 바꿀 때와, git이 없어 ZIP으로 받을 때 홈 폴더에 받아 둔 옛 원본(`k-realestate-skill`)을 새것으로 바꿀 때만 써요. 키 파일(`~/.config/k-realestate`)은 지우지 않아요. 설치가 끝나면 Claude Code를 새로 열어요(`/exit`로 나간 뒤 터미널에서 `claude`를 다시 쳐요). 스킬은 새 대화부터 잡혀요.
 
 <details>
 <summary><b>Claude Code가 설치할 때 따라 할 순서 (펼치기)</b></summary>
 
 설치를 맡은 Claude Code는 이 순서대로 해요(키 저장 명령은 사용자가 「키 복사했어」라고 한 뒤에만 쳐요. 먼저 치면 클립보드의 다른 글이 키 파일에 들어가요). 사람이 직접 해도 똑같아요. 윈도우는 `python3`를 `python`으로, bash 명령 대신 함께 적힌 PowerShell 명령을 써요.
 
-1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 「Python was not found」가 나오거나 Microsoft Store가 열리면 없는 거예요. 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」)
-2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요(없으면 3번으로). 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -ld`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「지금 스킬 폴더가 받은 원본과 달라요. 새 버전으로 바꾸면 고친 내용이 덮여요. 바꿀까요?」라고 물어요. 홈 폴더에 `k-realestate-skill`이 없어 견줄 원본이 없을 때도 어디서 온 폴더인지 모르니 같은 질문을 해요. 「아니」면 받지 않고 4번(키 확인)부터 해요
+1. `python3 --version`이 3.9 이상인지 봐요(윈도우는 `python`). 「Python was not found」가 나오거나 Microsoft Store가 열리면 없는 거예요. 없거나 낮으면 [python.org](https://www.python.org/downloads/)에서 새로 설치하라고 전해요(맥에서 「개발자 도구를 설치할까요?」 창이 뜨면 「설치」. 윈도우는 설치 첫 화면에서 「Add python.exe to PATH」를 체크하고, 설치가 끝나면 PowerShell을 닫았다 다시 열어 `claude`를 다시 쳐야 `python`이 잡혀요)
+2. `~/.claude/skills/k-realestate`가 이미 있는지 봐요(없으면 3번으로). 있으면 새 버전을 받기 **전에** 고친 흔적을 봐요. 링크(`ls -ld`에 `->`)거나, `diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate`에 다른 파일이 나오거나, `~/k-realestate-skill/.git`이 있을 때 `git -C ~/k-realestate-skill status --porcelain`에 줄이 나오면 「지금 스킬 폴더가 받은 원본과 달라요. 새 버전으로 바꾸면 고친 내용이 덮여요. 바꿀까요?」라고 물어요. 홈 폴더에 `k-realestate-skill`이 없어 견줄 원본이 없을 때도 어디서 온 폴더인지 모르니 같은 질문을 해요. 윈도우라 `diff`·`ls -ld`를 못 쓸 때도 견주지 말고 같은 질문을 해요. 「아니」면 받지 않고 4번(키 확인)부터 해요
 3. 홈 폴더에 받고 스킬 폴더에 넣어요. 이미 받아 둔 적이 있으면 새 버전으로 바꿔요. 받기가 실패하면 그 뒤(지우기·복사)는 실행되지 않아요. `git pull`이 아래 ZIP 경우 말고 다른 이유(충돌 등)로 실패하면 더 진행하지 않고 오류 첫 줄을 그대로 전해요
 
    ```bash
@@ -304,15 +304,7 @@ python3 doctor.py
 
 윈도우에서 `python3`가 없다고 나오면 `python`으로 바꿔 치면 돼요.
 
-`doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 설치는 끝이에요. API 줄만 「안 됨」이면 활용신청 직후라 승인이 아직 반영되지 않았을 수 있어요. 1~2시간 뒤 다시 돌려 보세요. 스크립트를 직접 돌려 보고 싶으면 같은 폴더에서 아래 세 줄도 쳐 봐요. 차례로 한국은행 금리(키 불필요), 예산(현금 3억·연소득 9천·은평구·생애최초), 실거래 조회예요.
-
-```bash
-python3 rates.py
-python3 budget.py --cash 30000 --income 9000 --region 11380 --first
-python3 analyze.py "은평구" "역촌센트레빌" 84
-```
-
-이렇게 나오면 성공이에요(숫자는 그날 금리·거래에 따라 달라요).
+`doctor.py`는 줄마다 「통과」나 「안 됨」을 붙이고, 「안 됨」 줄에 무엇을 고칠지 적어 줘요. 마지막 줄이 「다 됐어요」면 설치는 끝이에요. API 줄만 「안 됨」이면 활용신청 직후라 승인이 아직 반영되지 않았을 수 있어요. 1~2시간 뒤 다시 돌려 보세요. `doctor.py`가 이렇게 나오면 성공이에요(숫자는 그날 금리에 따라 달라요).
 
 ```
 통과  파이썬 3.12
@@ -326,6 +318,19 @@ API 활용신청 상태 (각 1건씩 불러 봄)
 통과  한국은행 금리 (주담대 평균 4.98%, 2026년 10월 신규 대출 기준)
 
 다 됐어요. Claude Code를 새로 열고 「집 사고 싶어」라고 말해 보세요
+```
+
+스크립트를 직접 돌려 보고 싶으면 같은 폴더에서 아래 세 줄도 쳐 봐요. 차례로 한국은행 금리(키 불필요), 예산(현금 3억·연소득 9천·은평구·생애최초), 실거래 조회예요.
+
+```bash
+python3 rates.py
+python3 budget.py --cash 30000 --income 9000 --region 11380 --first
+python3 analyze.py "은평구" "역촌센트레빌" 84
+```
+
+결과는 이런 모양이에요(budget·analyze는 실제로는 여러 줄로 펼쳐 나와요. 아래는 줄인 모양이에요).
+
+```
 {"mortgage": {"value": 4.98, "month": "202610"}, "base": {"value": 3.25, "month": "202611"}}
 { "as_of_rules": "2026-12-14", "max_price": 69400, "years": 30, "region": {"code": "11380", "name": "서울특별시 은평구", ...}, "rate_pct": 4.98, ... }
 { "region": "서울특별시 은평구", "apt": "역촌센트레빌", "area_m2": 84, ... }
@@ -395,15 +400,40 @@ Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"
 Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
 ```
 
+윈도우에서 ZIP으로 받았다면(폴더 안에 `.git`이 없음) `pull` 대신 ZIP을 다시 받아 바꾸고, 스킬 폴더를 지운 뒤 복사해요(한 줄씩).
+
+```powershell
+Set-Location ~
+Invoke-WebRequest https://github.com/jinnyjiinlee/k-realestate-skill/archive/refs/heads/main.zip -OutFile k-realestate-skill.zip
+Expand-Archive k-realestate-skill.zip -DestinationPath . -Force
+Remove-Item -Recurse -Force k-realestate-skill
+Rename-Item k-realestate-skill-main k-realestate-skill
+Remove-Item k-realestate-skill.zip
+Remove-Item -Recurse -Force "$HOME\.claude\skills\k-realestate"
+Copy-Item -Recurse k-realestate-skill\k-realestate "$HOME\.claude\skills\"
+```
+
 키 파일과 관심 단지 목록은 `~/.config/k-realestate/`에 따로 있어서 업데이트해도 그대로예요.
 
 ### 지우기
 
-스킬 폴더를 지우면 Claude가 더 이상 쓰지 않아요(첫 줄). 키 파일·관심 단지 목록·캐시까지 지우려면 둘째 줄, 홈 폴더에 받아 둔 원본(`k-realestate-skill`)까지 지우려면 셋째 줄도 쳐요. Claude Code에게 「k-realestate 스킬 지워 줘」라고 해도 돼요.
+필요한 만큼만 골라 쳐요. Claude Code에게 「k-realestate 스킬 지워 줘」라고 하면 어디까지 지울지 먼저 물어요.
+
+스킬만 지우기(Claude가 더 이상 쓰지 않아요):
 
 ```bash
 rm -rf ~/.claude/skills/k-realestate
+```
+
+키 파일·관심 단지 목록·캐시까지(키는 data.go.kr에서 다시 복사해야 해요):
+
+```bash
 rm -rf ~/.config/k-realestate ~/.cache/k-realestate
+```
+
+홈 폴더에 받아 둔 원본(`k-realestate-skill`)까지:
+
+```bash
 rm -rf ~/k-realestate-skill
 ```
 
