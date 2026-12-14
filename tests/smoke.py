@@ -3680,6 +3680,10 @@ _ph340 = ["인증키 파일이 없어요", "키 파일이 비어 있어요", "�
 check("R340 doctor 키 안내 첫 말이 doctor에 그대로 있음", all(x in _dc340 for x in _ph340))
 check("R340 README 막히면 표에 doctor 키 안내", all(f"`{x}" in _rd340 for x in _ph340))
 
+# R341 용어·원칙: 역전세 용어(67개)·인지세 비과세 조항·전입 6개월 예시 날짜
+_g341 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R341 역전세 용어·계약 타임라인 연결", "**역전세**" in _g341 and "「역전세」" in (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8"))
+check("R341 인지세 1억 이하 비과세는 제6조", "제6조 제5호" in _g341 and "7월 15일까지" in _g341)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
-
