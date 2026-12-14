@@ -3997,5 +3997,10 @@ _n371 = _sb368.small_supply_note([], _cnt371)
 _m371 = _sb368.small_supply_note([], ({"49A": 9, "84A": 300}, {"49A": 2, "84A": 120}))
 check("R371 전부 소형 공급 안내", "49A 2세대, 59A 5세대로 주택형마다" in _n371 and "공급이 많은" not in _n371
       and "공급이 많은 주택형" in _m371 and "84A" not in _m371)
+# R372 대출·세금 최신성: 인구감소지역 2026-10-07 재지정 89→92곳(금정·동두천·통영 추가)
+_bsrc372 = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
+check("R372 인구감소지역 92곳 반영", "92곳" in budget.R["acq_relief_note"] and "92곳" in _gt and "92곳" in _bsrc372
+      and "89곳" not in _bsrc372 and "89곳→92곳" in budget.R["acq_relief_note"])
+check("R372 동두천·통영 300만 안내", all("300만" in budget.report(ns(cash=20000, income=6000, region=c, first=True, price=30000)).get("acq_relief_note", "") for c in ("41250", "48220")))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
