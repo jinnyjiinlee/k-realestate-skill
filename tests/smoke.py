@@ -3511,6 +3511,9 @@ check("R325 지방 50년 만기 DSR 40년 안내", _a325.years == 50 and "DSR을
       and budget.cap_term(ns(years=50, region="")) is not None and "30년으로" in (budget.cap_term(ns(years=50, region="11440")) or ""))
 check("R325 0.0001 억 짐작 안 함", budget.unit_example("--cash", 0.0001) is None and budget.unit_example("--cash", 0.5) == "0.5억이면 5000 또는 0.5억")
 
+# R326 대화 품질: 동네+현금만 첫 답장에 LTV 비율·실거주 유예를 미리 풀지 않음(bank 36)
+check("R326 동네만이면 규제·토허 한 줄+다음 질문", "동네만이면 규제·토허 한 줄+다음 질문(LTV·실거주 유예 X)" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
