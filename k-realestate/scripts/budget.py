@@ -261,11 +261,12 @@ def risk_weight_note(price, borrow, a):
     dsr = (a.debt_yearly + monthly_payment(borrow, a.rate, a.years) * 12) / a.income if a.income > 0 else 1
     if not high_ltv and not (borrow > R["risk_weight_loan_over"] and dsr > RW_DSR): return None
     why = "집값의 60%를 넘게 빌리는 대출은" if high_ltv and price <= RW_PRICE_SPLIT else "15억 넘는 집에서 집값의 40%를 넘게 빌리면" if high_ltv else "대출이 4억을 넘고 DSR이 35%를 넘으면"
+    # 대상: 내부등급법 은행 16곳(5대·지방·국책, 한국경제·세계일보 2026-12-10)
     # 15억 이하 LTV 60% 초과(2배)는 개편 전과 같은 배수라는 보도(파이낸셜뉴스 2026-12-10)가 있어 「2027년부터 커진다」고 단정하지 않는다
     when = ("은행이 위험하게 봐서(2027년 1분기 개편에도 들어가요)" if high_ltv and price <= RW_PRICE_SPLIT
             else "2027년 1분기부터 은행 부담이 커져서")
     return (f"{why} {when} 금리가 더 붙거나 심사가 깐깐해질 수 있어요. "
-            "한도 규칙은 그대로고 자체 위험 모형을 쓰는 은행만 대상이라, 사전심사를 두 곳 이상 받아 금리를 비교하세요")
+            "한도 규칙은 그대로예요. 5대 은행·지방은행·국책은행 등 자체 위험 모형을 쓰는 은행 16곳이 대상이고 반영 정도는 은행마다 달라서, 사전심사를 두 곳 이상 받아 금리를 비교하세요")
 
 # 40년 넘는 만기도 DSR은 40년으로 계산(금융위 2023-09-13, korea.kr newsId=148920212). 확인된 게 2023년 발표라 숫자는 바꾸지 않고 안내만
 DSR_TERM_MAX = 40

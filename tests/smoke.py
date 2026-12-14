@@ -3882,5 +3882,8 @@ check("R359 동 붙인 이름은 그 동으로(같은 이름 다른 동 X)", _rt
       and _rt.prefixed_dong(_mc359, "대치은마아파트") == "대치동" and _rt.prefixed_dong(_mc359, "은마") is None and _rt.prefixed_dong(_mc359, "없는이름") is None)
 check("R359 watch도 동 붙인 이름이면 그 동 저장", "or prefixed_dong(rows, item[\"apt\"]): item[\"dong\"] = dong" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
 check("R359 나눠 읽기 조사(76으로·84로)", "ro(fixed[2] if len(fixed) > 2 else fixed[1])" in (_root / "scripts" / "analyze.py").read_text(encoding="utf-8"))
+# R360 대출·세금 규칙 최신성: 위험가중치 상향 대상은 내부등급법 은행 16곳(5대·지방·국책, 한국경제 2026-12-10) - 「은행만」처럼 일부 은행 얘기로 읽히지 않게
+check("R360 위험가중치 대상 은행 16곳", "16곳" in budget.R["bank_capital_note"] and "16곳" in _g132 and _rw276 and "16곳" in _rw276
+      and "5대 은행" in _rw276 and "은행만 대상" not in _rw276 and any("hankyung.com/article/2026121026261" in u for u in budget.R["sources"]))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
