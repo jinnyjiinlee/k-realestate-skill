@@ -4247,5 +4247,9 @@ check("R465 사용법·SKILL·README에 --pdf", "[--pdf]" in _h465.stdout and "�
       and "~/리포트-예시.html --pdf" in (_root.parent / "README.md").read_text(encoding="utf-8")
       and "**리포트를 PDF로 받을 수 있나요?**" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 
+# R466 SKILL.md 다듬기: 「계산을 마쳐서 답장을 정리했어요」「옮기는 중이에요」 작업 상태 문장이 낱말 목록을 빠져나감 → 일반 원칙, 설명에 PDF, 설치 줄은 setup.md로
+check("R466 작업 상태 문장 어느 줄에도 금지", "스크립트 뒤 첫 글자부터 답장이다" in skill and "어느 줄에도 작업 알림" in skill and "「계산은 끝났고」" in skill)
+check("R466 설명에 리포트 PDF·키 경로는 setup.md", "결정 리포트(PDF도)" in _desc and "data_go_kr.key" not in skill and "data_go_kr.key" in (_root / "rules" / "setup.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
