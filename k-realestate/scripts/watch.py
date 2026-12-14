@@ -343,7 +343,8 @@ def summary_facts(item, mine):
     f["ref"], f["used"] = summary_ref(f["brk"])
     f["top"], f["lone"], f["wait"] = peak_deal(f["brk"])
     f["peak"] = deal_price(f["top"])
-    f["gap"] = (f["ref"] / f["peak"] - 1) * 100
+    # 중개거래가 1건뿐이면 시세와 최고가가 같은 거래라 「최고가 수준」은 비교가 아니다(헬리오시티 150㎡ 2026-12) → None
+    f["gap"] = (f["ref"] / f["peak"] - 1) * 100 if len(f["brk"]) > 1 else None
     return f
 
 def summary_line(item, mine, jeonse=None, num=None, facts=None):
@@ -358,8 +359,10 @@ def summary_line(item, mine, jeonse=None, num=None, facts=None):
     used = f["used"]
     n = f"{len(used)}건 중위" if len(used) > 1 else "1건"   # 1건이면 「중위」가 아니라 그 거래 값
     basis = (f"최근 거래 {n}" if used[0]["ym"] in months_back(6) else f"최근 6개월 거래가 없어 마지막 {n}")   # 「최근 6개월 3건」은 6개월에 3건뿐인 걸로 읽힌다(실제 80건)
-    return (head + f'최근 시세 {eok_dec(f["ref"])}({basis}) · 24개월 최고가 {eok_dec(f["peak"])}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
-            (" · 지금이 최고가 수준" if f["gap"] > -0.5 else f' 대비 {f["gap"]:.1f}%') +
+    peak = (" · 거래가 1건뿐이라 최고가 비교 없음" if f["gap"] is None
+            else f' · 24개월 최고가 {eok_dec(f["peak"])}' +   # analyze는 36개월에서 찾아 값이 다를 수 있어 기간을 붙인다
+            (" · 지금이 최고가 수준" if f["gap"] > -0.5 else f' 대비 {f["gap"]:.1f}%'))
+    return (head + f'최근 시세 {eok_dec(f["ref"])}({basis})' + peak +
             peak_skip_text(f["lone"], f["wait"]) + last_deal_text(brk, f["ref"]) +
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
             + jeonse_text(jeonse))
@@ -386,7 +389,7 @@ def summary_data(item, mine, jeonse=None, num=None):
     used = f["used"]
     d.update(price=f["ref"], price_n=len(used), price_recent=used[0]["ym"] in months_back(6),
              price_basis=basis_span(deal_date(r)[:7] for r in used),
-             peak=f["peak"], peak_date=deal_date(f["top"]), from_peak_pct=round(f["gap"], 1),
+             peak=f["peak"], peak_date=deal_date(f["top"]), from_peak_pct=None if f["gap"] is None else round(f["gap"], 1),
              last_date=deal_date(brk[-1]), last_prices=[deal_price(r) for r in last_day_deals(brk)],
              trades_24m=len(brk), direct_24m=len(mine) - len(brk))
     if f["lone"] or f["wait"]: d["peak_skipped"] = len(f["lone"]) + len(f["wait"])

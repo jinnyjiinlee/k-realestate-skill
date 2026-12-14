@@ -79,7 +79,10 @@ def price_block(rows, ms):
     brk6 = window(brk, ms[:6])
     recent, recent_rows = recent_price(brk, ms)
     # 1년 전 = 10~14개월 전(없으면 8~17개월 전). 15개월 미만으로 모았으면 그 창이 잘려 8개월 전과 비교하게 되니 비운다
-    ago = (med_price(window(brk, ms[10:15])) or med_price(window(brk, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
+    # 최근 6개월 거래가 없어 시세를 옛 거래로 잡았으면 그 거래가 1년 전 창에도 들어가니 빼고 본다
+    # (헬리오시티 150㎡ 2026-12: 2026.02 한 건이 시세이자 1년 전 값이라 「1년 전 대비 0.0%」로 보였음)
+    past = [r for r in brk if not any(r is x for x in recent_rows)]
+    ago = (med_price(window(past, ms[10:15])) or med_price(window(past, ms[8:18]))) if len(ms) >= YOY_MIN_MONTHS else None
     peak, lone, wait = peak_deal(brk)
     # lone·wait는 남은 최고가보다 비싼 것만 온다(수성 캐슬골드파크1단지 84㎡: 최고가 6.2억인데 「가장 비싼 6.17억은 뺐어요」로 보였음)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
@@ -92,7 +95,8 @@ def price_block(rows, ms):
             "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
             "peak": deal_price(peak) if peak else None,
             "peak_when": deal_ym(peak) if peak else None,
-            "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
+            # 중개거래 1건뿐이면 시세와 최고가가 같은 거래라 비교가 아니다(watch summary와 같은 기준)
+            "from_peak_pct": pct(recent, deal_price(peak)) if peak and len(brk) > 1 else None,
             **({"peak_note": peak_note(lone, wait)} if lone or wait else {}),
             **({"low_floor_note": lf} if (lf := low_floor_note(recent_rows, brk6)) else {}),
             **({"no_broker_note": nb} if (nb := no_broker_note(rows, recent, len(ms))) else {}),

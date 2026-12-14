@@ -378,13 +378,16 @@ def watch_row(w):
     when = f'{E(w.get("price_basis") or "")} <span class="nw">거래 {n}건' + (" 중위" if n > 1 else "") + "</span>"
     gap = w.get("from_peak_pct")
     gap_text = peak_gap(gap)
+    peak_sub = f'최고 {eok(w.get("peak"))}'
+    if gap is None and w.get("trades_24m") == 1:   # 거래 1건이면 시세와 최고가가 같은 거래(watch summary가 비교를 비움)
+        gap_text, peak_sub = "비교 없음", "거래 1건뿐"
     j = w.get("jeonse") or {}
     t = (j.get("trend") or {}).get("change_pct")
     jt = sgn(j.get("ratio_pct"), "%").lstrip("+") if j.get("ratio_pct") is not None else "-"
     jsub = " · ".join(([f'새 전세 {"그대로" if abs(t) < 0.5 else sgn(t)}'] if t is not None else []) + (["갱신 섞임"] if j.get("mixed_renewals") else []))
-    return (f'{head}<small>마지막 거래 {E(w.get("last_date", "-"))} · 24개월 {w.get("trades_24m", 0)}건</small></td>'
+    return (f'<tr>{head}<small>마지막 거래 {E(w.get("last_date", "-"))} · 24개월 {w.get("trades_24m", 0)}건</small></td>'
             f'<td><b class="nw">{eok(w.get("price"))}</b><small>{when.strip()}</small></td>'
-            f'<td><b class="nw">{E(gap_text)}</b><small class="nw">최고 {eok(w.get("peak"))}</small></td>'
+            f'<td><b class="nw">{E(gap_text)}</b><small class="nw">{peak_sub}</small></td>'
             f'<td><b>{E(jt)}</b>{f"<small>{E(jsub)}</small>" if jsub else ""}</td></tr>')
 
 def watch_block(w):

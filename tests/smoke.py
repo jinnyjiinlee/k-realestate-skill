@@ -893,7 +893,7 @@ _r121 = [_mk45(_ms121[5], 1, 70000), _mk45(_ms121[4], 1, 66000), _mk45(_ms121[3]
 _s121 = _wt.summary_line(_it45, _r121)
 _a121 = _an.price_block(_r121, _wt.months_back(36))["recent_median"]
 check("R121 summary 시세 = analyze 시세(최근 3건 중위)", _a121 == 61000 and "최근 시세 6.10억(최근 거래 3건 중위)" in _s121)
-check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000)]))
+check("R45 summary 최고가 수준", "지금이 최고가 수준" in _wt.summary_line(_it45, [_mk45("202606", 1, 90000), _mk45("202605", 1, 90000)]))
 check("R45 summary 중개거래 없음", "중개거래가 없어요 (직거래 1건만 있음)" in _wt.summary_line(_it45, [_mk45("202606", 1, 9000, "직거래")]))
 with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "summary", home=_h); check("R45 summary 빈 목록 안내", _r.returncode != 0 and "없어요" in _r.stderr)
@@ -3734,6 +3734,30 @@ check("R345 README·situations에 갈아타기 예시 안내", "spec_switch_exam
 _s346 = skill.split("3. **단지 진단**")[1].split("4. **근처 청약**")[0]
 check("R346 단지 고점 질문은 --months 72", "고점 질문은 `--months 72`" in _s346 and "peak_when" in _s346)
 check("R346 region_trend는 구 전체(모든 평형)·묶음 수 X", "「○○구 전체(모든 평형)」" in _s346 and "묶음 수 X" in _s346)
+
+# R347: 최근 6개월 거래가 없어 옛 거래로 시세를 잡으면 그 거래를 1년 전 값에도 쓰지 않는다(헬리오시티 150㎡ yoy 0.0%)
+_ms347 = _rt.months_back(24)
+def _d347(i, amt):
+    y, m = int(_ms347[i][:4]), int(_ms347[i][4:])
+    return {"dealYear": y, "dealMonth": m, "dealDay": 9, "dealAmount": f"{amt:,}", "ym": _ms347[i], "floor": 29, "dealingGbn": "중개거래", "excluUseAr": "150.9"}
+_p347 = _an.price_block([_d347(10, 450000)], _ms347)
+check("R347 옛 거래 한 건이 시세면 yoy 비움", _p347["recent_median"] == 450000 and _p347["yoy_pct"] is None and _p347["year_ago_median"] is None)
+_p347b = _an.price_block([_d347(10, 450000), _d347(12, 400000)], _ms347)
+check("R347 옛 시세 거래 빼고 남은 1년 전 거래로 비교", _p347b["recent_median"] == 425000 and _p347b["yoy_pct"] is None)
+_p347c = _an.price_block([_d347(1, 500000), _d347(11, 400000)], _ms347)
+check("R347 평소엔 1년 전 대비 그대로", _p347c["year_ago_median"] == 400000 and _p347c["yoy_pct"] == 25.0)
+
+# R347: 중개거래 1건뿐이면 최고가 비교를 비운다(시세와 최고가가 같은 거래) - watch 한 줄·--json·리포트 감시 표·analyze
+_one347 = [_mk45("202602", 9, 450000)]
+_l347 = _wt.summary_line(_it45, _one347); _w347 = _wt.summary_data(_it45, _one347, None, 1)
+check("R347 watch 1건이면 「최고가 수준」 대신 비교 없음", "거래가 1건뿐이라 최고가 비교 없음" in _l347 and "최고가 수준" not in _l347
+      and _w347["from_peak_pct"] is None and _w347["peak"] == 450000)
+check("R347 watch 2건부터는 최고가 대비 그대로", _wt.summary_data(_it45, _one347 + [_mk45("202601", 9, 500000)])["from_peak_pct"] == -5.0)
+_wr347 = _rp93.watch_row(_w347)
+check("R347 리포트 감시 표 1건 행은 비교 없음·행 태그 짝", "비교 없음" in _wr347 and "거래 1건뿐" in _wr347 and _wr347.startswith("<tr>")
+      and _rp93.watch_row(_wt.summary_data(_it45, _rows45)).startswith("<tr>"))
+check("R347 analyze 중개 1건이면 from_peak_pct 비움", _an.price_block([_d347(10, 450000)], _ms347)["from_peak_pct"] is None
+      and _an.price_block([_d347(1, 450000), _d347(3, 500000)], _ms347)["from_peak_pct"] == -5.0)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
