@@ -14,7 +14,7 @@ import collections, datetime, difflib, json, re, sys, pathlib
 from common import usage, split_lumped, write_atomic, josa, ro, apt_word, basis_span
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
-from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (split_words as split_add_args, is_size_word, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -525,15 +525,6 @@ def baseline(it):
     except SystemExit as e:   # 키 없음·접속 끊김: 등록은 하고 이름 확인은 처음 실행할 때
         return f"등록은 했지만 지금은 거래를 확인하지 못했어요. 이름 확인은 처음 실행할 때 해요.\n이유: {e}"
 
-def split_add_args(args):
-    """따옴표 없이 띄어 쓴 add 인자 → [지역, 단지명, 전용㎡]. 앞 두 낱말을 합친 지역이 앞 낱말 하나보다 좁게 잡히면
-    (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84)."""
-    if len(args) > 3:
-        two = find_sgg(f"{args[0]} {args[1]}")
-        if two and len(two) < len(find_sgg(args[0])):
-            return [f"{args[0]} {args[1]}", " ".join(args[2:-1]), args[-1]]
-    return [args[0], " ".join(args[1:-1]), args[-1]]
-
 def say_watching(it):
     """add한 단지가 이미 목록에 있을 때 한 줄(오류 아님) → 종료코드 0."""
     print(f"이미 감시 중인 단지예요: {label(it)}")
@@ -541,6 +532,9 @@ def say_watching(it):
 
 def cmd_add(items, args, dong=None):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
+    words = " ".join(args).split()
+    if len(args) < 3 and len(words) >= 3 and is_size_word(words[-1]):   # '송파구 헬리오시티 84'를 따옴표 하나로 묶음
+        args = words
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
     if len(args) == 1: raise SystemExit(f"단지 이름과 전용면적(㎡)이 빠졌어요. 지역 뒤에 차례로 넣어 주세요. {example}")
     if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  {example}")

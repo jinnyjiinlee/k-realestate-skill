@@ -1467,7 +1467,8 @@ check("R90 watch add 면적 빠짐 안내", _rc == 1 and "전용면적(㎡)이 �
 _rc, _o = _run90(_w, "summary", "--x", home=_h90)
 check("R90 watch --옵션 거절", _rc == 1 and "--옵션이 없어요: --x" in _o)
 _wsrc = (_root / "scripts" / "watch.py").read_text(encoding="utf-8")
-check("R90 watch add 띄어쓴 단지 이름 합침", '" ".join(args[1:-1])' in _wsrc)
+from analyze import split_words as _wt_split
+check("R90 watch add 띄어쓴 단지 이름 합침", _wt_split(["마포구", "마포", "래미안", "푸르지오", "84"]) == ["마포구", "마포 래미안 푸르지오", "84"])
 
 # R91: 대화 품질 - 「많이 빠졌다며」는 72개월로 고점 포함, 최고가 대비엔 언제인지, LTV만 말해도 사전심사
 _sit91 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
@@ -1827,8 +1828,8 @@ check("R119 '아파트'·'APT'는 단지 이름 아님", _rt.match_complex(_g119
       and _rt.match_complex(_g119, "우미린")[0][0] == "우미린아파트")
 check("R119 not_found '아파트' 안내", "단지를 고를 수 없어요" in _an.not_found("강릉시", "아파트", 36, [], _g119)["error"]
       and "거래가 많은 단지" in _an.not_found("강릉시", "아파트", 36, [], _g119)["hint"])
-_r = _run("analyze.py", "창원", "의창", "유니시티", "84")
-check("R119 띄어 쓴 지역 따옴표 안내", _r.returncode != 0 and "따옴표" in _r.stderr and "Traceback" not in _r.stderr)
+# R349부터 따옴표 없이 띄어 쓴 지역은 멈추지 않고 나눠 읽는다(stderr 「나눠 읽었어요」)
+check("R119 띄어 쓴 지역 나눠 읽기", _an.regroup_lumped(["창원", "의창", "유니시티", "84"]) == ["창원 의창", "유니시티", "84"])
 _r = _run("analyze.py", "마포구", "래미안", "--sise", "84")
 check("R119 --sise → --size 안내", _r.returncode != 0 and "--size" in _r.stderr)
 check("R119 레미안 오타", _rt.name_key("마포레미안푸르지오") == _rt.name_key("마포래미안푸르지오"))
@@ -3763,6 +3764,17 @@ check("R347 analyze 중개 1건이면 from_peak_pct 비움", _an.price_block([_d
 _st348 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R348 전세대출 이자 DSR 규칙·용어·상황 일치", all("2025-10-29" in t and "이자가 DSR" in t for t in (budget.R["jeonse_loan_note"], _gt, _st348))
       and "한 번도 그 집에 안 산" not in _gt and any("NISX20251015_0003362810" in u for u in budget.R["sources"]))
+
+# R349: 지역·단지·면적을 따옴표 하나로 묶어 넣어도(analyze "송파구 헬리오시티 84") 나눠 읽는다(전엔 「단지 이름이 빠졌어요」에 엉뚱한 예시)
+_rg = _an.regroup_lumped
+check("R349 한 덩어리 → 지역·단지·면적", _rg(["송파구 헬리오시티 84"]) == ["송파구", "헬리오시티", "84"]
+      and _rg(["창원 의창 유니시티 34평"]) == ["창원 의창", "유니시티", "34평"] and _rg(["송파구 헬리오시티"]) == ["송파구", "헬리오시티"])
+check("R349 제대로 넣은 인자는 그대로", _rg(["마포구", "래미안", "84"]) == ["마포구", "래미안", "84"] and _rg(["마포구", "래미안"]) == ["마포구", "래미안"]
+      and _rg(["마포구", "래미안", "abc"]) == ["마포구", "래미안", "abc"] and _rg(["마포구"]) == ["마포구"])
+check("R349 따옴표 없이 띄어 씀·이름 끝 숫자", _rg(["창원", "의창", "유니시티"]) == ["창원 의창", "유니시티"]
+      and _rg(["마포구 래미안 2단지"]) == ["마포구", "래미안 2단지"] and _an.is_size_word("84A") and _an.is_size_word("국평") and not _an.is_size_word("2단지"))
+_r = _run("analyze.py", "송파구", "--months", "abc")
+check("R349 지역만 넣으면 여전히 빠진 칸 안내", _r.returncode != 0 and "Traceback" not in _r.stderr)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

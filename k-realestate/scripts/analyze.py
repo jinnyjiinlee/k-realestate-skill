@@ -6,7 +6,7 @@ import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word
 from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -503,6 +503,35 @@ def pyeong_big_hint(raw):
     if not 49 <= n <= 135 or pyeong_to_m2(n) <= 135: return ""
     return f"{n:g}평은 전용 약 {pyeong_to_m2(n):g}㎡인 아주 큰 집이에요. 전용 {n:g}㎡(약 {round(n / PYEONG_M2 * SUPPLY_PER_EXCLUSIVE)}평)를 말한 거면 '평'을 빼고 {n:g}만 넣어 주세요"
 
+SIZE_WORD = re.compile(r"\s*(?:전용\s*)?-?\d+(?:\.\d+)?\s*(?:평형|평|py|㎡|m2|제곱미터)?\s*(?:[A-Za-z]?\s*(?:타입|형)?)\s*", re.I)
+
+def is_size_word(w):
+    """전용면적 자리 낱말인지(84·84㎡·34평·84A·국평). '2단지'처럼 숫자로 시작하는 이름은 아니다."""
+    return bool(SIZE_WORD.fullmatch(w) or NATIONAL_SIZE.fullmatch(w))
+
+def split_words(args):
+    """따옴표 없이 띄어 쓴 [지역…, 단지명…, 전용㎡] → [지역, 단지명, 전용㎡]. 앞 두 낱말을 합친 지역이 앞 낱말 하나보다 좁게 잡히면
+    (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84).
+    마지막 낱말이 면적이 아니면 면적 없이 [지역, 단지명](analyze는 면적을 빼도 된다)."""
+    size = args[-1:] if len(args) >= 3 and is_size_word(args[-1]) else []
+    words = args[:len(args) - len(size)]
+    if len(words) > 2:
+        two = find_sgg(f"{words[0]} {words[1]}")
+        if two and len(two) < len(find_sgg(words[0])):
+            return [f"{words[0]} {words[1]}", " ".join(words[2:])] + size
+    return [words[0], " ".join(words[1:])] + size
+
+def regroup_lumped(pos):
+    """'송파구 헬리오시티 84'처럼 지역·단지·면적이 따옴표 하나로 묶였거나(1칸), 따옴표 없이 띄어 써 4칸 넘게 들어온 위치 인자를
+    [지역, 단지명(, 전용㎡)]로 다시 나눈다. 고칠 게 없으면 그대로."""
+    words = " ".join(pos).split()
+    lumped = any(len(x.split()) > 1 for x in pos) and len(pos) < 3
+    loose = len(pos) > 3 or (len(pos) == 3 and not is_size_word(pos[2]))   # 창원 의창 유니시티 84 · 창원 의창 유니시티
+    if not (lumped or loose) or len(words) < 2: return pos
+    out = split_words(words)
+    # 세 칸인데 셋째가 면적이 아니면(마포구 래미안 abc) 앞 두 칸이 지역일 때만 나눈다. 아니면 「세 번째 칸」 안내로
+    return out if len(pos) != 3 or " " in out[0] else pos
+
 VALUE_OPTS = ("--dong", "--months", "--jeonse-months")   # 뒤 한 칸이 값인 옵션
 USAGE = '사용법: python3 analyze.py "<지역>" "<단지명>" [전용㎡ 또는 --size 84] [--dong <동>] [--months 36] [--jeonse-months 36]'
 
@@ -517,6 +546,12 @@ def size_to_positional(argv):
 
 def main(raw):
     raw = split_lumped(raw, VALUE_OPTS + ("--size",))
+    pos = positionals(raw, VALUE_OPTS + ("--size",))
+    if not {"-h", "--help"} & set(raw) and (fixed := regroup_lumped(pos)) != pos:   # 지역·단지·면적을 한 덩어리로 넣음
+        print(f"참고: 지역 「{fixed[0]}」, 단지 「{fixed[1]}」" + (f", 전용 {fixed[2]}" if len(fixed) > 2 else "")
+              + "로 나눠 읽었어요. 이름에 띄어쓰기가 있으면 따옴표로 따로 묶어 주세요", file=sys.stderr)
+        opts = VALUE_OPTS + ("--size",)
+        raw = fixed + [x for i, x in enumerate(raw) if x.startswith("--") or (i and raw[i - 1] in opts)]   # 옵션과 그 값은 그대로 뒤에
     argv = size_to_positional(raw)
     opt = lambda k: argv[argv.index(k) + 1] if k in argv[:-1] else None
     a = positionals(argv, VALUE_OPTS)
