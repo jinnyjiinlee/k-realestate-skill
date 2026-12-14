@@ -1085,7 +1085,7 @@ check("R56 감시 중복 판단", _wt.already_watching([dict(_it56)], _it56) and
 check("R56 중단 한 줄", _wt.stopped_line([{"apt": "A"}, {"apt": "B"}, {"apt": "C"}], 1, "한도") == "[중단] 확인하지 못한 단지: B, C. 이유: 한도")
 _mc56 = [{"aptNm": n} for n in ("래미안B", "래미안A", "래미안A", "래미안C", "래미안B", "푸르지오")]
 check("R56 단지 이름 거래 많은 순·같으면 먼저 나온 순", _rt.match_complex(_mc56, "래미안") == [("래미안B", 2), ("래미안A", 2), ("래미안C", 1)])
-check("R56 watch 빈 목록 문구 한 곳", (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("먼저 python3 watch.py add") == 1)
+check("R56 watch 빈 목록 문구 한 곳", (_root / "scripts" / "watch.py").read_text(encoding="utf-8").count("먼저 지역·단지 이름·전용㎡로 추가해 주세요") == 1)
 # R58: SKILL.md 다듬기 - 7번 질문 둘로 나누기(질문 하나 규칙), binding 위치, 감시 단락, 트리거
 _s58 = (_root / "SKILL.md").read_text(encoding="utf-8")
 _q58 = [l for l in _s58.splitlines() if re.match(r"^\d\. ", l) and l.count("?") + l.count("？") > 0 and "**" not in l]
@@ -1600,7 +1600,7 @@ import re as _r100
 _rm100 = (_root.parent / "README.md").read_text(encoding="utf-8")
 _qs100 = _rm100.split("## 빠른 시작\n", 1)[1].split("\n## ", 1)[0]
 check("R100 빠른 시작 맨 위가 Claude에게 설치 맡기기", _qs100.lstrip().startswith("### 가장 쉬운 방법: Claude Code에게 맡기기")
-      and "k-realestate-skill 이거 설치해 줘" in _qs100.split("### 직접 설치하기")[0] and "직접 해야 하는 건 하나" in _qs100)
+      and "k-realestate-skill 이거 설치해 줘" in _qs100.split("### 직접 설치하기")[0] and "직접 해야 하는 건 인증키 받기뿐" in _qs100)
 _slug100 = {_r100.sub(r"[^\w\- ]", "", h.strip().lower()).replace(" ", "-") for h in _r100.findall(r"^#{2,4} (.+)$", _rm100, _r100.M)}
 _bad100 = [a for a in _r100.findall(r"\]\(#([^)]+)\)", _rm100) if a not in _slug100]
 check("R100 README 안 링크(#)가 모두 실제 제목", not _bad100)
@@ -2435,7 +2435,7 @@ check("R172 윈도우 git 없음 ZIP 명령", "Expand-Archive k-realestate-skill
 check("R172 ZIP 받기는 실패 감지(-f)·남은 -main 폴더 지우고 풀기", _rd172.count("curl -fL -o k-realestate-skill.zip") == 2 and "curl -L -o" not in _rd172 + _su172
       and "rm -rf k-realestate-skill-main && unzip" in _su172)
 check("R172 PowerShell 실패 뒤 멈춤", "한 줄씩 쳐서 오류가 나면 거기서 멈추고" in _rd172 and "`pull` 줄에서 오류가 나면" in _rd172 and "`pull`에서 오류가 나면 멈춘다" in _su172)
-check("R172 파이썬 설치도 직접", "파이썬이 없으면 그 설치도 직접" in _rd172)
+check("R172 파이썬 설치도 직접", "파이썬이 없을 때만 그 설치를 직접" in _rd172)
 
 # R173 용어·원칙: 특이 거래는 싸거나 비싼 쪽 모두(rt.is_unusual), 등기부 신탁·방문 수수료
 _g173 = (_root / "rules/glossary.md").read_text(encoding="utf-8")
@@ -3904,5 +3904,16 @@ _t363 = _rp363.title_html("노원 한화꿈에그린에서 성동 대림e-편한
 check("R363 제목 낱말 묶음", '<span class="nw">84㎡</span>' in _t363 and '<span class="nw">대림e-편한세상으로,</span>' in _t363
       and '<span class="nw">' not in _rp363.title_html("가" * 13) and "&lt;" in _rp363.title_html("<b>"))
 check("R363 제목 묶음 CSS", "h1 .nw{white-space:nowrap}" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
+# R364 README·설치: 배지·비교표 기준월·지역 수가 loan_rules·sgg.json과 따로 놀지 않게, 빈 감시 목록 안내는 그대로 칠 수 있는 예시, 빠른 시작에 여는 법
+_rd364 = open("README.md", encoding="utf-8").read()
+_asof364 = budget.R["as_of"]
+check("R364 배지 대출 기준일 = loan_rules as_of", "대출_기준-" + _asof364.replace("-", "--") + "-" in _rd364)
+check("R364 비교표 규제 기준월 = as_of 연월", f"{_asof364[:7]} 대출 규제" in _rd364)
+_sgg364 = _j.load(open("k-realestate/data/sgg.json", encoding="utf-8"))
+_par364 = {c for c in _sgg364 if c[4] == "0" and any(o != c and o[:4] == c[:4] and o[4] != "0" and _sgg364[o].startswith(_sgg364[c]) for o in _sgg364)}
+check("R364 README 시·군·구 수 = sgg.json(구 있는 시는 구로)", f"시·군·구 {len(_sgg364) - len(_par364)}곳" in _rd364)
+import watch as _w364
+check("R364 빈 감시 목록 안내는 예시 명령 그대로", _w364.EMPTY_MSG.endswith("예: python3 watch.py add 마포구 마포래미안푸르지오 84") and "<전용㎡> 로" not in _w364.EMPTY_MSG + _w364.REMOVE_EMPTY_MSG)
+check("R364 빠른 시작 여는 법·직접 할 일", "Claude Code를 열고(터미널에서 `claude`를 쳐요)" in _rd364 and "직접 해야 하는 건 인증키 받기뿐이에요" in _rd364)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

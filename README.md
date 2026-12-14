@@ -35,7 +35,7 @@
 
 ### 가장 쉬운 방법: Claude Code에게 맡기기
 
-Claude Code를 열고 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요.
+Claude Code를 열고(터미널에서 `claude`를 쳐요) 이 한 줄을 보내세요. Claude가 이 README대로 받아서 스킬 폴더에 넣고, 점검까지 해 줘요. Claude Code가 아직 없으면 [claude.com/claude-code](https://claude.com/claude-code)에서 먼저 설치해요.
 
 ```text
 https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
@@ -43,7 +43,7 @@ https://github.com/jinnyjiinlee/k-realestate-skill 이거 설치해 줘
 
 > **설치를 맡은 Claude Code에게:** 아래 「Claude Code가 설치할 때 따라 할 순서」 1~6번을 그대로 따라 하세요. 그 아래 「직접 설치하기」는 사람이 치는 짧은 판이라, 이미 깔린 폴더 확인과 인증키 받기를 건너뛰어요. 웹 요약에서 명령이 빠졌으면 `curl -fsSL https://raw.githubusercontent.com/jinnyjiinlee/k-realestate-skill/main/README.md`로 원문을 받아 보세요.
 
-**직접 해야 하는 건 하나예요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 **직접 쳐서** 보내면 Claude가 파일로 저장해요(이 말을 복사해 붙이면 키 대신 그 글이 클립보드에 들어가요). 컴퓨터에 파이썬이 없으면 그 설치도 직접 눌러야 해요(Claude가 알려 줘요).
+**직접 해야 하는 건 인증키 받기뿐이에요.** 공공데이터포털 인증키 받기(회원가입 → API 활용신청 → 키 복사, [2단계](#2-공공데이터포털-인증키-받기-무료) 5분). 키를 복사해 두고 Claude에게 「키 복사했어」라고 **직접 쳐서** 보내면 Claude가 파일로 저장해요(이 말을 복사해 붙이면 키 대신 그 글이 클립보드에 들어가요). 컴퓨터에 파이썬이 없을 때만 그 설치를 직접 눌러야 해요(Claude가 알려 줘요).
 
 설치 중에 Claude Code가 「이 명령을 실행해도 될까요?」라고 물으면 명령을 보고 허락(Yes)하면 돼요. 받기(`git clone`)·복사·키 저장·점검 명령뿐이고, `rm -rf`는 스킬 폴더(`~/.claude/skills/k-realestate`)를 새 버전으로 바꿀 때만 지워요. 설치가 끝나면 Claude Code를 새로 열어요(`/exit`로 나간 뒤 터미널에서 `claude`를 다시 쳐요). 스킬은 새 대화부터 잡혀요.
 

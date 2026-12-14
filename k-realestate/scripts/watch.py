@@ -23,8 +23,8 @@ STATE = pathlib.Path.home() / ".cache" / "k-realestate" / "watch_state.json"
 CHEAP = 0.95        # 최근 시세의 95% 미만이면 급매
 SIZE_TOL_M2 = 3     # 등록한 전용㎡에서 ±3㎡까지 같은 평형(감시는 analyze의 ±5보다 좁게)
 def label(x): return f'{x["area"]} {x["apt"]}' + (f'({x["dong"]})' if x.get("dong") else "") + f' {x["size"]:g}㎡'   # 목록·추가·중복 안내에 같은 꼴로
-REMOVE_EMPTY_MSG = "감시 중인 단지가 없어서 뺄 단지도 없어요. 추가는 python3 watch.py add <지역> <단지명> <전용㎡>"
-EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 python3 watch.py add <지역> <단지명> <전용㎡> 로 추가해 주세요"
+REMOVE_EMPTY_MSG = "감시 중인 단지가 없어서 뺄 단지도 없어요. 추가는 지역·단지 이름·전용㎡로 해요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84"
+EMPTY_MSG = "감시 중인 단지가 없어요. 먼저 지역·단지 이름·전용㎡로 추가해 주세요. 예: python3 watch.py add 마포구 마포래미안푸르지오 84"
 
 def state_key(it):
     """watch_state.json에서 관심 단지 하나를 가리키는 키."""
