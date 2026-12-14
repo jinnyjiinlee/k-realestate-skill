@@ -325,7 +325,7 @@ class KoParser(argparse.ArgumentParser):
             msg = self._unknown_msg(stray_opts) + f"\n그래서 꼭 넣어야 할 옵션이 빠진 걸로 나와요: {m.group(1)}"
         elif m:
             msg = f"꼭 넣어야 할 옵션이 빠졌어요: {m.group(1)}"
-            stray = sys.argv[1:2] and not sys.argv[1].startswith("-")
+            stray = sys.argv[1:2] and sys.argv[1].strip() and not sys.argv[1].startswith("-")   # 빈 값("")은 「(예: --areas )」가 되니 빼고
             if stray: msg += f". 값만 넣으면 어느 옵션인지 몰라요. 값마다 앞에 옵션 이름을 붙여 주세요(예: {self._fit_opt(m.group(1), sys.argv[1])} {sys.argv[1]})"
         elif (m := re.match(r"argument ([^:]+): expected one argument", message)): msg = f"{m.group(1).split('/')[-1]} 뒤에 값을 넣어 주세요"
         elif (m := re.match(r"argument ([^:]+): invalid \w+ value: '(.*)'", message)): msg = f"{m.group(1).split('/')[-1]} 값을 못 읽었어요('{m.group(2)}'). 숫자로 넣어 주세요"

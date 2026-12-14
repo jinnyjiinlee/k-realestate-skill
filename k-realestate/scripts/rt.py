@@ -328,16 +328,23 @@ def peak_deal(brk):
 
 SAME_SIZE_M2 = 5   # 전용 ±5㎡ 안이면 같은 평형으로 본다(analyze·find 공통)
 
+def rt_error(j):
+    """실거래 응답에 자료(body)가 없으면 사용자용 한 줄, 정상이면 None. call_json check로 넘겨
+    오류 응답을 캐시에 저장하지 않는다(60일 캐시에 박히면 API가 돌아와도 계속 같은 오류가 났다)."""
+    res = j.get("response") if isinstance(j, dict) else None
+    if isinstance(res, dict) and isinstance(res.get("body"), dict): return None
+    h = (res or {}).get("header") if isinstance(res, dict) else None
+    msg = h.get("resultMsg") if isinstance(h, dict) else None
+    return f"공공데이터포털이 실거래 자료 대신 오류를 돌려줬어요({msg or '사유 없음'}). 잠시 뒤 다시 해 주세요"
+
 def fetch(kind, sgg_code, ym):
     items, page = [], 1
     while True:
         j = call_json(EP[kind], {"LAWD_CD": sgg_code, "DEAL_YMD": ym, "numOfRows": 1000,
-                                 "pageNo": page, "_type": "json"}, cache_days=cache_days_for(ym))
-        res = j.get("response") if isinstance(j, dict) else None
-        if not isinstance(res, dict) or "body" not in res:
-            h = (res or {}).get("header") or {}
-            raise SystemExit(f"공공데이터포털이 실거래 자료 대신 오류를 돌려줬어요({h.get('resultMsg') or '사유 없음'}). 잠시 뒤 다시 해 주세요")
-        body = res["body"]
+                                 "pageNo": page, "_type": "json"}, cache_days=cache_days_for(ym), check=rt_error)
+        err = rt_error(j)
+        if err: raise SystemExit(err)
+        body = j["response"]["body"]
         got = body.get("items") or {}
         got = got.get("item", []) if isinstance(got, dict) else []
         got = got if isinstance(got, list) else [got]

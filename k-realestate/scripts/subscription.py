@@ -2,20 +2,32 @@
 지역 이름은 공고 주소에 들어 있는 말이면 된다(성남, 분당구, 서울, 서울시 …). 성남시분당구처럼 붙여 써도 시군구로 맞춘다. 최근 공고부터 10곳까지 경쟁률을 붙인다.
 competition_rank1 키는 주택형(예: 84A = 전용 84㎡ A타입), 값은 해당지역 1순위 경쟁률(신청÷해당지역 배정 세대수, 청약홈 발표값과 같음, 1 미만이면 미달). 공급 5세대 이하 주택형이 있으면 small_supply_note, 미달 주택형이 있으면 undersubscribed_note. 비어 있으면 competition_note에 이유(접수 전·공공분양 등 자료 없음)."""
 import sys, json, datetime, re
-from common import usage, call_json, int_opt, unknown_opts, positionals, split_lumped, ro, josa
+from common import usage, call_json, key_error, int_opt, unknown_opts, positionals, split_lumped, ro, josa
 from rt import LAND_LEASE_NOTE, RENAMED, find_sgg, guess_text, load_sgg, suggest_sgg
 
 DETAIL = "https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/getAPTLttotPblancDetail"
 CMPET = "https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/getAPTLttotPblancCmpet"
 
+def odcloud_error(url, j):
+    """청약홈(odcloud) 응답에 data 목록이 없으면 사용자용 한 줄, 정상이면 None. 오류 응답은 캐시에 남기지 않는다."""
+    if isinstance(j, dict) and isinstance(j.get("data"), list): return None
+    msg = str(j.get("msg") or "").strip() if isinstance(j, dict) else ""
+    if "인증키" in msg: return key_error(url)
+    return f"청약홈이 분양 자료 대신 오류를 돌려줬어요({msg or '사유 없음'}). 잠시 뒤 다시 해 주세요"
+
 def _all(url, cond, cache_days, per=500, check=None):
     """odcloud 페이지를 끝까지 넘겨 data를 모은다(한 페이지에 다 안 들어오는 경우 대비). check는 첫 페이지만 본다."""
     rows, page = [], 1
     while True:
-        j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days, check=check if page == 1 else None)
-        got = j.get("data", [])
+        first = check if page == 1 else None
+        bad = lambda j: odcloud_error(url, j) or (first(j) if first else None)
+        j = call_json(url, {"page": page, "perPage": per, **cond}, cache_days=cache_days, check=bad)
+        if (err := odcloud_error(url, j)): raise SystemExit(err)
+        got = j["data"]
         rows += got
-        if not got or len(rows) >= int(j.get("matchCount", 0)): return rows
+        try: total = int(j.get("matchCount") or 0)
+        except (TypeError, ValueError): total = 0   # 개수를 못 읽으면 받은 페이지까지만(끝없이 넘기지 않게)
+        if not got or len(rows) >= total: return rows
         page += 1
 
 PROVINCE_SHORT = {"경남": "경상남도", "경북": "경상북도", "충남": "충청남도", "충북": "충청북도", "전남": "전라남도", "전북": "전라북도"}
@@ -208,6 +220,20 @@ def attach_competition(n, today):
     if under: n["undersubscribed_note"] = under
     if not rates: n["competition_note"] = competition_note(rank1, today)
 
+def attach_all(top, today):
+    """최근 공고들에 경쟁률을 붙인다. 경쟁률 API만 막히면(활용신청 안 함·접속 끊김) 받아 둔 공고는 그대로 보여주고
+    남은 공고는 다시 부르지 않은 채(공고마다 재시도 6초) 경쟁률 칸에 이유만 적는다."""
+    for i, n in enumerate(top):
+        try: attach_competition(n, today)
+        except SystemExit as e:
+            why = str(e)
+            print(f"참고: 경쟁률은 못 받았어요. {why}", file=sys.stderr)
+            for k, m in enumerate(top[i:]):
+                m.setdefault("competition_rank1", {})
+                m["competition_note"] = (f"경쟁률을 지금 받지 못했어요({why}). url의 청약홈 페이지에서 볼 수 있어요" if k == 0
+                                         else "위 공고와 같은 이유로 경쟁률을 받지 못했어요. url의 청약홈 페이지에서 볼 수 있어요")
+            return
+
 MAX_COMPETITION = 10   # 경쟁률을 붙이는 최근 공고 수(공고마다 API 1번)
 
 def empty_note(word, months):
@@ -248,7 +274,7 @@ def main(argv):
     words = [" ".join(w.strip() for w in words if w.strip())]
     out = notices(words[0], months)
     today = datetime.date.today().isoformat()
-    for n in out[:MAX_COMPETITION]: attach_competition(n, today)
+    attach_all(out[:MAX_COMPETITION], today)
     for n in out[MAX_COMPETITION:]:   # 11번째부터는 API를 아끼느라 경쟁률을 안 붙인다: 비어 있는 이유를 같이 적는다
         n["competition_note"] = (f"경쟁률은 최근 공고 {MAX_COMPETITION}곳까지만 붙였어요. "
                                  "이 공고는 url의 청약홈 페이지에서 보거나, 지역을 좁히거나 --months를 줄여 다시 찾아 주세요")

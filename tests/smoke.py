@@ -474,7 +474,7 @@ check("R19 용어 갭투자·중과", all(w in _gt for w in ("소유권 이전 �
 _dd = {"dealYear": "2026", "dealMonth": "3", "dealDay": "7", "ym": "202603"}
 check("R20 거래 날짜 도우미", _rt.deal_ym(_dd) == "2026.03" and _rt.deal_date(_dd) == "2026.03.07" and _rt.deal_order(_dd) == ("202603", 7))
 _calls = []
-def _fake_page(url, params, cache_days=None):
+def _fake_page(url, params, cache_days=None, check=None):
     _calls.append(params["pageNo"])
     items = {"item": [{"aptNm": "가"}]} if params["pageNo"] == 1 else ""
     return {"response": {"header": {}, "body": {"items": items, "totalCount": 5}}}
@@ -3800,5 +3800,35 @@ check("R351 예시 spec 금액 소수점 억 X", not re.search(r"\d\.\d억", _ex
 # R352 README·설치: smoke 시간 표기가 실제(스크립트 200번 실행, 바쁠 때 2분)와 맞게, 「30초 안」 X
 _rd352 = open("README.md", encoding="utf-8").read()
 check("R352 smoke 시간 30초 X", "30초 안" not in _rd352 and "키 없이 1~2분" in _rd352 and "30초" not in open(__file__, encoding="utf-8").read().splitlines()[0])
+
+# R354 에러·예외: 오류 응답은 캐시에 남기지 않고(60일 박힘 X), 청약 이상한 응답은 한 줄, 경쟁률만 막혀도 공고는 보여 준다
+import rt as _rt354, subscription as _sb354
+_g354, _cd354 = _cm._get, _cm.CACHE_DIR
+_bad354 = '{"response":{"header":{"resultCode":"99","resultMsg":"SERVICE ERROR"}}}'
+_ok354 = '{"response":{"header":{"resultCode":"000"},"body":{"items":{"item":[{"aptNm":"A"}]},"totalCount":1}}}'
+with _tf.TemporaryDirectory() as _h:
+    _cm.CACHE_DIR = pathlib.Path(_h)
+    try:
+        _cm._get = lambda u, p, retries=3: _bad354
+        try: _rt354.fetch("trade", "11440", "202001"); _e354 = ""
+        except SystemExit as e: _e354 = str(e)
+        _cm._get = lambda u, p, retries=3: _ok354
+        check("R354 실거래 오류 응답 캐시 X", "SERVICE ERROR" in _e354 and _rt354.fetch("trade", "11440", "202001") == [{"aptNm": "A"}])
+        _msgs = []
+        for _b in ('[1,2]', '{"data":null}', '{"code":-500,"msg":"Server Error"}'):
+            _cm._get = lambda u, p, retries=3, b=_b: b
+            try: _sb354._all(_sb354.DETAIL, {"x": _b}, 0.5); _msgs.append("")
+            except SystemExit as e: _msgs.append(str(e))
+        check("R354 청약 이상한 응답 → 한 줄", all("청약홈이 분양 자료 대신 오류" in m for m in _msgs) and "Server Error" in _msgs[2])
+        _cm._get = lambda u, p, retries=3: '{"data":[{"x":1}],"matchCount":"abc"}'
+        check("R354 matchCount 못 읽어도 멈춤 X", _sb354._all(_sb354.DETAIL, {"y": 1}, 0.5) == [{"x": 1}])
+        def _net354(u, p, retries=3): raise _cm.Unreachable("공공데이터포털에 접속하지 못했어요")
+        _cm._get = _net354
+        _ns354 = [{"no": "1", "rank1": "2026-01-10"}, {"no": "2", "rank1": "2026-01-05"}]
+        with contextlib.redirect_stderr(io.StringIO()): _sb354.attach_all(_ns354, "2026-12-14")
+        check("R354 경쟁률만 막혀도 공고 유지", all(n["competition_rank1"] == {} for n in _ns354) and "접속하지 못했어요" in _ns354[0]["competition_note"]
+              and "위 공고와 같은 이유" in _ns354[1]["competition_note"])
+    finally: _cm._get, _cm.CACHE_DIR = _g354, _cd354
+_r = _run("find.py", ""); check("R354 빈 값 → 빈 예시 X", "(예: --areas )" not in _r.stderr and "빠졌어요" in _r.stderr)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
