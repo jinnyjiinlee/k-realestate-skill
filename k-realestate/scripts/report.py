@@ -474,7 +474,10 @@ if __name__ == "__main__":
     if len(sys.argv) != 3 or sys.argv[1] in ("-h", "--help"):
         usage("사용법: python3 report.py <spec.json> <출력.html>\n"
                          "  예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
-    src, dst = pathlib.Path(sys.argv[1]).expanduser(), pathlib.Path(sys.argv[2]).expanduser()
+    for what, arg in (("spec JSON 파일", sys.argv[1]), ("출력 HTML 파일", sys.argv[2])):
+        if not arg.strip():   # Path("")는 현재 폴더(.)가 돼서 「폴더를 넣었어요: .」로 헷갈리게 나온다
+            raise SystemExit(f"{what} 경로가 비어 있어요. 예: python3 report.py ../templates/spec_example.json ~/리포트-예시.html")
+    src, dst = pathlib.Path(sys.argv[1].strip()).expanduser(), pathlib.Path(sys.argv[2].strip()).expanduser()
     spec = load_spec(src)
     msg = candidates_problem(spec)
     if msg: raise SystemExit(msg)

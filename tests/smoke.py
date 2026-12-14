@@ -3424,6 +3424,22 @@ _acq317 = _g317.split("**취득세**")[1].split("**주택 수")[0]
 check("R317 취득세 일시적 2주택 기한에 8-26 경과조치(용어 「일시적 2주택」과 같게)", "2026-08-26까지 계약" in _acq317)
 check("R317 등기부 압류·가압류 풀이", "압류·가압류:" in _g317)
 check("R317 원칙 23 일시적 2주택 8-04는 양도세, 취득세는 용어로", "양도세는 2년. 취득세는 기준 날짜가 달라" in (_root / "rules" / "principles.md").read_text(encoding="utf-8"))
+# R318 에러·예외: switch 빈 지역·없는 날짜·먼 날짜·지난 날짜, report 빈 경로
+_swp318 = str(pathlib.Path(_sw309.__file__))
+def _run318(*a, script=_swp318): return _sp258.run([sys.executable, script, *a], capture_output=True, text=True)
+_e318 = _run318("--new-date", "2027-03-31", "--new-region", "", "--old-region", "노원구")
+_f318 = _run318("--new-date", "2027-02-30", "--new-region", "성동구", "--old-region", "노원구")
+_g318 = _run318("--new-date", "2027-03-31", "--new-region", "성동구", "--old-region", "노원구", "--sell-date", "2099-01-01")
+_h318 = _run318("--new-date", "2027-03-31", "--new-region", "성동구", "--old-region", "노원구", "--old-date", "1900-01-01")
+check("R318 switch 빈 지역(지방으로 짐작 X)·없는 날짜 년-월-일 예시·매도일 10년·옛날 산 날 안내",
+      _e318.returncode == 1 and "--new-region이 비어 있어요" in _e318.stderr and "없는 날짜예요" in _f318.stderr and "2016-03" not in _f318.stderr
+      and "10년 넘게" in _g318.stderr and "너무 옛날" in _h318.stderr)
+_p318 = _sw309.plan(_D(2026, 10, 15), "11200", "", "11350", "", _t309, sell_date=_D(2026, 11, 1))
+_q318 = _sw309.plan(_D(2027, 3, 31), "11200", "", "11350", "", _t309, sell_date=_D(2027, 6, 30))
+check("R318 switch 지난 잔금일·매도일 안내(앞날이면 X)", any("이미 지났어요" in n for n in _p318["notes"]) and any("오늘보다 앞" in n for n in _p318["notes"])
+      and not any("이미 지났어요" in n or "오늘보다 앞" in n for n in _q318.get("notes", [])))
+_r318 = _run318("", "/tmp/x.html", script=str(pathlib.Path(_rp159.__file__)))
+check("R318 report 빈 spec 경로 → 비어 있어요(폴더 . 안내 X)", "spec JSON 파일 경로가 비어 있어요" in _r318.stderr and "폴더" not in _r318.stderr)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

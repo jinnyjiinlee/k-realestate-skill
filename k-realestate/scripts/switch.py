@@ -20,7 +20,9 @@ def full_day(s):
     t = re.sub(r"\s+", "", str(s))
     if not (re.search(r"일$", t) or len(re.findall(r"\d+", t)) >= 3 or re.fullmatch(r"\d{8}", t)):
         raise argparse.ArgumentTypeError(f"일까지 넣어 주세요('{s}'). 예: 2027-03-31")
-    return day(s)
+    try: return day(s)
+    except argparse.ArgumentTypeError:   # score.day 안내는 월까지(2016-03) 예시라 여기선 일까지 예시로
+        raise argparse.ArgumentTypeError(f"없는 날짜예요('{s}'). 2027-03-31처럼 년-월-일로 넣어 주세요")
 
 def add_months(d, n):
     """d에서 n개월 뒤(그달에 같은 날이 없으면 말일)."""
@@ -122,6 +124,10 @@ def plan(new_date, new_code, new_name, old_code, old_name, today, sell_date=None
                      + ". 보유·거주 기간에 따라 크게 달라지니 세무사나 국세청 홈택스 모의계산으로 확인하세요")
     if not is_regulated(new_code) and not sell_first:
         notes.append("새 집이 조정대상지역이 아니라서 잠깐 두 채가 돼도 새 집 취득세는 1~3% 그대로예요(비조정지역은 3주택부터 중과)")
+    if new_date < today:   # 이미 산 집: 기한은 맞지만 규제지역은 지금 기준이라 그때와 다를 수 있다
+        notes.append(f"새 집 잔금일({ds(new_date)})이 이미 지났어요. 기한은 그날부터 셌지만 조정대상지역 여부는 지금 기준이라, 산 날 지정과 다르면 기한도 달라져요")
+    if sell_date and sell_date < today:
+        notes.append(f"매도 잔금일({ds(sell_date)})이 오늘보다 앞이에요. 이미 팔았으면 그날 기준으로 위 기한을 지켰는지만 보면 돼요. 앞으로 팔 날이면 연도를 확인해 주세요")
     if notes: out["notes"] = notes
     out["assumptions"] = [
         "새 집을 산 날은 잔금일로 봤어요(양도세는 잔금일과 등기 접수일 중 빠른 날, 주담대는 대출 받은 날이 기준이에요)",
@@ -147,6 +153,8 @@ def main():
     p.add_argument("--no-loan", action="store_true", help="새 집을 주담대 없이 사면(6개월 처분 조건 빼기)")
     p.add_argument("--today", type=full_day, metavar=D, help="오늘 날짜(기본: 오늘)")
     a = p.parse_args()
+    for opt, v in (("--new-region", a.new_region), ("--old-region", a.old_region)):
+        if not v.strip(): raise SystemExit(f"{opt}이 비어 있어요. 시·군·구 이름을 넣어 주세요(예: {opt} 성동구)")
     if a.sell_loan and a.sell_price is None: raise SystemExit("--sell-loan은 --sell-price(지금 집 매도가)와 같이 넣어 주세요")
     if (a.sell_price is not None and a.sell_price <= 0) or a.sell_loan < 0:
         raise SystemExit("--sell-price는 0보다 큰, --sell-loan은 0 이상인 만원 단위 숫자로 넣어 주세요")
@@ -156,6 +164,10 @@ def main():
     if a.new_contract and a.new_contract > a.new_date: raise SystemExit("--new-contract(계약금 낸 날)가 새 집 잔금일보다 늦어요. 날짜를 확인해 주세요")
     if abs((a.new_date - (a.today or datetime.date.today())).days) > 365 * 10:
         raise SystemExit(f"새 집 잔금일 {a.new_date}이 오늘과 10년 넘게 떨어져 있어요. 날짜를 확인해 주세요")
+    if a.sell_date and abs((a.sell_date - a.new_date).days) > 365 * 10:
+        raise SystemExit(f"매도 잔금일 {a.sell_date}이 새 집 잔금일({a.new_date})과 10년 넘게 떨어져 있어요. 날짜를 확인해 주세요")
+    if a.old_date and a.old_date.year < 1960:
+        raise SystemExit(f"--old-date(지금 집 산 날) {a.old_date}이 너무 옛날이에요. 년-월-일을 확인해 주세요(예: 2019-05-20)")
     new_code, new_name = resolve_region(a.new_region)
     old_code, old_name = resolve_region(a.old_region)
     print(json.dumps(plan(a.new_date, new_code, new_name, old_code, old_name, a.today or datetime.date.today(),
