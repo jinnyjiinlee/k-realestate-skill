@@ -3673,6 +3673,13 @@ _pb339 = _an.price_block(_rows339, _ms339)
 check("R339 빠르게 오른 단지: 시세 근처 최근 거래는 특이 X(6개월 중위만 보면 특이)", not any(d.get("unusual") for d in _pb339["last_deals"][:4]))
 check("R339 시세와도 6개월 중위와도 먼 거래는 여전히 특이", _an.price_block(_rows339 + [_d339(0, 60000, 20)], _ms339)["last_deals"][0].get("unusual") is True)
 
+# R340 README·설치: doctor가 내는 키 안내 첫 말도 README 「막히면」 표에서 찾을 수 있게
+_rd340 = (_root.parent / "README.md").read_text(encoding="utf-8")
+_dc340 = (_root / "scripts" / "doctor.py").read_text(encoding="utf-8")
+_ph340 = ["인증키 파일이 없어요", "키 파일이 비어 있어요", "키가 너무 짧아요"]
+check("R340 doctor 키 안내 첫 말이 doctor에 그대로 있음", all(x in _dc340 for x in _ph340))
+check("R340 README 막히면 표에 doctor 키 안내", all(f"`{x}" in _rd340 for x in _ph340))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
