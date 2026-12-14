@@ -4122,5 +4122,18 @@ try:
 finally: _wt380.summary_facts, (_wt380.complex_pick, _wt380.jeonse_of) = _of380, _oc380
 check("R380 summary 시세 한 번만 계산", _cnt380 == [1])
 
+import subprocess
+# R382: SKILL.md 다듬기 - 「중구」「서구」만 쓰면 인천 옛 구도 보기에(수도권 규칙이 달라 지방으로 몰래 계산하지 않게)
+from rt import resolve_sgg as _rs382, AmbiguousRegion as _AR382
+def _names382(q):
+    try: _rs382(q); return []
+    except _AR382 as e: return e.names
+_n382 = _names382("중구")
+check("R382 「중구」 보기에 인천 제물포구·영종구", "인천광역시 제물포구" in _n382 and "인천광역시 영종구" in _n382 and "서울특별시 중구" in _n382)
+check("R382 「서구」 보기에 서해구·검단구, 「남구」는 그대로", "인천광역시 검단구" in _names382("서구") and not any("인천" in n for n in _names382("남구")))
+_e382 = subprocess.run([sys.executable, str(_root / "scripts" / "budget.py"), "--cash", "20000", "--income", "8000", "--region", "서구"], capture_output=True, text=True)
+check("R382 budget 「서구」는 지방 규칙으로 몰래 계산 X", '"candidates"' in _e382.stdout and "서해구·검단구로 바뀌었어요" in _e382.stdout)
+check("R382 SKILL 트리거 「살고 싶어」·regions 인천 옛 구", "살고 싶어" in _desc and "인천 옛 구" in (_root / "rules" / "regions.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

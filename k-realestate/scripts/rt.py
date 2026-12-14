@@ -182,6 +182,10 @@ def resolve_sgg(query):
         raise AmbiguousRegion(query, hits, "옛 광주광역시는 2026년 전남광주통합특별시로 바뀌었어요")
     if len(toks) == 2 and toks[0].startswith("인천") and ("인천", toks[1]) in RENAMED and len(hits) > 1:
         raise AmbiguousRegion(query, hits, "2026년 7월 인천 행정구역 개편으로 이름이 바뀌었어요")
+    if len(toks) == 1 and ("인천", toks[0]) in RENAMED and len(hits) > 1:   # '중구'만 쓰면 옛 인천 중구도 보기에
+        old = [h for h in find_sgg("인천 " + toks[0]) if h not in hits]
+        raise AmbiguousRegion(query, hits + old, f"인천 {toks[0]}{josa(toks[0], '은', '는')} 2026년 7월 "
+                              + "·".join(n.split()[-1] for _, n in old) + "로 바뀌었어요")
     parents = {" ".join(n.split()[:2]) if len(n.split()) > 2 else n for _, n in hits}
     if len(hits) > 1 and len(parents) > 1: raise AmbiguousRegion(query, hits)
     return hits
