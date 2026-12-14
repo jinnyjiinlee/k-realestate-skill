@@ -587,7 +587,7 @@ Claude Code에서 쓰도록 만들었어요. 터미널의 Claude Code처럼 내 
 
 저장소 폴더(`k-realestate-skill`)에서 실행해요.
 
-- `python3 tests/smoke.py`: 인터넷·키 없이 30초 안. 지역 매칭·대출 계산·리포트 규칙 점검
+- `python3 tests/smoke.py`: 인터넷·키 없이 1~2분(스크립트를 200번쯤 띄워 봐서 컴퓨터가 바쁘면 더 걸려요). 지역 매칭·대출 계산·리포트 규칙 점검
 - `python3 tests/run50.py`: 실제 API로 50개 상황(키 필요, 몇 분 걸려요)
 - `python3 tests/run50.py --only 1,5,16`: 일부만(`--from 20`이면 20번부터)
 

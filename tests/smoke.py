@@ -1,4 +1,4 @@
-"""빠른 점검(네트워크 없이 30초 안): 지역 찾기·예산 계산·단지 이름 고르기 규칙.
+"""빠른 점검(네트워크·키 없이 1~2분): 지역 찾기·예산 계산·단지 이름 고르기 규칙.
 usage: python3 tests/smoke.py   → 실패가 있으면 종료코드 1"""
 import sys, pathlib, types
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "scripts"))
@@ -2024,7 +2024,7 @@ _su136 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 _diff136 = "diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate"
 check("R136 README·setup 고친 흔적 확인 명령", _diff136 in _rd136 and _diff136 in _su136 and "status --porcelain" in _rd136 + _su136)
 check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 4번(키 확인)부터" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
-check("R136 smoke 시간 표기(1초 X)", "키 없이 1초" not in _rd136 and "키 없이 30초 안" in _rd136)
+check("R136 smoke 시간 표기(1초 X)", "키 없이 1초" not in _rd136 and "키 없이 1~2분" in _rd136)
 check("R136 README 슬래시 호출·데스크톱 FAQ·지우기 로그", "`/k-realestate`" in _rd136 and "**Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**" in _rd136 and "`~/k-realestate-watch.log`도 지워요" in _rd136)
 # R137 용어·원칙 콘텐츠
 _g137 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
@@ -3789,6 +3789,8 @@ check("R351 모바일 감시 표는 카드(머리줄 숨김·칸 이름 붙임)"
 _ex351 = "".join((_root / "templates" / f).read_text(encoding="utf-8") for f in ("spec_example.json", "spec_switch_example.json"))
 check("R351 예시 spec 금액 소수점 억 X", not re.search(r"\d\.\d억", _ex351) and "4.8억" not in _ex351)
 
+# R352 README·설치: smoke 시간 표기가 실제(스크립트 200번 실행, 바쁠 때 2분)와 맞게, 「30초 안」 X
+_rd352 = open("README.md", encoding="utf-8").read()
+check("R352 smoke 시간 30초 X", "30초 안" not in _rd352 and "키 없이 1~2분" in _rd352 and "30초" not in open(__file__, encoding="utf-8").read().splitlines()[0])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
-
