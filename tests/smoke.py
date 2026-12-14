@@ -62,6 +62,11 @@ with contextlib.redirect_stdout(io.StringIO()):
     check("budget 없는 코드", exits(budget.resolve_region, "99999"))
 rep = budget.report(ns(region=""))
 check("budget 지역 없음 안내", "region_note" in rep and rep["region"]["regulated"] is False)
+# R367: 「스트레스 DSR이 왜 줄여?」 답장용 가산 없는 DSR 한도(마포 10억·연 5천·4.98%: 가산 없이 약 3.11억 > 가산 붙여 2.28억)
+rep = budget.report(ns(cash=30000, income=5000, region="11440", price=100000, rate=4.98))
+dkey = next(k for k in rep["limits"] if k.startswith("DSR"))
+check("budget 가산 없는 DSR 한도", 31000 <= rep.get("dsr_no_stress", 0) <= 31200 and rep["limits"][dkey] == 22757)
+check("budget 소득 0이면 dsr_no_stress 없음", "dsr_no_stress" not in budget.report(ns(cash=30000, income=0, price=20000)))
 
 # R1: 면적 입력(84㎡, 34평), 청약 주택형·주소, 감시 태그
 from analyze import parse_area

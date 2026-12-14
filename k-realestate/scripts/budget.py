@@ -178,6 +178,8 @@ def price_check(a, code):
     elif a.first:
         out["acq_relief_note"] = (f"{RELIEF_PRICE_MAX // 10000}억이 넘는 집이라 생애최초 취득세 감면은 계산에 안 넣었어요. "
                                   "대출의 생애최초 조건(LTV·상한)은 그대로 넣었어요")
+    if (base := dsr_cap(a)) > 0:
+        out["dsr_no_stress"] = round(base)   # 스트레스 가산 없이 본 DSR 한도: limits의 DSR과 견주면 가산으로 줄어든 만큼이 보인다
     if bank_note := risk_weight_note(a.price, borrow, a):
         out["bank_note"] = bank_note
     return out
