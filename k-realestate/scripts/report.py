@@ -163,7 +163,7 @@ def compare(cands):
     if len(cands) < 2: return ""
     rows = [("최근 시세", price_cell),
             ("1년 전 대비", lambda a: sgn(a["price"].get("yoy_pct"))),
-            ("최고가 대비", lambda a: sgn(a["price"].get("from_peak_pct"))),
+            ("최고가 대비", lambda a: peak_gap(a["price"].get("from_peak_pct"))),
             ("전세가율", lambda a: sgn((a.get("jeonse") or {}).get("ratio_pct"), "%").lstrip("+")),
             ('최근 <span class="nw">6개월 거래</span>', vol_cell),   # 좁은 칸에서 「거래」만 혼자 내려가지 않게
             ("준공", lambda a: f'{a["build_year"]}년' if a.get("build_year") else "-")]
@@ -172,7 +172,7 @@ def compare(cands):
     head = "".join(f'<th>{keep_paren(short_name(c["analysis"]["apt"]))}</th>' for c in cands)
     body = "".join(f'<tr><td>{k}</td>' + "".join(f"<td>{f(c['analysis'])}</td>" for c in cands) + "</tr>" for k, f in rows)
     body += '<tr class="vd"><td>판단</td>' + "".join(
-        f'<td><span class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
+        f'<td><span class="verdict {norm_tone(c.get("verdict_tone"), c.get("verdict"))}">{E(c.get("verdict", "") or "-")}</span></td>' for c in cands) + "</tr>"
     return f'<table class="cmp{" n3" if len(cands) >= 3 else ""}"><caption>한눈에 비교</caption><thead><tr><th></th>{head}</tr></thead><tbody>{body}</tbody></table>'
 
 def basis(dates):
@@ -196,6 +196,23 @@ def deals(rows, n=5):
     return f'<table class="deals"><caption>최근 실거래</caption>{tr}</table>{foot}'
 
 TONE = {"통과": "ok", "주의": "warn", "미달": "bad"}
+# 판단 배지 색(verdict_tone)은 ok·warn·bad 셋뿐인데 spec을 쓰는 쪽이 good·caution 같은 말을 넣으면 색 없는 검은 배지가 됐어요
+TONE_ALIASES = {"ok": ("ok", "good", "positive", "green", "pass", "yes", "추천", "통과", "좋음"),
+                "warn": ("warn", "warning", "caution", "neutral", "yellow", "hold", "보류", "주의", "중립"),
+                "bad": ("bad", "danger", "negative", "red", "no", "fail", "비추천", "미달", "위험")}
+VERDICT_WORDS = (("비추천", "bad"), ("제외", "bad"), ("무리", "bad"), ("보류", "warn"), ("지켜", "warn"), ("주의", "warn"),
+                 ("추천", "ok"), ("관심", "ok"), ("매수", "ok"))
+
+def norm_tone(tone, verdict=""):
+    """verdict_tone을 ok·warn·bad로. 모르는 값이나 빈칸이면 verdict 말(추천·보류·비추천·관심 유지·지켜보기)로 짐작, 그래도 모르면 빈칸."""
+    t = (tone or "").strip().lower()
+    for k, words in TONE_ALIASES.items():
+        if t in words: return k
+    return next((k for w, k in VERDICT_WORDS if w in (verdict or "")), "")
+
+def peak_gap(pct):
+    """최고가 대비 칸: -0.5%보다 덜 빠졌으면 「최고가 수준」(감시 표와 같은 기준 - 0.0%와 최고가 수준이 한 리포트에 같이 안 보이게)."""
+    return "최고가 수준" if pct is not None and pct > -0.5 else sgn(pct)
 
 def cand_notes(a, p, stale):
     """숫자칸 아래 안내 줄들(거래 적음·토지임대·최고가·저층·직거래만·평형·짧은 조회) → HTML."""
@@ -218,12 +235,12 @@ def candidate(c, rng=None):
     return f'''<section class="cand">
   <header><div><p class="eyebrow">{E(a["region"])}{" · " + E(str(a["dong"])) if a.get("dong") else ""}</p>
   <h2>{E(short_name(a["apt"]))}{f' <span class="merged">{E(a["apt"][len(short_name(a["apt"])):].strip())}</span>' if short_name(a["apt"]) != a["apt"] else ""}<small>전용 {a["area_m2"]:g}㎡{f" ({a['pyeong_hint']}평형)" if a.get("pyeong_hint") else ""} · {a.get("build_year") or "-"}년 준공{(' · <span class="nw">' + E(a["rebuild"]["flag"]) + "</span>") if a.get("rebuild", {}).get("flag") else ""}</small></h2></div>
-  <p class="verdict {E(c.get("verdict_tone", ""))}">{E(c.get("verdict", ""))}</p></header>
+  <p class="verdict {norm_tone(c.get("verdict_tone"), c.get("verdict"))}">{E(c.get("verdict", ""))}</p></header>
   <p class="lead">{E(c.get("summary", ""))}</p>
   <div class="nums">
     <div><span>{"마지막 시세" if stale else "최근 시세"}</span><b>{eok(p["recent_median"])}</b><em>{basis(p.get("recent_basis"))}</em></div>
     <div><span>1년 전 대비</span><b>{sgn(p["yoy_pct"])}</b><em>지역 전체 {sgn(rg.get("yoy_pct"))}</em></div>
-    <div><span>최고가 대비</span><b>{sgn(p["from_peak_pct"])}</b><em>최고 거래 <span class="nw">{eok(p.get("peak"))}</span> <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
+    <div><span>최고가 대비</span><b>{peak_gap(p["from_peak_pct"])}</b><em>최고 거래 <span class="nw">{eok(p.get("peak"))}</span> <span class="nw">({p.get("peak_when") or "-"})</span></em></div>
     <div><span>전세가율</span><b>{sgn(j.get("ratio_pct"), "%").lstrip("+")}</b><em>{f'전세 <span class="nw">{eok(j["jeonse_median"])}</span> · {j.get("n", 0)}건' if j.get("n") else ("전세 자료를 못 받음" if j.get("error") else "최근 6개월 전세 거래 없음")}</em></div>
     <div><span>최근 6개월 거래</span><b>{"-" if v.get("last6m") is None else f'{v["last6m"]}건'}</b><em>{vol_sub(v, a.get("monthly"))}</em></div>
   </div>{thin}
@@ -360,7 +377,7 @@ def watch_row(w):
     n = w.get("price_n") or 0
     when = f'{E(w.get("price_basis") or "")} <span class="nw">거래 {n}건' + (" 중위" if n > 1 else "") + "</span>"
     gap = w.get("from_peak_pct")
-    gap_text = "최고가 수준" if gap is not None and gap > -0.5 else sgn(gap)
+    gap_text = peak_gap(gap)
     j = w.get("jeonse") or {}
     t = (j.get("trend") or {}).get("change_pct")
     jt = sgn(j.get("ratio_pct"), "%").lstrip("+") if j.get("ratio_pct") is not None else "-"

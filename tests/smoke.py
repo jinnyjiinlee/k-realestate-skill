@@ -3655,6 +3655,24 @@ check("R337 다른 단지 없음·평형 안 물음 → None", _an.other_with_ar
 check("R338 한쪽이 동네뿐이면 평형 차이 줄은 다음 답장", "두 단지가 한 표에 놓이는 다음 답장에서" in (_root / "rules" / "situations.md").read_text(encoding="utf-8"))
 check("R338 단지 첫 답장 토허 줄에 실거주 유예 X", "토허(유예·특이 거래 X)" in skill)
 
+# R339: 결정 리포트 - 판단 배지 색 값 정리, 최고가 0%는 「최고가 수준」(감시 표와 같게), 빠르게 오른 단지의 시세 거래를 특이로 X
+import report as _rp339
+check("R339 배지 색: good·caution·비추천 → ok·warn·bad", [_rp339.norm_tone(t) for t in ("good", "Caution", "비추천", "ok")] == ["ok", "warn", "bad", "ok"])
+check("R339 배지 색 비면 판단 말로 짐작", [_rp339.norm_tone("", v) for v in ("관심 유지", "지켜보기", "비추천", "보류", "글쎄")] == ["ok", "warn", "bad", "warn", ""])
+check("R339 최고가 대비 -0.5% 안은 최고가 수준", _rp339.peak_gap(0.0) == "최고가 수준" and _rp339.peak_gap(-0.4) == "최고가 수준" and _rp339.peak_gap(-2.3) == "-2.3%" and _rp339.peak_gap(None) == "-")
+_sp339 = _j.loads((_root / "templates" / "spec_example.json").read_text(encoding="utf-8"))
+_sp339["candidates"][0]["verdict_tone"] = "good"; _sp339["candidates"][0]["analysis"]["price"]["from_peak_pct"] = 0.0
+_h339 = render(_sp339)
+check("R339 리포트: good 배지가 초록(ok)·카드와 비교표 둘 다 최고가 수준", 'class="verdict ok"' in _h339 and _h339.count("최고가 수준") == 2 and "0.0%" not in _h339)
+_ms339 = _rt.months_back(12)
+def _d339(i, amt, day=10):
+    y, m = int(_ms339[i][:4]), int(_ms339[i][4:])
+    return {"dealYear": y, "dealMonth": m, "dealDay": day, "dealAmount": f"{amt:,}", "ym": _ms339[i], "floor": 5, "dealingGbn": "중개거래", "excluUseAr": "84.9"}
+_rows339 = [_d339(0, 114000), _d339(0, 109100, 5), _d339(1, 117000), _d339(1, 102500, 3), _d339(3, 109500)] + [_d339(4, 91000 + 500 * k, k + 1) for k in range(6)]
+_pb339 = _an.price_block(_rows339, _ms339)
+check("R339 빠르게 오른 단지: 시세 근처 최근 거래는 특이 X(6개월 중위만 보면 특이)", not any(d.get("unusual") for d in _pb339["last_deals"][:4]))
+check("R339 시세와도 6개월 중위와도 먼 거래는 여전히 특이", _an.price_block(_rows339 + [_d339(0, 60000, 20)], _ms339)["last_deals"][0].get("unusual") is True)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

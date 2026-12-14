@@ -84,7 +84,10 @@ def price_block(rows, ms):
     # lone·wait는 남은 최고가보다 비싼 것만 온다(수성 캐슬골드파크1단지 84㎡: 최고가 6.2억인데 「가장 비싼 6.17억은 뺐어요」로 보였음)
     # 특이 거래 판단 기준: 최근 6개월 중개거래 중위. 3건 미만이면 시세(최신 3건)와 같게 - 전체 기간 중위로 두면
     # 몇 년 전 싼 값이 기준이 돼 지금 시세 거래가 전부 「특이」로 찍힌다
+    # 빠르게 오른 단지는 6개월 중위가 뒤처져 지금 시세 거래까지 「특이」로 찍히니(영통 마크원2단지 84㎡: 6개월 중위 9.3억,
+    # 시세 11.4억 거래가 특이) 시세(최신 3건)와도 20% 넘게 차이 날 때만 특이로 봐요
     ref = med_price(brk6) if len(brk6) >= 3 else recent
+    odd = lambda v: is_unusual(v, ref) and is_unusual(v, recent)
     return {"recent_median": recent, "recent_basis": [deal_ym(r) for r in recent_rows],
             "thin": len(brk6) < 3, "direct_count_12m": sum(is_direct(r) for r in window(rows, ms[:12])), "year_ago_median": ago, "yoy_pct": pct(recent, ago),
             "peak": deal_price(peak) if peak else None,
@@ -95,7 +98,7 @@ def price_block(rows, ms):
             **({"no_broker_note": nb} if (nb := no_broker_note(rows, recent, len(ms))) else {}),
             "last_deals": [{"when": deal_date(r),
                             "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
-                            **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}
+                            **({"unusual": True} if not is_direct(r) and odd(deal_price(r)) else {})}
                            for r in newest(rows)[:8]]}
 
 def no_broker_note(rows, recent, months):
