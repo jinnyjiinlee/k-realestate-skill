@@ -3759,5 +3759,10 @@ check("R347 리포트 감시 표 1건 행은 비교 없음·행 태그 짝", "�
 check("R347 analyze 중개 1건이면 from_peak_pct 비움", _an.price_block([_d347(10, 450000)], _ms347)["from_peak_pct"] is None
       and _an.price_block([_d347(1, 450000), _d347(3, 500000)], _ms347)["from_peak_pct"] == -5.0)
 
+# R348: 1주택자 수도권·규제지역 전세대출 이자 DSR 반영(10·15 대책, 2025-10-29 시행)이 규칙·용어·상황에 같이
+_st348 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R348 전세대출 이자 DSR 규칙·용어·상황 일치", all("2025-10-29" in t and "이자가 DSR" in t for t in (budget.R["jeonse_loan_note"], _gt, _st348))
+      and "한 번도 그 집에 안 산" not in _gt and any("NISX20251015_0003362810" in u for u in budget.R["sources"]))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
