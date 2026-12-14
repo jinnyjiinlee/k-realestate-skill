@@ -270,7 +270,7 @@ def vol_sub(v, monthly=None):
         a, b = st.get("last6m"), st.get("prev6m")
         if span and isinstance(a, int) and isinstance(b, int):
             # 건수 없이 「+60%」만 두면 바로 위 「6건 · 직전 7건」과 어긋나 보여요. 비교한 건수를 같이 둬요
-            lines += [f'신고 끝난 {span} {a}건', f'그 전 6개월 <span class="nw">{b}건보다 {pct}</span>']   # 「+60.0%」만 혼자 줄에 남지 않게
+            lines += [f'신고 끝난 {span} {a}건', f'<span class="nw">그 전 6개월 {b}건</span> <span class="nw">대비 {pct}</span>']   # 줄이 바뀌어도 「6개월 / 5건」으로 갈리거나 「+60.0%」만 혼자 남지 않게
         else:
             lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
     # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요

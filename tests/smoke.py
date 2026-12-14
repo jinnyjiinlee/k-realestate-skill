@@ -3939,7 +3939,7 @@ check("R362 LTV 집값=매매가·KB시세 중 낮은 쪽", "중 낮은 쪽" in 
 # R363 리포트 디자인: 거래량 칸 신고 끝난 비교에 건수(「6건·직전 7건」 옆 「+60%」만 X), 제목 낱말 안 줄바꿈 X(84㎡·대림e-편한세상)
 import report as _rp363
 _vs363 = _rp363.vol_sub({"last6m": 6, "prev6m": 7, "settled": {"months": "2026.05~2026.10", "last6m": 8, "prev6m": 5, "change_pct": 60.0}})
-check("R363 신고 끝난 비교에 두 구간 건수", "신고 끝난 5~10월 8건" in _vs363 and "그 전 6개월 <span class=\"nw\">5건보다 +60.0%</span>" in _vs363 and "직전보다" not in _vs363)
+check("R363 신고 끝난 비교에 두 구간 건수", "신고 끝난 5~10월 8건" in _vs363 and "그 전 6개월 5건</span> <span class=\"nw\">대비 +60.0%</span>" in _vs363 and "직전보다" not in _vs363)
 _t363 = _rp363.title_html("노원 한화꿈에그린에서 성동 대림e-편한세상으로, 84㎡ 갈아타기")
 check("R363 제목 낱말 묶음", '<span class="nw">84㎡</span>' in _t363 and '<span class="nw">대림e-편한세상으로,</span>' in _t363
       and '<span class="nw">' not in _rp363.title_html("가" * 13) and "&lt;" in _rp363.title_html("<b>"))
@@ -4177,6 +4177,11 @@ finally: _an.collect, _an.load_sgg = _o385
 # R386 대화 품질: 「동탄 실거래 확인을 끝내고 답장을 정리했어요」 첫 줄 작업 알림, 동네 흐름 예시가 실제 숫자(동탄 32.9%)라 옮겨 쓸 위험
 check("R386 작업 알림 「확인을 끝내고」 금지", "「확인을 끝내고 정리했어요」" in skill)
 check("R386 동네 흐름 예시 숫자 자리표시", "32.9%" not in _sit307 and "예시 숫자를 옮겨 쓰지 않는다" in _sit307)
+
+# R387 리포트 디자인: 좁은 화면에서 원칙·할 일 끝 낱말(「크다」)만 혼자 줄 X, 거래량 칸 「그 전 6개월 / 5건보다」로 갈림 X
+_css387 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "templates" / "report.css").read_text(encoding="utf-8")
+check("R387 본문 text-wrap:pretty", "overflow-wrap:anywhere;text-wrap:pretty" in _css387.split("body{", 1)[1].split("}", 1)[0])
+check("R387 거래량 칸 「6개월 N건」 한 덩어리", '<span class="nw">그 전 6개월 5건</span>' in _vs363 and "5건보다" not in _vs363)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
