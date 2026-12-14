@@ -2497,7 +2497,7 @@ check("R176 watch 여러 곳 remove → 첫 번호 안내", "remove 2처럼" in 
 
 # R177 새 기능: rates.py --fx 환율(한국은행 매매기준율)·--amount 원/만원 환산
 import rates as _rs177
-check("R177 통화 이름 알아듣기", [_rs177.fx_code(w) for w in ("USD", "달러", "$", "엔", "위안", "gbp")] == ["usd", "usd", "usd", "jpy", "cny", None])
+check("R177 통화 이름 알아듣기", [_rs177.fx_code(w) for w in ("USD", "달러", "$", "엔", "위안", "btc")] == ["usd", "usd", "usd", "jpy", "cny", None])
 _fx177 = {"currency": "JPY", "krw": 816.53, "unit": 100, "date": "2026-12-11"}
 _cv177 = _rs177.convert(_fx177, 10000000)
 check("R177 엔은 100엔당으로 환산·만원 반올림", _cv177["won"] == 81653000 and _cv177["man_won"] == 8165 and _cv177["amount"] == 10000000 and "대략" in _cv177["note"] and "100 JPY당" in _cv177["note"])
@@ -2520,7 +2520,7 @@ with _tf.TemporaryDirectory() as _h:
         try: _rs177.get_fx("eur"); check("R177 캐시 없이 접속 실패 안내", False)
         except _rs177.RatesError as e: check("R177 캐시 없이 접속 실패 안내", "접속하지 못했어요" in str(e))
     finally: _rs177.urllib.request.urlopen = _ou; _rs177.CACHE_DIR = _oc
-for _args, _want in ((("rates.py", "--fx", "gbp"), "모르는 통화"), (("rates.py", "--amount", "3"), "--fx와 같이"),
+for _args, _want in ((("rates.py", "--fx", "btc"), "모르는 통화"), (("rates.py", "--amount", "3"), "--fx와 같이"),
                      (("rates.py", "--fx", "usd", "--amount", "abc"), "못 읽었어요"), (("rates.py", "--fx"), "뒤에 값을"),
                      (("rates.py", "--fx", "usd", "--amount", "-5"), "0보다 큰 금액")):
     _r = _run(*_args); check(f"R177 rates 오류 안내: {' '.join(_args[1:])}", _r.returncode != 0 and _want in _r.stderr)
@@ -2533,9 +2533,24 @@ check("R177 외화는 rates --fx로(SKILL·situations·README)", "`rates.py --fx
 check("R179 --amount 한글 단위", [_rs177.parse_amount(t) for t in ("30만", "5천만엔", "1억2천만", "2만5천", "$300,000", "300,000달러", "3.5")]
       == [3e5, 5e7, 1.2e8, 25000, 3e5, 3e5, 3.5])
 check("R179 통화 별칭(엔화·미화·US$·위안화)", [_rs177.fx_code(w) for w in ("엔화", "미화", "US$", "위안화", "€")] == ["jpy", "usd", "usd", "cny", "eur"])
-for _args, _want in ((("rates.py", "--fx", "원", "--amount", "3"), "원화는 바꿀 필요 없어요"), (("rates.py", "--fx", "파운드"), "모르는 통화예요(파운드)"),
+for _args, _want in ((("rates.py", "--fx", "원", "--amount", "3"), "원화는 바꿀 필요 없어요"), (("rates.py", "--fx", "비트코인"), "모르는 통화예요(비트코인)"),
                      (("rates.py", "--fx", "usd", "--amount", "만"), "못 읽었어요"), (("rates.py", "--fx", "usd", "--amount", "30만x"), "못 읽었어요")):
     _r179 = _run(*_args); check(f"R179 {' '.join(_args[1:])} → 안내", _r179.returncode != 0 and _want in _r179.stderr + _r179.stdout)
+
+# R369 새 기능: rates --fx 통화 22개(파운드·캐나다·호주·홍콩·대만·싱가포르 달러·베트남 동 등), --amount 통화가 --fx와 다르면 안내
+check("R369 새 통화 이름", [_rs177.fx_code(w) for w in ("GBP", "파운드화", "호주 달러", "HK$", "대만달러", "싱달러", "베트남동", "루피아", "루피", "텡게")]
+      == ["gbp", "gbp", "aud", "hkd", "twd", "sgd", "vnd", "idr", "inr", "kzt"])
+check("R369 통화 코드 22개·코드 겹침 없음·100단위는 엔·동·루피아", len(_rs177.FX) == 22 and len({v[0] for v in _rs177.FX.values()}) == 22
+      and {k for k, v in _rs177.FX.items() if v[2] == 100} == {"jpy", "vnd", "idr"} and all(v in _rs177.FX for v in _rs177.FX_ALIAS.values()))
+check("R369 --amount 새 통화 글자 빼고 읽기", [_rs177.parse_amount(t) for t in ("5만홍콩달러", "C$50만", "300만 동", "£2만", "1억 루피아")] == [5e4, 5e5, 3e6, 2e4, 1e8])
+check("R369 --amount 통화 찾기(그냥 달러는 달러 통화 모두)", [_rs177.amount_currency(t) for t in ("5만 홍콩달러", "$300,000", "50만 달러", "¥500만", "30만", "300만동")]
+      == ["hkd", "dollar", "dollar", None, None, "vnd"])
+check("R369 베트남 동 100동당 환산", _rs177.convert({"currency": "VND", "krw": 5.1, "unit": 100, "date": "2026-12-14"}, 1e9)["man_won"] == 5100)
+for _args, _want in ((("rates.py", "--fx", "usd", "--amount", "5만 홍콩달러"), "--fx hkd"), (("rates.py", "--fx", "eur", "--amount", "$5만"), "통화(usd)가 달라요"),
+                     (("rates.py", "--fx", "xyz"), "rates.py --help")):
+    _r369 = _run(*_args); check(f"R369 {' '.join(_args[1:])} → 안내", _r369.returncode != 0 and _want in _r369.stderr)
+check("R369 --help 통화 목록에 새 통화", all(c in _run("rates.py", "--help").stdout for c in ("gbp", "twd", "vnd(100동당)", "idr(100루피아당)")))
+check("R369 README·situations 통화 22개 안내", "통화 22개" in open("README.md", encoding="utf-8").read() and "통화 22개" in _sit177)
 
 # R178: SKILL.md 다듬기 - 외화는 SKILL에서 바로 rates --fx로, 영어 답장엔 만 원 X, 특약 트리거
 check("R178 SKILL 트리거 특약·중복 청약 경쟁률 뺌", "특약 뭐 넣어" in _desc and '"청약 경쟁률"' not in _desc and "청약 경쟁률" in _desc)
