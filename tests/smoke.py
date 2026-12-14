@@ -3440,6 +3440,9 @@ check("R318 switch 지난 잔금일·매도일 안내(앞날이면 X)", any("이
       and not any("이미 지났어요" in n or "오늘보다 앞" in n for n in _q318.get("notes", [])))
 _r318 = _run318("", "/tmp/x.html", script=str(pathlib.Path(_rp159.__file__)))
 check("R318 report 빈 spec 경로 → 비어 있어요(폴더 . 안내 X)", "spec JSON 파일 경로가 비어 있어요" in _r318.stderr and "폴더" not in _r318.stderr)
+_sit319 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R319 빌라 답장 환금성 첫 문장 뒤 「팔기」 글머리 반복 X", "본문에 「팔기」 글머리로 또 쓰지 않는다" in _sit319)
+check("R319 억 섞인 금액 되짚기 띄어쓰기(2억 5,000만 원)", "「현금 2억 5,000만 원」" in skill)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
