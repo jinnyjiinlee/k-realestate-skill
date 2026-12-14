@@ -3896,5 +3896,13 @@ _tm362 = (_root / "rules" / "situations.md").read_text(encoding="utf-8").split("
 check("R362 영끌 첫 문장·되짚기 따로", "영끌해도 되는지는 시점보다" in _tm362 and "첫 문장에 붙이지 않는다" in _tm362 and "갚을 만한 금액은 아니에요" in _tm362)
 _ltv362 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8").split("**LTV (주택담보인정비율)**")[1].split("\n\n")[0]
 check("R362 LTV 집값=매매가·KB시세 중 낮은 쪽", "중 낮은 쪽" in _ltv362 and "내가 산 값이 아니라" not in _ltv362)
+# R363 리포트 디자인: 거래량 칸 신고 끝난 비교에 건수(「6건·직전 7건」 옆 「+60%」만 X), 제목 낱말 안 줄바꿈 X(84㎡·대림e-편한세상)
+import report as _rp363
+_vs363 = _rp363.vol_sub({"last6m": 6, "prev6m": 7, "settled": {"months": "2026.05~2026.10", "last6m": 8, "prev6m": 5, "change_pct": 60.0}})
+check("R363 신고 끝난 비교에 두 구간 건수", "신고 끝난 5~10월 8건" in _vs363 and "그 전 6개월 5건보다 +60.0%" in _vs363 and "직전보다" not in _vs363)
+_t363 = _rp363.title_html("노원 한화꿈에그린에서 성동 대림e-편한세상으로, 84㎡ 갈아타기")
+check("R363 제목 낱말 묶음", '<span class="nw">84㎡</span>' in _t363 and '<span class="nw">대림e-편한세상으로,</span>' in _t363
+      and '<span class="nw">' not in _rp363.title_html("가" * 13) and "&lt;" in _rp363.title_html("<b>"))
+check("R363 제목 묶음 CSS", "h1 .nw{white-space:nowrap}" in (_root / "templates" / "report.css").read_text(encoding="utf-8"))
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

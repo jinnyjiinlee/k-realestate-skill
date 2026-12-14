@@ -267,9 +267,19 @@ def vol_sub(v, monthly=None):
         pct = st["change_pct"]
         pct = f"{pct:+.0f}%" if abs(pct) >= 100 else sgn(pct)   # +260.0%보다 +260%
         span = settled_span(st.get("months"))
-        lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
+        a, b = st.get("last6m"), st.get("prev6m")
+        if span and isinstance(a, int) and isinstance(b, int):
+            # 건수 없이 「+60%」만 두면 바로 위 「6건 · 직전 7건」과 어긋나 보여요. 비교한 건수를 같이 둬요
+            lines += [f'신고 끝난 {span} {a}건', f'그 전 6개월 {b}건보다 {pct}']
+        else:
+            lines.append(f'신고 끝난 {span}: 직전보다 {pct}' if span else f'신고 끝난 달끼리 {pct}')
     # 줄마다 따로 둬요. 한 줄에 「 · 」로 이으면 좁은 칸에서 점만 혼자 다음 줄로 떨어져요
     return "".join(f'<span class="ln">{x}</span>' for x in lines)
+
+def title_html(title):
+    """제목 낱말을 통째로 묶어요. 그냥 두면 「84 / ㎡」「대림e- / 편한세상」처럼 낱말 안에서 줄이 바뀌어요.
+    아주 긴 낱말(13자 이상)은 좁은 화면에서 넘치지 않게 그대로 둬요."""
+    return " ".join(f'<span class="nw">{E(w)}</span>' if len(w) <= 12 else E(w) for w in str(title).split())
 
 def settled_span(months):
     """「2026.05~2026.10」 → 「5~10월」, 해를 넘으면 「25.12~26.05」. 거래량 칸이 좁아 길면 오른쪽이 잘려요."""
@@ -435,7 +445,7 @@ def render(spec):
     subs = "".join(f'<li><b>{E(s["name"])}</b><span>{E(s.get("note", ""))}</span></li>' for s in spec.get("subscription", []))
     return f'''<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{E(spec["title"])}</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css"><style>{css}</style></head><body><main>
-<p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
+<p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{title_html(spec["title"])}</h1>
 <section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{switch_block(spec.get("switch"))}{cands}
 {watch_block(spec.get("watch"))}
