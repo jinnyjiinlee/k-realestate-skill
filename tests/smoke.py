@@ -3885,5 +3885,11 @@ check("R359 나눠 읽기 조사(76으로·84로)", "ro(fixed[2] if len(fixed) >
 # R360 대출·세금 규칙 최신성: 위험가중치 상향 대상은 내부등급법 은행 16곳(5대·지방·국책, 한국경제 2026-12-10) - 「은행만」처럼 일부 은행 얘기로 읽히지 않게
 check("R360 위험가중치 대상 은행 16곳", "16곳" in budget.R["bank_capital_note"] and "16곳" in _g132 and _rw276 and "16곳" in _rw276
       and "5대 은행" in _rw276 and "은행만 대상" not in _rw276 and any("hankyung.com/article/2026121026261" in u for u in budget.R["sources"]))
+# R361 스크립트 정확성: 씨티/시티·케슬/캐슬·펠리스/팰리스 섞어 써도 같은 단지('헬리오씨티'가 못 찾음으로 끝나던 것)
+check("R361 씨티=시티·케슬=캐슬·펠리스=팰리스", _rt.name_key("헬리오씨티") == _rt.name_key("헬리오시티")
+      and _rt.name_key("롯데케슬") == _rt.name_key("롯데캐슬") and _rt.name_key("래미안대치펠리스") == _rt.name_key("래미안대치팰리스"))
+_mc361 = [{"aptNm": "헬리오시티", "umdNm": "가락동"}, {"aptNm": "씨티극동1", "umdNm": "송파동"}]
+check("R361 오타 이름으로 단지 찾기", [n for n, _ in _rt.match_complex(_mc361, "헬리오씨티")] == ["헬리오시티"]
+      and [n for n, _ in _rt.match_complex(_mc361, "씨티극동")] == ["씨티극동1"])
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
