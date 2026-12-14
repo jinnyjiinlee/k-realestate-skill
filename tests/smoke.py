@@ -813,7 +813,7 @@ with _tf.TemporaryDirectory() as _h:
     for _bad in ('[{"apt": "x"}]', '{}', '"x"'):
         (_cf / "watch.json").write_text(_bad, encoding="utf-8")
         _r = _run("watch.py", "list", home=_h)
-        check(f"R42 watch.json 모양 깨짐 {_bad}", _r.returncode != 0 and "깨졌어요" in _r.stderr and "Traceback" not in _r.stderr)
+        check(f"R42 watch.json 모양 깨짐 {_bad}", _r.returncode != 0 and ("깨졌어요" in _r.stderr or "1번째 항목" in _r.stderr) and "Traceback" not in _r.stderr)
     (_cf / "watch.json").write_text("[]", encoding="utf-8")
     _r = _run("watch.py", "add", "마포구", " ", "84", home=_h)
     check("R42 watch add 빈 단지명 거절", _r.returncode != 0 and "비우지" in _r.stderr and (_cf / "watch.json").read_text() == "[]")
@@ -3535,6 +3535,27 @@ _g329 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _c329 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
 check("R329 용어에 전입세대확인서·타임라인 잔금일 연결", "**전입세대확인서**" in _g329 and "「전입세대확인서」" in _c329.split("## 잔금·입주")[1])
 check("R329 주담대 만기 30년·DSR 40년 = budget 상수", "최대 30년" in _g329 and "DSR은 40년 만기" in _g329)
+
+# R330 에러·예외: 손으로 고친 관심 목록 한 항목만 틀리면 그 항목만(전부 지우라고 X), 숫자 단지명·목록 값 트레이스백 X, analyze 지역만
+with _tf.TemporaryDirectory() as _h:
+    _cf = pathlib.Path(_h) / ".config" / "k-realestate"; _cf.mkdir(parents=True)
+    _ok330 = '{"area": "노원구", "apt": "래미안", "size": 84}'
+    for _bad, _want in ((f'[{_ok330}, {{"area": "마포구"}}]', "2번째 항목에 빠진 게 있어요(단지 이름·전용면적)"),
+                        (f'[{_ok330}, "x"]', "2번째 항목에 빠진 게 있어요(지역·단지 이름·전용면적)"),
+                        ('[{"area": ["x"], "apt": "래미안", "size": 84}]', "1번째 항목의 지역 값([\"x\"])을 못 읽었어요"),
+                        ('[{"area": "마포구", "apt": "래미안", "size": 84, "dong": true}]', "1번째 항목의 동 값(true)")):
+        (_cf / "watch.json").write_text(_bad, encoding="utf-8")
+        for _cmd in ("list", "summary"):
+            _r = _run("watch.py", _cmd, home=_h)
+            check(f"R330 watch.json 한 항목 틀림 {_cmd} {_bad[-30:]}", _r.returncode != 0 and _want in _r.stderr
+                  and "파일을 지우고" not in _r.stderr and "Traceback" not in _r.stderr)
+    (_cf / "watch.json").write_text('[{"area": "마포구", "apt": 5, "size": 84}]', encoding="utf-8")
+    _r = _run("watch.py", "list", home=_h)
+    check("R330 watch.json 따옴표 없는 숫자 단지명 → 글자로", _r.returncode == 0 and "1. 마포구 5 84㎡" in _r.stdout)
+    _r = _run("watch.py", "add", home=_h); check("R330 watch add 사용법에 --dong", "[--dong 동]" in _r.stderr)
+_r = _run("analyze.py", "마포구"); check("R330 analyze 지역만 → 단지 이름 빠짐 한 줄", _r.returncode != 0 and "단지 이름이 빠졌어요" in _r.stderr and "python3 analyze.py 마포구 래미안푸르지오 84" in _r.stderr)
+_r = _run("analyze.py", "마포구", "--size", "84"); check("R330 analyze 지역+--size → 단지 이름 빠짐", _r.returncode != 0 and "단지 이름이 빠졌어요" in _r.stderr)
+_r = _run("analyze.py", "--help"); check("R330 analyze --help는 사용법 그대로", _r.returncode == 0 and "사용법" in (_r.stdout + _r.stderr))
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

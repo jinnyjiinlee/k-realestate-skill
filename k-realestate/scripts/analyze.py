@@ -478,6 +478,8 @@ def main(raw):
     want_help = bool({"-h", "--help"} & set(argv))   # 위 경우까지 포함: 사용법을 보여 줄 때
     if len(a) >= 2 and not a[1].strip() and not asked_help:
         raise SystemExit("단지 이름이 비어 있어요. 예: python3 analyze.py 마포구 래미안푸르지오 84")
+    if len(positionals(raw, VALUE_OPTS + ("--size",))) == 1 and not asked_help:   # 지역만 넣음: 사용법 통째보다 빠진 칸 한 줄
+        raise SystemExit(f"단지 이름이 빠졌어요. 지역 뒤에 단지 이름을 넣어 주세요. 예: python3 analyze.py {a[0] if a else '마포구'} 래미안푸르지오 84(면적은 --size 84로 넣어도 돼요)")
     if not want_help:   # --region 마포구 --apt 래미안처럼 옵션을 잘못 쓰면 사용법보다 그 안내가 먼저
         unknown_opts(argv, VALUE_OPTS + ("--size",), "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if len(a) < 2 or want_help: usage(USAGE, raw)

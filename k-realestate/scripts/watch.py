@@ -62,8 +62,21 @@ def load_items():
     broken += broken_hint(text)
     try: items = json.loads(text) if text.strip() else []   # 빈 파일은 빈 목록
     except ValueError: items = None
-    if not isinstance(items, list) or not all(isinstance(x, dict) and {"area", "apt", "size"} <= x.keys() for x in items):
+    if not isinstance(items, list):
         raise SystemExit(broken)
+    need = {"area": "지역", "apt": "단지 이름", "size": "전용면적"}
+    for i, x in enumerate(items, 1):   # 목록 모양은 맞고 한 항목만 틀리면 그 항목만 고치게(전부 지우라고 하지 않는다)
+        if not isinstance(x, dict): miss = list(need)
+        else: miss = [k for k in need if x.get(k) in (None, "")]
+        for k in ("area", "apt", "dong"):   # 손으로 고친 파일: "apt": 5처럼 따옴표 없는 숫자는 글자로, 목록·묶음은 틀린 값
+            v = x.get(k) if isinstance(x, dict) else None
+            if isinstance(v, (int, float)) and not isinstance(v, bool): x[k] = f"{v:g}"
+            elif v is not None and not isinstance(v, str):
+                raise SystemExit(f"관심 목록 {i}번째 항목의 {need.get(k, '동')} 값({json.dumps(v, ensure_ascii=False)})을 못 읽었어요: {CFG}. "
+                                 f'"마포구"처럼 따옴표 안 글자 하나로 고치거나 그 항목을 지워 주세요')
+        if miss:
+            raise SystemExit(f"관심 목록 {i}번째 항목에 빠진 게 있어요({'·'.join(need[k] for k in miss)}): {CFG}. "
+                             f'그 항목만 {{"area": "마포구", "apt": "마포래미안푸르지오", "size": 84}}처럼 채우거나 지워 주세요(나머지 단지는 그대로 둬도 돼요)')
     for x in items:   # 손으로 고친 파일: "84"·"34평"처럼 글자로 넣은 면적도 숫자로 맞춘다
         if not isinstance(x["size"], (int, float)) or isinstance(x["size"], bool):
             try: x["size"] = parse_area(str(x["size"]) if x["size"] is not None else "")
@@ -459,7 +472,7 @@ def cmd_add(items, args, dong=None):
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
     if len(args) == 2: raise SystemExit(f"전용면적(㎡)이 빠졌어요. 단지 이름 뒤에 넣어 주세요. {example}")
     if len(args) == 1: raise SystemExit(f"단지 이름과 전용면적(㎡)이 빠졌어요. 지역 뒤에 차례로 넣어 주세요. {example}")
-    if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡>  {example}")
+    if len(args) < 3: raise SystemExit(f"사용법: python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  {example}")
     if len(args) > 3: args = split_add_args(args)
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
