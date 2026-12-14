@@ -343,18 +343,17 @@ def budget_block(b, over85=True):
     # 칸 설명은 줄마다 따로(.ln). 「 · 」로 이으면 좁은 칸에서 줄 끝에 점만 남아요
     ln = lambda *xs: "".join(f'<span class="ln">{x}</span>' for x in xs if x)
     rate = (f'<span class="nw">금리 {b["rate_pct"]}%{term}</span>', tail_nw(E(ym_dot(b.get("rate_source", ""))))) if b.get("rate_pct") is not None else ("금리 정보 없음",)
+    wrap = lambda body: f'<section class="budget"><h2>우리 예산</h2>\n  {body}{budget_notes(b, over85)}</section>'
     if b.get("price") is None:   # 집값 없이 돌린 예산: 대출·월 상환·모자란 돈은 계산 전이라 「-」·「없음」 대신 한 줄로
-        return f'''<section class="budget"><h2>우리 예산</h2>
-  <div class="nums one">
+        return wrap(f'''<div class="nums one">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>{ln("세금·중개비 포함 역산", *rate)}</em></div>
-  </div><p class="muted">집값을 정하지 않고 계산해서 대출 한도·월 상환·모자란 돈은 비어 있어요</p>{budget_notes(b, over85)}</section>'''
-    return f'''<section class="budget"><h2>우리 예산</h2>
-  <div class="nums">
+  </div><p class="muted">집값을 정하지 않고 계산해서 대출 한도·월 상환·모자란 돈은 비어 있어요</p>''')
+    return wrap(f'''<div class="nums">
     <div><span>살 수 있는 최대 가격</span><b>{eok(b.get("max_price"))}</b><em>세금·중개비 포함 역산</em></div>
     <div><span>대출 가능액</span><b>{eok(b.get("loan_limit"))}</b><em>막히는 곳: {f'<span class="nw">{E(bind)}</span>' if bind else "-"}</em></div>
     <div><span>월 상환</span><b>{f"{pay:,}만" if pay is not None else "-"}</b><em>{ln(borrow_text(b), *rate)}</em></div>
     <div><span>모자란 돈</span><b>{eok(b.get("shortfall")) if b.get("shortfall") else "없음"}</b><em>{ln(f"{eok(b['price'])}에 살 때", f'필요한 현금 <span class="nw">{eok(b["cash_used"])}</span>' if b.get("cash_used") is not None else "", f'취득세·부대비 <span class="nw">{eok(b.get("acq_cost"))} 포함</span>')}</em></div>
-  </div>{table}{budget_notes(b, over85)}</section>'''
+  </div>{table}''')
 
 def days_text(n):
     """기한까지 남은 날 → 「290일 남음」·「오늘까지」·「12일 지남」"""

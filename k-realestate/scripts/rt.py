@@ -571,20 +571,12 @@ def match_complex(rows, name):
         return [(allnames[k], 0) for k in difflib.get_close_matches(bare(q), allnames, n=5, cutoff=0.4) if shared(k) >= 2]
     return sorted(names, key=lambda x: -x[1])   # 같은 수면 처음 나온 순서(Counter.most_common과 같음)
 
-if __name__ == "__main__":
-    USAGE = ('사용법: python3 rt.py <지역>                 → 시군구 코드 찾기  예: python3 rt.py 마포\n'
-             '        python3 rt.py <지역> <단지명> [개월]  → 실거래 원자료 훑어보기')
-    if len(sys.argv) < 2 or any(a.startswith("-") for a in sys.argv[1:3]): usage(USAGE)   # --help·오타 옵션
-    if len(sys.argv) == 2:
-        try: print(json.dumps([{"code": c, "name": n} for c, n in resolve_sgg(sys.argv[1])], ensure_ascii=False, indent=1))
-        except AmbiguousRegion as e: exit_ambiguous(e)
-        sys.exit()
-    area, apt = sys.argv[1], sys.argv[2]
-    n = sys.argv[3] if len(sys.argv) > 3 else "36"
-    if not n.isdigit() or not 1 <= int(n) <= 120: raise SystemExit("개월 수는 1~120 사이 숫자로 넣어 주세요. 예: python3 rt.py 마포 래미안 24")
-    n = int(n)
-    try: cands = resolve_sgg(area)   # 여러 곳이 섞이면(구 → 구로구·구리시…) 아무 데나 고르지 않고 후보를 보여준다
-    except AmbiguousRegion as e: exit_ambiguous(e)
+USAGE = ('사용법: python3 rt.py <지역>                 → 시군구 코드 찾기  예: python3 rt.py 마포\n'
+         '        python3 rt.py <지역> <단지명> [개월]  → 실거래 원자료 훑어보기')
+
+def peek(area, apt, n):
+    """한 지역 최근 n개월 매매 건수와 단지 이름 후보(없으면 거래 많은 단지)를 찍는다."""
+    cands = resolve_sgg(area)   # 여러 곳이 섞이면(구 → 구로구·구리시…) 아무 데나 고르지 않고 후보를 보여준다
     code, name = cands[0]
     if len(cands) > 1:
         print(f"참고: '{area}'에는 구가 {len(cands)}개라 {name}만 훑어봐요. 다른 구는 구 이름까지 넣어 주세요(예: {area} {cands[1][1].split()[-1]})")
@@ -595,3 +587,16 @@ if __name__ == "__main__":
     else:
         busy = [f"{x} {c}건" for x, c in busy_complexes(rows)]
         print(f"단지 후보: '{apt}'{josa(apt, '과', '와')} 비슷한 이름이 없어요" + (f". 이 지역에서 거래가 많은 단지: {', '.join(busy)}" if busy else ". 이 기간에 거래가 한 건도 없어요. 개월 수를 늘리거나 지역이 맞는지 확인해 주세요"))
+
+def main(argv):
+    if not argv or any(a.startswith("-") for a in argv[:2]): usage(USAGE)   # --help·오타 옵션
+    n = argv[2] if len(argv) > 2 else "36"
+    if len(argv) > 1 and (not n.isdigit() or not 1 <= int(n) <= 120):
+        raise SystemExit("개월 수는 1~120 사이 숫자로 넣어 주세요. 예: python3 rt.py 마포 래미안 24")
+    try:
+        if len(argv) == 1: print(json.dumps([{"code": c, "name": nm} for c, nm in resolve_sgg(argv[0])], ensure_ascii=False, indent=1))
+        else: peek(argv[0], argv[1], int(n))
+    except AmbiguousRegion as e: exit_ambiguous(e)
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

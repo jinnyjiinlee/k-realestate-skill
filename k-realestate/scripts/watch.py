@@ -549,7 +549,9 @@ def say_watching(it):
     print(f"이미 감시 중인 단지예요: {label(it)}")
     return 0
 
-def cmd_add(items, args, dong=None):
+def add_item(args, dong=None):
+    """add 뒤 글자(지역·단지·면적, 따옴표로 묶여도) → 저장할 항목 {"area", "apt", "size"[, "dong"]}.
+    빠지거나 순서가 바뀐 입력은 한 줄 안내로 멈춘다(인터넷 없이)."""
     example = "예: python3 watch.py add 마포구 마포래미안푸르지오 84"
     words = " ".join(args).split()
     if len(args) < 3 and len(words) >= 3 and is_size_word(words[-1]):   # '송파구 헬리오시티 84'를 따옴표 하나로 묶음
@@ -561,7 +563,10 @@ def cmd_add(items, args, dong=None):
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
     if (mixup := order_mixup(args, "watch.py add")): raise SystemExit(mixup)
-    it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}
+    return {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}, args[2]
+
+def cmd_add(items, args, dong=None):
+    it, size_raw = add_item(args, dong)
     if already_watching(items, it): return say_watching(it)
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
     except AmbiguousRegion as e:
@@ -570,8 +575,8 @@ def cmd_add(items, args, dong=None):
         try: _, it["area"] = locate_complex(it["area"], it["apt"])
         except AmbiguousRegion as e2: raise SystemExit(f"등록하지 않았어요. {e2}")
         if already_watching(items, it): return say_watching(it)
-    big = pyeong_big_hint(args[2])
-    small = pyeong_small_hint(args[2])   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
+    big = pyeong_big_hint(size_raw)
+    small = pyeong_small_hint(size_raw)   # 34 → 34㎡ 거래 없음: 34평(84㎡)을 말했을 수 있다
     try: note = baseline(it)
     except SystemExit as e:
         extra = big or (small if "거래 있는 평형" in str(e) else "")

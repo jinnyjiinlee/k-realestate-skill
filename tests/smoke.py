@@ -3077,7 +3077,7 @@ check("R275 34 → 34평(84㎡) 안내", "34평(전용 약 84㎡)" in _h275 and 
 check("R275 24 → 59㎡, 대표 평형 아니면 없음", "24평(전용 약 59㎡)" in _an.pyeong_small_hint("24")
       and [_an.pyeong_small_hint(x) for x in ("84", "59", "34평", "84㎡", "28", "40", "")] == [""] * 7)
 check("R275 find·watch가 안내를 씀", "pyeong_small_hint(size_raw)" in (_root / "scripts" / "find.py").read_text(encoding="utf-8")
-      and "pyeong_small_hint(args[2])" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
+      and "pyeong_small_hint(size_raw)" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
 
 # R276 대출·세금 규칙 최신성: 위험가중치 상향은 내부등급법(자체 위험 모형) 은행만 대상(세계일보·비즈워치 2026-12-10) - 규칙·용어·budget 안내가 같게
 _rw276 = budget.risk_weight_note(20000, 15140, ns(cash=5000, income=4000, region="", price=20000, debt_yearly=0, rate=4.98, years=30))
@@ -4203,6 +4203,19 @@ check("R389 소유권 이전 등기 60일·과태료·법 조문", "**소유권 
 check("R389 타임라인이 가리키는 용어가 glossary에 다 있음", all(f"**{n}" in _g389 for n in _re.findall(r"`glossary.md` 「([^」]+)」", _t389)))
 check("R389 깡통전세 예시 합이 집값을 넘음", "1억 2,000만 원이 있고 전세보증금이 4억이면, 합쳐 5억 2,000만 원" in _g389)
 check("R389 거주 기간 11.5년과 본문 맞춤", "약 11년" not in _p389 and "11년 반쯤" in _p389 and "약 11.5년" in _p389)
+
+# R464 코드 품질: watch add 인자 정리 add_item 분리(인터넷 없이)·rt.py 실행부 main/peek·리포트 예산 칸 껍데기 한 곳
+import watch as _w464, rt as _rt464, report as _rp464
+_it464, _raw464 = _w464.add_item(["마포구 마포래미안푸르지오 34평"], " 101동 ")
+check("R464 add_item 따옴표 하나·동 정리", _it464 == {"area": "마포구", "apt": "마포래미안푸르지오", "size": _w464.parse_area("34평"), "dong": "101동"} and _raw464 == "34평")
+try: _w464.add_item(["마포구", "래미안"]); _m464 = ""
+except SystemExit as e: _m464 = str(e)
+check("R464 add_item 면적 빠짐 한 줄", _m464.startswith("전용면적(㎡)이 빠졌어요"))
+check("R464 rt.py main·peek 함수", callable(_rt464.main) and callable(_rt464.peek) and "사용법" in _rt464.USAGE)
+_b464 = {"max_price": 50000, "rate_pct": 4.2, "rate_source": "기본값"}
+_h464a, _h464b = _rp464.budget_block(_b464), _rp464.budget_block({**_b464, "price": 45000, "loan_limit": 20000, "limits": {"LTV": 20000}})
+check("R464 예산 칸 껍데기 한 번씩", all(h.count('<section class="budget"><h2>우리 예산</h2>') == 1 and h.endswith("</section>") for h in (_h464a, _h464b))
+      and "nums one" in _h464a and "nums one" not in _h464b)
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
