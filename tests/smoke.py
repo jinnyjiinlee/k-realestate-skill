@@ -4146,5 +4146,15 @@ check("R383 6개월 안 거래 없으면 마지막 거래 둘레로만 시세(1�
 _q383 = _an383.recent_price([_d383(2025, 3, 100000), _d383(2025, 5, 110000), _d383(2025, 8, 120000)], _an383.months_back(36, datetime.date(2026, 12, 14)))
 check("R383 마지막 거래부터 6개월 안이면 같이 묶음", _q383[0] == 110000 and len(_q383[1]) == 3)
 
+# R384: 대출·세금 규칙 최신성 - README 규칙표 취득세 줄이 코드 상수와 맞는지, 토허 연장 상태가 세 곳에서 같은지
+_row384 = next(l for l in _readme.splitlines() if l.startswith("| 취득세(1주택)"))
+check("R384 README 취득세 줄 = 코드(농특 0.2%·교육세 10%·감면 200만·12억)",
+      f"농어촌특별세 집값의 {budget.AGRI_RATE * 100:g}%" in _row384 and "취득세의 10%" in _row384
+      and f"{budget.R['acq_tax_first_home_relief_cap']}만 원까지" in _row384 and f"{budget.R['acq_tax_first_home_relief_price_max'] // 10000}억 이하" in _row384)
+_gl384 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
+check("R384 토허 연장 「확정 발표 전·1년 연장 가닥 보도」 loan_rules·glossary·README 같은 상태",
+      "확정 발표 전" in budget.R["land_permit_note"] and "확정 발표되지 않았고" in _gl384 and "확정 전" in _readme
+      and all("가닥" in t for t in (budget.R["land_permit_note"], _gl384, _readme)))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
