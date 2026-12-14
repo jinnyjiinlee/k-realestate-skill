@@ -83,10 +83,10 @@ description: 한국에서 아파트를 사려는 사람에게 현금·소득·�
    - `same_name_other_dongs`(같은 이름이 다른 동에도)면 어느 동인지 확인해 `--dong`으로 다시. 동끼리는 같은 `--size`로(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 가까운 순 4개까지 보기로. `area_auto_note`는 표 앞에 그대로
    - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시. `elsewhere`(옆 구)면 그 구로, `--dong`이 틀리면 `dongs`로
-   - 여러 단지(1~4단지)는 합산하고 `included_names`를 보여준다. `price.thin`(거래 적어 흔들림)·`price.low_floor_note`(저층만)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
+   - 여러 단지(1~4단지)는 합산해 `included_names`를 보인다. `price`의 `thin`(적음)·`low_floor_note`(저층만)·`no_broker_note`(직거래뿐)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** situations 「동네 흐름」대로. `region_trend.yoy_pct`(`basis`대로)는 단지 `price.yoy_pct`와 같이 말한다
-   - 최고가 대비는 `price.peak_when`(언제)과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
+   - 최고가 대비는 `price.peak_when`과 같이 말로(「시세는 -3.5%」 X), 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
    - `jeonse.note`(이 평형 전세 신고 0건)면 전세가율을 짐작하지 않고 그 한 줄 그대로(`jeonse.basis_note`도). `jeonse.error`(전월세 자료 못 받음)면 이유와 `doctor.py` 점검
    - 「전세 올라?」는 `jeonse.trend`(기간 같이)로, 몇 년 치는 `--jeonse-months 36`
    - `rebuild.flag`면 「연한이 됐다 ≠ 사업이 진행된다」를 말하고 `rebuild.check_at`에서 진행 단계를 확인하게

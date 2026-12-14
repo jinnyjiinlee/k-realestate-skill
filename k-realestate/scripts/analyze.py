@@ -92,10 +92,18 @@ def price_block(rows, ms):
             "from_peak_pct": pct(recent, deal_price(peak) if peak else None),
             **({"peak_note": peak_note(lone, wait)} if lone or wait else {}),
             **({"low_floor_note": lf} if (lf := low_floor_note(recent_rows, brk6)) else {}),
+            **({"no_broker_note": nb} if (nb := no_broker_note(rows, recent, len(ms))) else {}),
             "last_deals": [{"when": deal_date(r),
                             "price": deal_price(r), "floor": r.get("floor"), "direct": is_direct(r),
                             **({"unusual": True} if not is_direct(r) and is_unusual(deal_price(r), ref) else {})}
                            for r in newest(rows)[:8]]}
+
+def no_broker_note(rows, recent, months):
+    """중개거래가 하나도 없고 직거래만 있어 시세를 비운 경우 한 줄(정선 도사곡주공 52㎡: 3년간 직거래 8건뿐인데 시세가 말없이 비었음)."""
+    n = sum(is_direct(r) for r in rows)
+    if recent is not None or not n: return ""
+    return (f"최근 {months}개월 중개거래가 없고 직거래 {n}건만 있어서 시세를 비워 뒀어요. 직거래는 가족·지인 거래가 섞여 시세로 안 써요. "
+            f"직거래 가격은 참고만 하고, 동네 중개사무소에 지금 호가를 물어보세요")
 
 def peak_note(lone, wait):
     """최고가에서 뺀 거래 안내 한 줄: 앞뒤보다 혼자 튄 거래(lone)와 뒤 거래가 아직 없어 판단을 미룬 최근 거래(wait)."""
@@ -436,7 +444,9 @@ def parse_area(s):
     if not m: raise SystemExit(f"전용면적 '{s}'{josa(s, '을', '를')} 못 읽었어요. 84 또는 84㎡ 또는 34평처럼 넣어 주세요")
     v = float(m.group(1))
     if (m.group(2) or "").lower() in ("평", "평형", "py"): v = pyeong_to_m2(v)
-    if not 10 <= v <= 300: raise SystemExit(f"전용면적 값('{s}')이 너무 작거나 커요. 전용 10~300㎡(예: 59, 84) 또는 34평처럼 넣어 주세요")
+    if not 10 <= v <= 300:
+        seen = f"전용 약 {v:.0f}㎡로 " if (m.group(2) or "").lower() in ("평", "평형", "py") else ""
+        raise SystemExit(f"전용면적 값('{s}')이 {seen}너무 {'작아요' if v < 10 else '커요'}. 아파트 전용면적은 10~300㎡ 안에서 넣어 주세요(예: 59, 84 또는 34평)")
     return v
 
 def pyeong_big_hint(raw):

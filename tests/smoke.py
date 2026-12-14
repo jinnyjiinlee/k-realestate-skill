@@ -3482,6 +3482,24 @@ check("R321 SKILL·README switch 칸 안내", '"switch"' in skill and '"switch"'
 _sit322 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R322 SKILL 임장 경로", "「임장 가면 뭐 봐」" in skill.split("---", 2)[2] and "## 임장(" in _sit322 and "16번" in _sit322)
 check("R322 SKILL 영끌은 매수 시점", "「영끌해도 돼?」): 버틸 수 있는지" in skill and "「영끌해도 돼?」, 숫자 없이" in _sit322)
+# R323: 스크립트 정확성 - 직거래뿐이면 시세 비운 이유, 면적 범위 밖 안내가 작은지 큰지
+_dir323 = [_d35(i, 4000 + i * 100, "직거래") for i in (1, 4, 9)]
+_pb323 = _an.price_block(_dir323, _ms35)
+check("R323 직거래뿐이면 no_broker_note", _pb323["recent_median"] is None and "직거래 3건" in _pb323.get("no_broker_note", ""))
+check("R323 중개거래 있으면 no_broker_note 없음", "no_broker_note" not in _pb35)
+def _msg323(v):
+    try: _an.parse_area(v)
+    except SystemExit as e: return str(e)
+    return ""
+check("R323 면적 작아요·커요 구분", "너무 작아요" in _msg323("5") and "너무 커요" in _msg323("999") and "전용 약 497㎡" in _msg323("200평"))
+check("R323 SKILL·README no_broker_note", "no_broker_note" in skill and "no_broker_note" in (_repo / "README.md").read_text(encoding="utf-8"))
+import importlib as _il323
+_rp323 = _il323.import_module("report")
+_c323 = {"analysis": {"region": "강원특별자치도 정선군", "dong": "사북읍", "apt": "도사곡주공", "area_m2": 52, "price": _pb323,
+         "area_note": "전용 59㎡ 거래가 없어서 가장 가까운 52㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요"}, "checks": []}
+try: _h323 = _rp323.candidate(_c323)
+except Exception as _e323: _h323 = "ERR " + repr(_e323)
+check("R323 리포트 직거래뿐 안내·3건 미만 안 겹침·areas 키 안 보임", "직거래 3건" in _h323 and "3건 미만" not in _h323 and "areas" not in _h323)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

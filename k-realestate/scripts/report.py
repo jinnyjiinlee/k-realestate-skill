@@ -204,11 +204,13 @@ def candidate(c, rng=None):
                      f'<b>{E(k["principle"])}</b><span class="why">{E(k["why"])}</span></li>' for k in c.get("checks", []))
     stale = idle_months(a.get("monthly")) >= STALE_MONTHS
     # 중개거래가 몇 달째 끊겼으면 그래프 밑 「N개월째 중개거래가 없어요」가 더 정확한 경고라 「3건 미만」은 겹쳐 띄우지 않아요
-    thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") and not stale else ""
+    thin = '<p class="note">최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요</p>' if p.get("thin") and not stale and not p.get("no_broker_note") else ""
     if a.get("land_lease"): thin += f'<p class="note">{E(a["land_lease"])}</p>'
     if p.get("peak_note"): thin += f'<p class="note">{E(p["peak_note"])}</p>'
     if p.get("low_floor_note"): thin += f'<p class="note">{E(p["low_floor_note"])}</p>'
-    if a.get("area_note"): thin += f'<p class="note">{E(a["area_note"])}</p>'
+    if p.get("no_broker_note"): thin += f'<p class="note">{E(p["no_broker_note"])}</p>'
+    if a.get("area_note"):   # 「areas를 보고」는 대화용 키 이름이라 리포트에선 뺀다
+        thin += f'<p class="note">{E(a["area_note"].replace(" 다른 평형은 areas를 보고 다시 골라 주세요", ""))}</p>'
     if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로
         thin += f'<p class="note">{a.get("months") or "짧은"}개월만 조회해서 1년 전 대비는 비워 뒀어요</p>'
     return f'''<section class="cand">
