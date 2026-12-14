@@ -403,6 +403,17 @@ def area_notes(want_area, area, areas):
         return f"전용 {want_area:g}㎡ 거래가 없어서 {how} {area}㎡로 봤어요. 다른 평형은 areas를 보고 다시 골라 주세요", None
     return None, None
 
+def other_with_area(trades, cands, names, want_area):
+    """물은 평형이 고른 단지에 없을 때, 이름이 비슷한 다른 단지(cands) 중 그 평형(±5㎡) 거래가 가장 많은 곳 → (이름, 평형, 건수) 또는 None.
+    대구 수성 '힐스테이트 59'가 59㎡ 없는 황금엘포레로 잡혀도 59㎡가 있는 힐스테이트황금동을 알려 주려고."""
+    others = {c for c, n in cands if n and c not in names}
+    if not want_area or not others: return None
+    hits = collections.Counter((apt_name(r), area_type(r)) for r in trades
+                               if apt_name(r) in others and abs(area_type(r) - want_area) <= SAME_SIZE_M2)
+    if not hits: return None
+    (name, area), n = max(hits.items(), key=lambda x: (x[0][1] == int(want_area + 1e-9), x[1]))
+    return name, area, n
+
 def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, cands, want_area, months, jm=JEONSE_LINE_MONTHS):
     """좁힌 거래로 진단 결과(dict)를 만든다: 평형 고르기 → 시세·월별·거래량·구 흐름·전세·재건축."""
     build_year = mine[0].get("buildYear")
@@ -410,6 +421,8 @@ def diagnosis(code, sgg_name, apt_q, trades, mine, names, use_dong, dongs_all, c
     area, areas = pick_area(mine, want_area)
     mine_a = [r for r in mine if area_type(r) == area]
     area_note, area_auto_note = area_notes(want_area, area, areas)
+    if area_note and abs(area - want_area) > SAME_SIZE_M2 and (alt := other_with_area(trades, cands, names, want_area)):
+        area_note += f". 이름이 비슷한 {alt[0]}에는 전용 {alt[1]}㎡ 거래가 {alt[2]}건 있어요. 그 단지를 물은 거면 단지 이름을 '{alt[0]}'처럼 넣어 다시 진단해 주세요"
     ms = months_back(months)
     price = price_block(mine_a, ms)
     rents, rent_err = rent_rows(code, jm)

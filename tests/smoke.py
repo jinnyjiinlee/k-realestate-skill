@@ -3643,6 +3643,15 @@ check("R335 watch 한 줄에 뺀 건수", "공공임대로 보이는 같은 금�
 check("R336 감면 추징에 3개월 안 추가 취득(상속 제외)", "집을 하나 더 사거나(상속은 빼고)" in budget.RELIEF_STAY_NOTE
       and "추가로 사거나(상속 제외)" in budget.R["acq_relief_note"] and "집을 하나 더 사거나(상속은 빼고)" in _gt)
 
+# R337: 물은 평형이 고른 단지에 없으면 이름이 비슷한 다른 단지 중 그 평형이 있는 곳을 알려 준다(수성 '힐스테이트 59')
+def _t337(name, area, n): return [{"aptNm": name, "excluUseAr": str(area), "umdNm": "황금동"} for _ in range(n)]
+_tr337 = _t337("힐스테이트황금엘포레", 84.9, 5) + _t337("힐스테이트황금엘포레", 75.5, 2) + _t337("힐스테이트황금동", 59.9, 3) + _t337("힐스테이트범어", 62.0, 6)
+_cd337 = [("힐스테이트황금엘포레", 7), ("힐스테이트황금동", 3), ("힐스테이트범어", 6)]
+check("R337 다른 단지 같은 평형: 정확한 평형 먼저(건수 적어도)", _an.other_with_area(_tr337, _cd337, ["힐스테이트황금엘포레"], 59) == ("힐스테이트황금동", 59, 3))
+check("R337 다른 단지 없음·평형 안 물음 → None", _an.other_with_area(_tr337, _cd337, ["힐스테이트황금엘포레"], 114) is None
+      and _an.other_with_area(_tr337, _cd337, ["힐스테이트황금엘포레"], None) is None
+      and _an.other_with_area(_tr337, [("힐스테이트황금엘포레", 7)], ["힐스테이트황금엘포레"], 59) is None)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 
