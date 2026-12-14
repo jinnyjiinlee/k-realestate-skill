@@ -176,6 +176,25 @@ def empty_area_notice(hit_groups, per_area, size):
     names = "·".join(empty)
     return f"{names}{josa(names, '은', '는')} {window_text(size)} 중개거래가 없어서 목록에 없어요. 나머지 지역 단지만 보여 줘요"
 
+def out_of_range_notice(hit_groups, scanned, per_area, budget, min_ratio, since):
+    """결과가 있을 때, 거래는 있는데 예산 범위 단지가 한 곳도 없는 지역을 알리는 한 줄(stderr). 없으면 None.
+    분당구,수지구 12억 → 수지구 단지만 나와 분당구는 말없이 빠지던 것: 가장 가까운 단지와 얼마 넘는지 알려 준다."""
+    parts = []
+    for hits, raw, rows in zip(hit_groups, scanned, per_area):
+        if not raw or any(budget * min_ratio <= x["median"] <= budget for x in rows): continue
+        name = area_label(hits)
+        pre = f"{since}년 이후 준공 단지 중 " if since else ""
+        above = min((x for x in rows if x["median"] > budget), key=lambda x: x["median"], default=None)
+        if not rows: parts.append(f"{name}{josa(name, '은', '는')} {since}년 이후 준공 단지가 없어요")
+        elif above:
+            parts.append(f"{name}{josa(name, '은', '는')} {pre}예산 안 단지가 없어요(가장 가까운 {above['apt']} {eok(above['median'])}원, "
+                         f"예산보다 {(above['median'] / budget - 1) * 100:.0f}% 비싸요)")
+        else:
+            top = max(rows, key=lambda x: x["median"])
+            parts.append(f"{name}{josa(name, '은', '는')} {pre}예산의 {min_ratio * 100:g}~100% 가격대 단지가 없어요"
+                         f"(가장 비싼 {top['apt']} {eok(top['median'])}원, 더 싼 단지까지 보려면 --min-ratio를 낮춰 주세요)")
+    return ". ".join(parts) + ". 나머지 지역 단지만 보여 줘요" if parts else None
+
 def zero_note(note, scanned, per_area, since, size, hit_groups):
     """0곳일 때 pick의 안내에 --since·평형 사정을 덧붙인다. scanned = --since로 거르기 전, per_area = 거른 뒤."""
     if since and any(scanned) and not any(per_area):   # 거래는 있는데 그 뒤 준공 단지만 없다
@@ -225,7 +244,9 @@ def main():
     if a.since: per_area = built_since(per_area, a.since)
     out = pick(per_area, a.max, a.min_ratio, a.size, a.top, size_raw)
     if isinstance(out, dict): out["note"] = zero_note(out["note"], scanned, per_area, a.since, a.size, hit_groups)
-    elif small := pyeong_small_hint(size_raw): print("참고: " + small, file=sys.stderr)   # --size 34 → 원룸 평형만 나온다
+    else:
+        if gap := out_of_range_notice(hit_groups, scanned, per_area, a.max, a.min_ratio, a.since): print(gap, file=sys.stderr)
+        if small := pyeong_small_hint(size_raw): print("참고: " + small, file=sys.stderr)   # --size 34 → 원룸 평형만 나온다
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0
 

@@ -4002,5 +4002,14 @@ _bsrc372 = (_root / "scripts" / "budget.py").read_text(encoding="utf-8")
 check("R372 인구감소지역 92곳 반영", "92곳" in budget.R["acq_relief_note"] and "92곳" in _gt and "92곳" in _bsrc372
       and "89곳" not in _bsrc372 and "89곳→92곳" in budget.R["acq_relief_note"])
 check("R372 동두천·통영 300만 안내", all("300만" in budget.report(ns(cash=20000, income=6000, region=c, first=True, price=30000)).get("acq_relief_note", "") for c in ("41250", "48220")))
+# R373 스크립트 정확성: 여러 지역 중 한 곳만 예산 범위 단지가 없으면 말없이 빠지지 않고 가장 가까운 단지를 알린다(분당,수지 12억)
+_hg373 = [[("41135", "경기도 성남시 분당구")], [("41465", "경기도 용인시 수지구")]]
+_pa373 = [[{"apt": "판교A", "median": 136000}, {"apt": "판교B", "median": 140000}], [{"apt": "수지A", "median": 110000}]]
+_g373 = _fd.out_of_range_notice(_hg373, _pa373, _pa373, 120000, 0.75, None) or ""
+_c373 = _fd.out_of_range_notice(_hg373, [[{"apt": "싼곳", "median": 50000}], _pa373[1]], [[{"apt": "싼곳", "median": 50000}], _pa373[1]], 120000, 0.75, None) or ""
+_s373 = _fd.out_of_range_notice(_hg373, _pa373, [[], _pa373[1]], 120000, 0.75, 2016) or ""
+check("R373 find 예산 범위 밖 지역 알림", "분당구는 예산 안 단지가 없어요(가장 가까운 판교A 13억 6,000만원, 예산보다 13% 비싸요)" in _g373
+      and "수지구" not in _g373 and "가장 비싼 싼곳" in _c373 and "--min-ratio" in _c373 and "2016년 이후 준공 단지가 없어요" in _s373
+      and _fd.out_of_range_notice(_hg373, [[], _pa373[1]], [[], _pa373[1]], 120000, 0.75, None) is None)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
