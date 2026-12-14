@@ -15,7 +15,7 @@ import collections, datetime, difflib, json, re, sys, pathlib
 from common import usage, int_opt, split_lumped, write_atomic, josa, ro, apt_word, basis_span
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, prefixed_dong, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
-from analyze import (split_words as split_add_args, is_size_word, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
+from analyze import (split_words as split_add_args, is_size_word, order_mixup, sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX, merged_label)
 
 CFG = pathlib.Path.home() / ".config" / "k-realestate" / "watch.json"
@@ -425,6 +425,12 @@ USAGE = ("사용법: python3 watch.py                       → 새 신고가·�
          "        python3 watch.py list                  → 감시 중인 단지를 번호와 함께 보기\n"
          "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
+# 명령을 한글이나 다른 영어 낱말로 넣었을 때 짐작(바로 실행하지 않고 영어 명령을 알려 준다)
+CMD_ALIASES = {**dict.fromkeys(("추가", "등록", "더하기", "넣기", "new", "append", "insert", "plus"), "add"),
+               **dict.fromkeys(("삭제", "빼기", "해제", "제거", "지우기", "delete", "del", "rm", "drop", "unwatch"), "remove"),
+               **dict.fromkeys(("목록", "보기", "리스트", "ls", "show"), "list"),
+               **dict.fromkeys(("요약", "현황", "시세", "status", "report"), "summary"),
+               **dict.fromkeys(("확인", "체크", "검사"), "check")}
 
 def summary_pick(args, items):
     """summary 뒤 인자로 볼 단지 고르기 → [(list 번호, 단지)]. 없으면 전부, 숫자면 list 번호(remove와 같은 규칙),
@@ -553,6 +559,7 @@ def cmd_add(items, args, dong=None):
     if len(args) > 3: args = split_add_args(args)
     if not args[0].strip() or not args[1].strip():
         raise SystemExit(f"지역과 단지 이름을 비우지 말고 넣어 주세요. {example}")
+    if (mixup := order_mixup(args, "watch.py add")): raise SystemExit(mixup)
     it = {"area": args[0].strip(), "apt": args[1].strip(), "size": parse_area(args[2]), **({"dong": dong.strip()} if dong else {})}
     if already_watching(items, it): return say_watching(it)
     try: resolve_sgg(it["area"])   # 지역 오타는 인터넷 없이 바로 거른다
@@ -598,11 +605,21 @@ def cmd_check(items):
     return 1 if stopped else 0
 
 # 명령마다 받는 옵션 → (뜻, 예). 같은 이름 단지가 여러 동에: add 마포구 래미안 84 --dong 공덕동
-# add는 지역이 첫 칸이라 --area를 받지 않는다(넣으면 「--옵션이 없어요」)
+# add는 지역이 첫 칸이라 --area를 받지 않는다(넣으면 bad_opt_msg가 remove에서 쓰는 옵션이라고 안내)
 OPT_HINT = {"--dong": ("동", "공덕동"), "--area": ("지역", "마포구")}
 CMD_OPTS = {"add": ("--dong",), "remove": ("--dong", "--area")}
 FLAGS = {"summary": ("--json",)}   # 값 없는 옵션
 NUM_OPTS = {"summary": ("--jeonse-months",)}   # 뒤 한 칸이 숫자인 옵션(int_opt로 범위 확인)
+
+# 옵션마다 쓰는 명령과 예(다른 명령에 붙였을 때 안내용)
+OPT_WHERE = {"--dong": ("add·remove", "add 마포구 래미안 84 --dong 공덕동"), "--area": ("remove", "remove 래미안 --area 마포구"),
+             "--json": ("summary", "summary --json"), "--jeonse-months": ("summary", "summary --jeonse-months 24")}
+
+def bad_opt_msg(bad):
+    """받지 않는 --옵션 한 줄. 다른 명령에서 쓰는 옵션(watch.py --json · add … --json)이면 그 명령과 예를, 아니면 사용법을."""
+    o = next((b for b in bad if b in OPT_WHERE), None)
+    if o: return f"{o} 옵션은 {OPT_WHERE[o][0]} 명령에서 써요. 예: python3 watch.py {OPT_WHERE[o][1]}"
+    return f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE
 
 def take_opts(argv, names):
     """argv에서 names 옵션과 값을 떼어 낸다 → ({옵션: 값}, 남은 argv). 값이 빠졌으면 예를 들어 한 줄로 멈춘다."""
@@ -624,9 +641,12 @@ def main(argv):
     cmd = argv[0] if argv else ""
     if cmd and cmd not in CMDS:   # 도움말·오타 명령은 목록 파일을 읽기 전에 안내(깨진 파일이어도 사용법은 보이게)
         if {"-h", "--help"} & set(argv): usage(USAGE, argv)
-        if cmd.startswith("--"): raise SystemExit(f"watch.py에는 --옵션이 없어요: {cmd}\n" + USAGE)   # watch check --days 0
-        near = difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
-        raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
+        if cmd.startswith("--"): raise SystemExit(bad_opt_msg([cmd]))   # watch check --days 0 · watch.py --json
+        near = [CMD_ALIASES[cmd.lower()]] if cmd.lower() in CMD_ALIASES else difflib.get_close_matches(cmd, CMDS, n=1, cutoff=0.6)
+        if near:   # 「watch.py 삭제 1」: 명령만 영어로 바꾼 같은 줄을 그대로 보여 준다
+            again = " ".join(["python3 watch.py", near[0]] + [f'"{w}"' if " " in w else w for w in argv[1:]])
+            raise SystemExit(f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요? 명령은 영어로 넣어 주세요. 예: {again}")
+        raise SystemExit(f"모르는 명령이에요: {cmd}\n" + USAGE)
     opts, argv = take_opts(argv, CMD_OPTS.get(cmd, ()))
     nums = {}
     for opt in NUM_OPTS.get(cmd, ()):
@@ -636,7 +656,7 @@ def main(argv):
     flags = {a for a in argv if a in FLAGS.get(cmd, ())}
     argv = [a for a in argv if a not in flags]
     bad = [a for a in argv if a.startswith("--")]
-    if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
+    if bad: raise SystemExit(bad_opt_msg(bad))
     items = load_items()
     if cmd == "list":
         print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else EMPTY_MSG); return 0

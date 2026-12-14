@@ -3639,7 +3639,7 @@ for _bad333 in ("래미안", [{"label": "a"}], {"items": [{"price": 1}]}, {"erro
     check(f"R333 모양 틀린 watch 안내({str(_bad333)[:10]})", "summary --json" in (_rp321.written_problem(_sb333) or ""))
 with _tf.TemporaryDirectory() as _h:
     _r = _run("watch.py", "summary", "--json", home=_h); check("R333 summary --json 옵션 받음(빈 목록 안내)", "감시 중인 단지가 없어요" in _r.stderr and "옵션이 없어요" not in _r.stderr)
-    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--json", home=_h); check("R333 --json은 summary에만", "옵션이 없어요" in _r.stderr)
+    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--json", home=_h); check("R333 --json은 summary에만", "summary 명령에서 써요" in _r.stderr)
     _r = _run("watch.py", "--help", home=_h); check("R333 사용법에 --json", "summary [번호|단지명] [--json]" in _r.stdout)
 check("R333 문서에 summary --json·spec watch", all("summary --json" in t for t in (
     (_repo / "README.md").read_text(encoding="utf-8"), (_root / "SKILL.md").read_text(encoding="utf-8"), (_root / "rules" / "situations.md").read_text(encoding="utf-8")))
@@ -3879,7 +3879,7 @@ with _tf.TemporaryDirectory() as _h:
                           (["--jeonse-months"], "12~36 사이"), (["--jeonse-months 40"], "12~36 사이"), (["--json", "--jeonse-months", "24"], "감시 중인 단지가 없어요")):
         _r = _run("watch.py", "summary", *_a357, home=_h)
         check(f"R357 summary {' '.join(_a357)}", _ok357 in _r.stderr and "옵션이 없어요" not in _r.stderr and "Traceback" not in _r.stderr)
-    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--jeonse-months", "24", home=_h); check("R357 --jeonse-months는 summary에만", "옵션이 없어요" in _r.stderr)
+    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--jeonse-months", "24", home=_h); check("R357 --jeonse-months는 summary에만", "summary 명령에서 써요" in _r.stderr)
     _r = _run("watch.py", "--help", home=_h); check("R357 사용법에 --jeonse-months", "--jeonse-months 36" in _r.stdout)
 _jw357 = _wt.jeonse_of.__code__.co_varnames[:5]
 check("R357 jeonse_of 기간 인자", _jw357[4] == "jm")
@@ -4044,6 +4044,30 @@ check("R377 다운계약 용어", "제28조 제3항" in _dn377 and "10% 이하" 
 check("R377 용어 수 README와 맞음", sum(1 for l in _g377.splitlines() if l.startswith("**")) == 70 and "용어 사전 70개" in (_root.parent / "README.md").read_text(encoding="utf-8"))
 check("R377 자금조달 토허 증빙", "2026-02-10" in _g377.split("**자금조달계획서**")[1].split("\n\n")[0] and "토지거래허가구역 허가 거래는 증빙" in _ct377)
 check("R377 원칙 표 전세가율 60~70 기준선 X", "| 전세가율 60~70% 이상 |" not in _pr377 and "| 전세가율 40% 이하 / 80% 넘음 |" in _pr377)
+
+# R378 에러·예외: 지역·단지·면적 순서 뒤바뀜 안내(analyze·watch add), watch 한글·다른 영어 명령 짐작, 다른 명령 옵션 안내, 키 없음 첫 안내
+import analyze as _an378, watch as _wt378, common as _cm378
+def _msg378(f, *a):
+    try: f(*a); return ""
+    except SystemExit as e: return str(e)
+check("R378 순서 뒤바뀜 analyze", "예: python3 analyze.py 마포구 마포래미안푸르지오 84" in _msg378(_an378.main, ["마포래미안푸르지오", "마포구", "84"])
+      and "예: python3 analyze.py 마포구 래미안 84" in _msg378(_an378.main, ["84", "마포구", "래미안"])
+      and "예: python3 analyze.py 마포구 래미안 84" in _msg378(_an378.main, ["마포구", "84", "래미안"]))
+check("R378 바른 순서·오타 지역은 그대로", _an378.order_mixup(["마포구", "래미안", "84"], "analyze.py") == ""
+      and _an378.order_mixup(["마퍼구", "래미안", "84"], "analyze.py") == "" and _an378.order_mixup(["아현동", "래미안", "84"], "analyze.py") == ""
+      and _an378.order_mixup(["창원 의창", "유니시티", "84"], "analyze.py") == "")
+check("R378 순서 뒤바뀜 watch add", "python3 watch.py add 마포구 마포래미안푸르지오 84" in _msg378(_wt378.cmd_add, [], ["마포래미안푸르지오", "마포구", "84"]))
+check("R378 watch 한글 명령 짐작", "혹시 remove인가요? 명령은 영어로 넣어 주세요. 예: python3 watch.py remove 1" in _msg378(_wt378.main, ["삭제", "1"])
+      and "혹시 remove인가요?" in _msg378(_wt378.main, ["delete", "1"])
+      and "python3 watch.py add 마포구 래미안 84" in _msg378(_wt378.main, ["추가", "마포구", "래미안", "84"]))
+check("R378 watch 다른 명령 옵션", _msg378(_wt378.main, ["--json"]) == "--json 옵션은 summary 명령에서 써요. 예: python3 watch.py summary --json"
+      and "add·remove 명령에서 써요" in _msg378(_wt378.main, ["list", "--dong", "아현동"])
+      and "remove 명령에서 써요" in _msg378(_wt378.main, ["add", "마포구", "래미안", "84", "--area", "마포구"])
+      and "watch.py에는 --옵션이 없어요: --days" in _msg378(_wt378.main, ["--days", "3"]))
+_old378 = (_cm378.KEY_FILE, _cm378.os.environ.pop("DATA_GO_KR_KEY", None)); _cm378.KEY_FILE = pathlib.Path("/nonexistent/k378/key")
+check("R378 키 없음 첫 안내", "필수 API 4개 활용신청" in _msg378(_cm378.service_key) and "doctor.py" in _msg378(_cm378.service_key))
+_cm378.KEY_FILE = _old378[0]
+if _old378[1] is not None: _cm378.os.environ["DATA_GO_KR_KEY"] = _old378[1]
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -50,7 +50,8 @@ def service_key():
         raise SystemExit(f"인증키 파일({KEY_FILE})은 있는데 비어 있어요. data.go.kr 마이페이지 → 개인 API 인증키를 복사해 그 파일에 한 줄로 저장해 주세요")
     if not k:
         raise SystemExit("공공데이터포털 인증키가 없어요. ~/.config/k-realestate/data_go_kr.key 에 넣거나 "
-                         "DATA_GO_KR_KEY 환경변수로 주세요. (발급: data.go.kr → 마이페이지 → 개인 API 인증키)")
+                         "DATA_GO_KR_KEY 환경변수로 주세요. (발급: data.go.kr → 마이페이지 → 개인 API 인증키. "
+                         "처음이면 회원가입 → 필수 API 4개 활용신청부터 해요(README 설치 2단계). 넣은 뒤 python3 doctor.py로 확인돼요)")
     return k
 
 API_NAMES = {"RTMSDataSvcAptTradeDev": "아파트 매매 실거래가 상세 자료", "RTMSDataSvcAptRent": "아파트 전월세 실거래가 자료",

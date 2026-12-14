@@ -6,7 +6,7 @@ import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word, ro
 from rt import (SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
-                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg)
+                SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg, find_sgg_addr)
 
 REBUILD_AGE = 30   # 재건축 검토가 시작되는 통상 연한(find.py도 같은 기준)
 NEAR_AGE = 25
@@ -510,6 +510,23 @@ def is_size_word(w):
     """전용면적 자리 낱말인지(84·84㎡·34평·84A·국평). '2단지'처럼 숫자로 시작하는 이름은 아니다."""
     return bool(SIZE_WORD.fullmatch(w) or NATIONAL_SIZE.fullmatch(w))
 
+def order_mixup(args, cmd):
+    """지역·단지 이름·전용㎡ 순서가 뒤바뀐 입력(마포래미안푸르지오 마포구 84 · 84 마포구 래미안 · 마포구 84 래미안)이면
+    바른 순서로 다시 쓴 예와 함께 한 줄, 아니면 ''. 첫 칸이 지역으로 읽히고 면적이 맨 끝이면 손대지 않는다."""
+    a = [w for w in args[:3] if w.strip()]
+    if len(a) < 2: return ""
+    size_at = [i for i, w in enumerate(a) if is_size_word(w)]
+    first_ok = not is_size_word(a[0]) and bool(find_sgg_addr(a[0]))
+    if first_ok and (not size_at or size_at == [len(a) - 1]): return ""
+    region = next((w for w in a if not is_size_word(w) and find_sgg_addr(w)), None)
+    if not region: return ""   # 지역으로 읽히는 칸이 없으면 순서 문제가 아니라 지역 이름 문제(원래 안내로)
+    size = next((a[i] for i in size_at), None)
+    apt = [w for w in a if w not in (region, size)]
+    if len(apt) != 1: return ""
+    q = lambda w: f'"{w}"' if " " in w else w
+    fixed = " ".join(q(w) for w in [region, apt[0]] + ([size] if size else []))
+    return f"순서가 바뀐 것 같아요. 지역 → 단지 이름 → 전용㎡ 순서로 넣어 주세요. 예: python3 {cmd} {fixed}"
+
 def split_words(args):
     """따옴표 없이 띄어 쓴 [지역…, 단지명…, 전용㎡] → [지역, 단지명, 전용㎡]. 앞 두 낱말을 합친 지역이 앞 낱말 하나보다 좁게 잡히면
     (창원 성산구 대동 84, 서울 중구 ...) 지역으로 합치고, 아니면 가운데를 단지 이름으로 합친다(마포구 마포 래미안 푸르지오 84).
@@ -566,6 +583,7 @@ def main(raw):
         unknown_opts(argv, ARG_OPTS, "python3 analyze.py 마포구 래미안푸르지오 84 --months 24")
     if len(a) < 2 or want_help: usage(USAGE, raw)
     if "--dong" in argv and not opt("--dong"): raise SystemExit("--dong 뒤에 동 이름을 넣어 주세요. 예: --dong 정자동")
+    if (mixup := order_mixup(a, "analyze.py")): raise SystemExit(mixup)
     if len(a) == 3 and not re.match(r"^\s*(?:전용\s*)?-?\d", a[2]) and not NATIONAL_SIZE.fullmatch(a[2]):   # 'abc'처럼 숫자가 아닌 세 번째 칸
         raise SystemExit(f"세 번째 칸은 전용면적 자리인데 '{a[2]}'{josa(a[2], '을', '를')} 못 읽었어요. 84 또는 34평처럼 넣어 주세요. "
                          '지역이나 단지 이름에 띄어쓰기가 있었다면 따옴표로 묶어 주세요. 예: python3 analyze.py "창원 의창" 유니시티 84')
