@@ -2348,7 +2348,7 @@ _o164 = (_wt164.locate_complex, _wt164.collect, _wt164.sibling_gu_hit, _wt164.lo
 _wt164.locate_complex = lambda a, b: ("52111", "")
 _wt164.collect = lambda k, c, n: [_r164("효자현대")]
 _wt164.load_sgg = lambda: {}
-_wt164.sibling_gu_hit = lambda c, n, a: {"region": "전북특별자치도 전주시 덕진구", "apt": "에코시티더샵", "n": 3}
+_wt164.sibling_gu_hit = lambda c, n, a, typo=False: {"region": "전북특별자치도 전주시 덕진구", "apt": "에코시티더샵", "n": 3}
 try:
     try: _wt164.complex_pick({"area": "완산구", "apt": "에코시티", "size": 84}); _e164 = ""
     except ValueError as e: _e164 = str(e)
@@ -2638,7 +2638,7 @@ _ocp186 = (_wt.locate_complex, _wt.collect, _wt.sibling_gu_hit)
 try:
     _wt.locate_complex = lambda a, b: ("48123", "")
     _wt.collect = lambda kind, code, n: [_r97("상남동"), _r97("상남동"), {**_r97("상남동"), "aptNm": "한빛"}]
-    _wt.sibling_gu_hit = lambda *a: None
+    _wt.sibling_gu_hit = lambda *a, **k: None
     try: _wt.complex_pick({"area": "성산구", "apt": "쿄쿄쿄", "size": 84}); _m186c = ""
     except ValueError as e: _m186c = str(e)
 finally: _wt.locate_complex, _wt.collect, _wt.sibling_gu_hit = _ocp186
@@ -3917,7 +3917,7 @@ check("R359 대치동은마", _rt.match_complex(_mc359, "대치동은마") == [(
 check("R359 여의도시범", _rt.match_complex(_mc359, "여의도시범") == [("시범", 2)])
 check("R359 성수동2가 → 성수", _rt.match_complex(_mc359, "성수롯데캐슬") == [("롯데캐슬파크", 1)])
 check("R359 동 이름 뒤가 '아파트'·한 글자면 X", _rt.dong_prefixed_hits(_mc359, "대치아파트", lambda q: [("아파트", 1)]) == []
-      and _rt.match_complex(_mc359, "대치은")[0][1] == 0)
+      and all(k == 0 for _, k in _rt.match_complex(_mc359, "대치은")))
 check("R359 동 붙인 이름은 그 동으로(같은 이름 다른 동 X)", _rt.prefixed_dong(_mc359, "여의도시범") == "여의도동"
       and _rt.prefixed_dong(_mc359, "대치은마아파트") == "대치동" and _rt.prefixed_dong(_mc359, "은마") is None and _rt.prefixed_dong(_mc359, "없는이름") is None)
 check("R359 watch도 동 붙인 이름이면 그 동 저장", "or prefixed_dong(rows, item[\"apt\"]): item[\"dong\"] = dong" in (_root / "scripts" / "watch.py").read_text(encoding="utf-8"))
@@ -4103,7 +4103,7 @@ _calls380 = []
 _an380.locate_complex = lambda a, b, probe_months=12: ("52111", "전북특별자치도 전주시 완산구")
 _an380.collect = lambda k, c, n: [{"aptNm": "효자현대", "umdNm": "효자동"}]
 _an380.sale_rows = lambda rows: rows
-_an380.sibling_gu_hit = lambda *a: _calls380.append(a) or {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티더샵", "n": 3, "months": a[3]}
+_an380.sibling_gu_hit = lambda *a, **k: _calls380.append(a) or {"region": "전북특별자치도 전주시 덕진구", "region_code": "52113", "apt": "에코시티더샵", "n": 3, "months": a[3]}
 try:
     _g380 = _an380.analyze("완산구", "아파트")
     _s380 = _an380.analyze("완산구", "에코시티", months=6)
@@ -4155,6 +4155,24 @@ _gl384 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 check("R384 토허 연장 「확정 발표 전·1년 연장 가닥 보도」 loan_rules·glossary·README 같은 상태",
       "확정 발표 전" in budget.R["land_permit_note"] and "확정 발표되지 않았고" in _gl384 and "확정 전" in _readme
       and all("가닥" in t for t in (budget.R["land_permit_note"], _gl384, _readme)))
+
+# R385: 스크립트 정확성 - 긴 이름 속 한 글자 오타('힐스테이드')·시·도 이름 오타('인청'), 한 글자만 겹치는 짧은 이름 짐작 X, 같은 시 옆 구 오타 짐작
+_mc385 = [{"aptNm": "힐스테이트청주센트럴2차", "umdNm": "복대동"}, {"aptNm": "센트럴힐데스하임", "umdNm": "용암동"}, {"aptNm": "나래", "umdNm": "봉명동"}]
+check("R385 힐스테이드 → 힐스테이트청주센트럴2차(긴 이름 속 오타)", _rt.match_complex(_mc385, "힐스테이드") == [("힐스테이트청주센트럴2차", 0)]
+      and _rt.typo_names(_mc385, "힐스테이드") == ["힐스테이트청주센트럴2차"])
+check("R385 래미안에 「나래」(한 글자만 겹침) 짐작 X", _rt.match_complex(_mc385, "래미안") == [] and _rt.typo_names(_mc385, "아파트") == [])
+check("R385 시·도 이름 오타 짐작", _rt.suggest_sgg("인청") == ["인천광역시"] and _rt.suggest_sgg("대젼") == ["대전광역시"]
+      and _rt.suggest_sgg("강낭구")[0] == "서울특별시 강남구")
+_o385 = (_an.collect, _an.load_sgg)
+try:
+    _an.load_sgg = lambda: {"43111": "충청북도 청주시 상당구", "43113": "충청북도 청주시 흥덕구", "11680": "서울특별시 강남구"}
+    _an.collect = lambda kind, c, m: _mc385[:1] if c == "43113" else _mc385[1:]
+    _s385 = _an.sibling_gu_hit("43111", "충청북도 청주시 상당구", "힐스테이드", typo=True)
+    _t385 = _an.sibling_gu_text(_s385) if _s385 else ("", "", "")
+    check("R385 같은 시 옆 구 오타 짐작(typo=True일 때만)", _s385 and _s385["typo"] == ["힐스테이트청주센트럴2차"] and _s385["n"] == 0
+          and "흥덕구에 비슷한 이름 '힐스테이트청주센트럴2차'가 있어요" in _t385[2]
+          and _an.sibling_gu_hit("43111", "충청북도 청주시 상당구", "힐스테이드") is None)
+finally: _an.collect, _an.load_sgg = _o385
 
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

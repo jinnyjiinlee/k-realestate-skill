@@ -13,7 +13,7 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
 import collections, datetime, difflib, json, re, sys, pathlib
 from common import usage, int_opt, split_lumped, write_atomic, josa, ro, apt_word, basis_span
-from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, prefixed_dong, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
+from rt import (typo_names, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, prefixed_dong, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (split_words as split_add_args, is_size_word, order_mixup, sibling_gu_hit, sibling_gu_text, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
                      fresh_jeonse, jeonse_trend, JEONSE_LINE_MONTHS, JEONSE_MONTHS_MAX, merged_label)
@@ -212,10 +212,11 @@ def complex_pick(item, fix_name=False):
     rows = sale_rows(collect("trade", code, 24))
     cands = match_complex(rows, item["apt"])
     if not any(c for _, c in cands):
-        alt = sibling_gu_hit(code, load_sgg().get(code, ""), item["apt"])   # 에코시티를 완산구로 넣음 → 덕진구에 있다고
+        alt = sibling_gu_hit(code, load_sgg().get(code, ""), item["apt"], typo=not typo_names(rows, item["apt"]))   # 에코시티를 완산구로 넣음 → 덕진구에 있다고
         if alt:
             city, gu, head = sibling_gu_text(alt)
-            more = f". {head}. 지역을 '{city} {gu}'로 넣어 다시 add 해 주세요"
+            more = f". {head}. " + (f"그 단지라면 지역을 '{city} {gu}', 단지를 '{alt['apt']}'로 넣어 다시 add 해 주세요" if alt.get("typo")
+                                    else f"지역을 '{city} {gu}'로 넣어 다시 add 해 주세요")
         elif parts := several_names(item["apt"]):   # '래미안푸르지오, 마포자이'를 한 칸에
             more = ". " + several_names_msg(parts, f'python3 watch.py add "{item["area"]}" "{parts[0]}" {item["size"]:g}')
         elif cands: more = f'(비슷한 이름: {", ".join(suggest_names([n for n, _ in cands], item["apt"])[:3])})'

@@ -4,7 +4,7 @@ usage: python3 analyze.py "분당구" "파크뷰" [전용㎡ 예: 84, 84㎡, 34�
 같은 이름 단지가 여러 동에 있으면(송파 '현대' 등) 거래 많은 동을 쓰고 same_name_other_dongs로 알린다."""
 import collections, json, sys, statistics, datetime, re
 from common import eok, josa, usage, int_opt, unknown_opts, positionals, split_lumped, apt_word, ro
-from rt import (month_index, SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
+from rt import (typo_names, month_index, SUFFIX, SUFFIX_TAIL, suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, collect, match_complex, prefixed_dong, name_key, months_back, to_num, locate_complex, resolve_sgg, province_name, AmbiguousRegion,
                 apt_name, dong_name, area_type, is_direct, sale_rows, broker_rows, deal_price, deal_ym, deal_date, deal_order, ym_label,
                 SAME_SIZE_M2, is_land_lease, LAND_LEASE_NOTE, is_unusual, peak_deal, pending_months, is_generic_name, find_sgg, find_sgg_addr)
 
@@ -314,23 +314,31 @@ def not_found(where, apt_q, months, cands, trades=()):
             "did_you_mean": similar,
             **({} if cands else {"hint": f"비슷한 이름도 없어요.{tip} 단지 이름을 짧게(예: 래미안, 푸르지오) 넣거나, 지역이 맞는지 확인해 주세요"})}
 
-def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12):
+def sibling_gu_hit(code, sgg_name, apt_q, probe_months=12, typo=False):
     """'전주시 완산구'처럼 시 안의 구를 넣었는데 단지가 없으면 같은 시 다른 구에서 이름을 찾는다
-    (에코시티는 덕진구). 찾으면 {"region", "region_code", "apt", "n"}, 없으면 None. 시 밑 구가 아닌 곳은 안 찾는다."""
+    (에코시티는 덕진구). 찾으면 {"region", "region_code", "apt", "n"}, 없으면 None. 시 밑 구가 아닌 곳은 안 찾는다.
+    typo면 같은 이름이 어느 구에도 없을 때 오타로 보이는 이름이 있는 구를 {"typo": [이름들], "n": 0}과 함께 돌려준다."""
     parts = sgg_name.split()
     if len(parts) != 3 or not parts[1].endswith("시"): return None
     city = " ".join(parts[:2]) + " "
     best = None
     for c, n in load_sgg().items():
         if c == code or not n.startswith(city): continue
-        hit = next(((x, k) for x, k in match_complex(collect("trade", c, probe_months), apt_q) if k), None)
+        rows = collect("trade", c, probe_months)
+        hit = next(((x, k) for x, k in match_complex(rows, apt_q) if k), None)
         if hit and (best is None or hit[1] > best["n"]): best = {"region": n, "region_code": c, "apt": hit[0], "n": hit[1], "months": probe_months}
+        # 같은 이름은 없지만 한두 자모 오타로 보이는 이름('힐스테이드' → 흥덕구 힐스테이트청주센트럴2차)은 정확한 이름이 어디에도 없을 때만
+        elif typo and best is None and (t := typo_names(rows, apt_q)):
+            best = {"region": n, "region_code": c, "apt": t[0], "n": 0, "months": probe_months, "typo": t[:3]}
     return best
 
 def sibling_gu_text(alt):
     """sibling_gu_hit 결과 → (시 이름, 구 이름, 안내 머리 「같은 전주시의 덕진구에 '에코시티더샵' 거래가 있어요(최근 12개월 3건)」).
     analyze 진단·watch add가 같이 쓴다."""
     city, gu = alt["region"].split()[-2:]
+    if alt.get("typo"):
+        names = ", ".join(f"'{t}'" for t in alt["typo"])
+        return city, gu, f"같은 {city}의 {gu}에 비슷한 이름 {names}{josa(alt['typo'][-1], '이', '가')} 있어요(이름 오타일 수 있어요)"
     return city, gu, f"같은 {city}의 {gu}에 '{alt['apt']}' 거래가 있어요(최근 {alt.get('months', 12)}개월 {alt['n']}건)"
 
 def older_hit(code, apt_q, months, probe_months=36):
@@ -355,10 +363,12 @@ def analyze(area_q, apt_q, want_area=None, months=36, dong=None, jeonse_months=J
     if not any(c for _, c in cands):   # 부분일치 0건: 비슷한 이름으로 몰래 바꿔 진단하지 않는다
         out = not_found(sgg_name if province_name(area_q) or len(resolve_sgg(area_q)) == 1 else area_q, apt_q, months, cands, trades)
         # 이름이 아닌 말(아파트·래미안 같은 일반 이름)이면 옆 구를 훑지 않는다: 구마다 12번씩 API를 부르고 결과도 버리니까
-        if not is_generic_name(apt_q) and (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months))):
+        if not is_generic_name(apt_q) and (alt := sibling_gu_hit(code, sgg_name, apt_q, min(12, months), typo=not typo_names(trades, apt_q))):
             out["elsewhere"] = alt
             city, gu, head = sibling_gu_text(alt)
-            out["hint"] = f"{head}. 지역을 '{city} {gu}'로 넣어 다시 진단해 주세요"
+            if alt.get("typo"): out["did_you_mean"] = alt["typo"]
+            out["hint"] = f"{head}. " + (f"그 단지라면 지역을 '{city} {gu}', 단지를 '{alt['apt']}'로 넣어 다시 진단해 주세요" if alt.get("typo")
+                                         else f"지역을 '{city} {gu}'로 넣어 다시 진단해 주세요")
         elif (older := older_hit(code, apt_q, months)):
             out["error"] = f"{apt_word(apt_q, quote=True)}는 있지만 최근 {months}개월에는 매매 거래가 없어요"
             out["hint"] = f"마지막 거래는 {older['last']}({older['apt']})예요. --months를 빼거나(기본 36개월) 늘려서 다시 진단해 주세요"

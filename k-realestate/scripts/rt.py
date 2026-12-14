@@ -161,11 +161,17 @@ def suggest_sgg(word, n=3):
         w = x.split()[-1]
         last[jamo(w)] = w
         if len(w) > 2 and word[-1:] not in "구시군": last.setdefault(jamo(w[:-1]), w)
+    sido = {}
+    for full in {x.split()[0] for x in names}:   # '인청'·'대젼'·'부싼'처럼 시·도 이름 오타도 짐작한다
+        short = re.sub(r"(특별자치시|특별자치도|특별시|광역시)$", "", full)
+        for w in {full, short, *(a for a, b in ALIASES.items() if b == full and len(a) == 2)}:
+            if len(w) >= 2 and "광주통합" not in w: sido[w] = full; last.setdefault(jamo(w), w)
     close = [last[j] for j in difflib.get_close_matches(jamo(word), last, n=n * 3, cutoff=0.75)]
     # 닮은 정도가 비슷하면 첫 글자가 같은 이름을 앞에('강낭구'에 '청주 상당구'보다 '강동구')
     close.sort(key=lambda w: w[:1] != word.strip()[:1])
     close = list(dict.fromkeys(close))   # '김해시'와 끝말 뗀 '김해'가 같은 곳을 두 번 내지 않게
-    return [m for w in close for m in names if m.split()[-1] == w][:n]
+    out = [m for w in close for m in ([sido[w]] if w in sido else [m for m in names if m.split()[-1] == w])]
+    return list(dict.fromkeys(out))[:n]
 
 def resolve_sgg(query):
     """한 지역(또는 한 시의 여러 구)으로 정해지면 [(코드, 이름)], 서로 다른 곳이 섞이면 AmbiguousRegion."""
@@ -518,6 +524,28 @@ def prefixed_dong(rows, q):
         if any(dong_name(r) == d and _name_hit(rest, name_key(apt_name(r))) for r in rows): return d
     return None
 
+TYPO_CUTOFF = 0.85   # 자모로 풀어 이만큼 닮으면 한두 자모 오타로 본다(레미안·래미안 0.86, 힐스테이드·힐스테이트 0.92)
+
+def typo_hits(q, allnames, counts, n=5):
+    """긴 이름 속 한 글자 오타('힐스테이드' → 힐스테이트청주센트럴): 이름을 q와 같은 길이로 잘라 자모로 견준다.
+    이름 전체와 견주는 difflib은 이름이 길면 닮은 정도가 낮아 「비슷한 이름도 없어요」가 됐다. 3글자 미만은 안 본다."""
+    if len(q) < 3: return []
+    nfd = lambda t: unicodedata.normalize("NFD", t)
+    jq, best = nfd(q), {}
+    for k, name in allnames.items():
+        sc = max((difflib.SequenceMatcher(None, jq, nfd(k[i:i + len(q)])).ratio() for i in range(max(1, len(k) - len(q) + 1))), default=0)
+        if sc >= TYPO_CUTOFF: best[name] = sc
+    return sorted(best, key=lambda x: (-best[x], -counts[x]))[:n]
+
+def typo_names(rows, name):
+    """거래 rows에서 name의 한두 자모 오타로 보이는 단지 이름들(닮은 순). 부분일치로 잡히면 오타가 아니니 부르는 쪽이 먼저 거른다."""
+    if is_generic_name(name): return []
+    counts = collections.Counter(map(apt_name, rows))
+    bare = lambda k: re.sub(r"아파트$", "", k) or k
+    allnames = {}
+    for n in counts: allnames.setdefault(bare(name_key(n)), n)
+    return typo_hits(bare(name_key(name)), allnames, counts)
+
 def match_complex(rows, name):
     """단지명 부분일치(name_key 기준) → 가장 거래 많은 이름부터. '아파트'처럼 이름이 아닌 말이면 빈 목록"""
     if is_generic_name(name): return []
@@ -536,7 +564,11 @@ def match_complex(rows, name):
         bare = lambda k: re.sub(r"아파트$", "", k) or k
         allnames = {}
         for n in counts: allnames.setdefault(bare(keys[n]), n)
-        return [(allnames[k], 0) for k in difflib.get_close_matches(bare(q), allnames, n=5, cutoff=0.4)]
+        typo = typo_hits(bare(q), allnames, counts)
+        if typo: return [(n, 0) for n in typo]
+        # 한 글자만 겹치는 짧은 이름은 닮은 게 아니다('래미안'에 '나래' 0.4): 겹치는 글자가 2개 이상인 것만
+        shared = lambda k: sum(b.size for b in difflib.SequenceMatcher(None, bare(q), k).get_matching_blocks())
+        return [(allnames[k], 0) for k in difflib.get_close_matches(bare(q), allnames, n=5, cutoff=0.4) if shared(k) >= 2]
     return sorted(names, key=lambda x: -x[1])   # 같은 수면 처음 나온 순서(Counter.most_common과 같음)
 
 if __name__ == "__main__":
