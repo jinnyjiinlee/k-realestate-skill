@@ -3443,6 +3443,15 @@ check("R318 report 빈 spec 경로 → 비어 있어요(폴더 . 안내 X)", "sp
 _sit319 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
 check("R319 빌라 답장 환금성 첫 문장 뒤 「팔기」 글머리 반복 X", "본문에 「팔기」 글머리로 또 쓰지 않는다" in _sit319)
 check("R319 억 섞인 금액 되짚기 띄어쓰기(2억 5,000만 원)", "「현금 2억 5,000만 원」" in skill)
+# R320 코드 품질: 말일 계산 common.month_end 하나로(rt·switch), 일시적 2주택 2·3년 규칙 two_home_rule 하나로
+import common as _cm320
+check("R320 month_end 말일(윤년 2월·12월)", _cm320.month_end(2028, 2) == _D(2028, 2, 29) and _cm320.month_end(2026, 12) == _D(2026, 12, 31)
+      and _cm320.month_end(2027, 2) == _D(2027, 2, 28))
+check("R320 pending_months 말일+30일 그대로", _rt173.pending_months(_D(2026, 12, 13)) == ["202612", "202611"] and _rt173.pending_months(_D(2026, 12, 31)) == ["202612"])
+_r320 = _sw309.two_home_rule("양도세 일시적 2주택", _D(2027, 3, 31), True, _sw309.CGT_2Y_FROM, _sw309.CGT_OLD_CONTRACT, _D(2026, 8, 1), "2년이에요", ".")
+check("R320 two_home_rule 경과조치 3년 문구", _r320["rule"] == "3년" and _r320["date"] == "2030-03-31" and "2026-08-03까지 계약" in _r320["why"])
+check("R320 switch plan 함수 분리(요약·안내·가정)", all(hasattr(_sw309, f) for f in ("summary_text", "plan_notes", "assumptions", "check_args")))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

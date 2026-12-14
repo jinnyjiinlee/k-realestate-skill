@@ -1,5 +1,5 @@
 """공통: 키 읽기, 공공데이터 호출(재시도·캐시), 경로."""
-import argparse, difflib, hashlib, http.client, json, math, os, pathlib, re, shlex, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, datetime, difflib, hashlib, http.client, json, math, os, pathlib, re, shlex, sys, time, urllib.error, urllib.parse, urllib.request
 
 SKILL_DIR = pathlib.Path(__file__).resolve().parent.parent
 DATA_DIR = SKILL_DIR / "data"
@@ -326,6 +326,10 @@ class KoParser(argparse.ArgumentParser):
                        f"따옴표로 묶어 주세요(예: {self._quoted_example(words)})")
         else: msg = message
         self.exit(2, msg + (f"\n예: {self.example}" if self.example else "") + "\n")
+
+def month_end(y, m):
+    """(2028, 2) → 2028-02-29: 그달 말일."""
+    return datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1)
 
 def eok(man):
     """만원 → '15억 3,800만'. 리포트·analyze 안내 문장 공통. 음수는 앞에 '-'만 붙여요(divmod 음수 버그 방지)."""

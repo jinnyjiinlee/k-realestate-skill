@@ -1,7 +1,7 @@
 """실거래 데이터: 지역 찾기, 아파트 매매·전월세 N개월 수집, 단지 이름 매칭.
 usage: python3 rt.py "분당구" "파크뷰" [개월수=36]"""
 import collections, json, sys, datetime, difflib, functools, re, statistics, unicodedata
-from common import call_json, DATA_DIR, usage, josa
+from common import call_json, DATA_DIR, usage, josa, month_end
 
 BASE = "https://apis.data.go.kr/1613000"
 EP = {"trade": f"{BASE}/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev",
@@ -210,8 +210,7 @@ def pending_months(today=None):
     d = today or datetime.date.today()
     out, y, m = [], d.year, d.month
     while True:
-        last = (datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1))
-        if last + datetime.timedelta(days=REPORT_DAYS) < d: return out
+        if month_end(y, m) + datetime.timedelta(days=REPORT_DAYS) < d: return out
         out.append(f"{y}{m:02d}")
         y, m = prev_month(y, m)
 
