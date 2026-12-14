@@ -3776,5 +3776,11 @@ check("R349 따옴표 없이 띄어 씀·이름 끝 숫자", _rg(["창원", "의
 _r = _run("analyze.py", "송파구", "--months", "abc")
 check("R349 지역만 넣으면 여전히 빠진 칸 안내", _r.returncode != 0 and "Traceback" not in _r.stderr)
 
+# R350 대화 품질: 「포기할까」 첫 문장 앞 공감 한 줄 X·경매 권리분석 「직접 챙겨야」 X
+_sit350 = (_root / "rules" / "situations.md").read_text(encoding="utf-8")
+check("R350 포기할까 공감 한 줄 X", "공감 한 줄도 두지 않는다" in _sit350.split("## 매수 시점")[1].split("\n## ")[0])
+check("R350 경매 혼자 하라는 말 X", "직접 챙겨야 해요" in _sit350.split("**경매**")[1].split("\n- **")[0])
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
+
