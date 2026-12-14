@@ -1619,7 +1619,7 @@ check("R100 설치되는 파일은 `README.md`를 열라고 하지 않음(스킬
 _inst100 = _qs100.split("### 직접 설치하기")[0]
 check("R100 Claude 설치 순서: 받기 실패면 안 지움·링크면 묻기·ZIP·키 다시 적지 않기", "if [ -d k-realestate-skill/.git ]" in _inst100
       and "fi && mkdir -p ~/.claude/skills && rm -rf" in _inst100 and "->" in _inst100 and "main.zip" in _inst100 and "다시 적지 않아요" in _inst100)
-check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 2 and _rm100.count("cd ~\ngit -C k-realestate-skill pull") == 1 and "cd ~ && git -C k-realestate-skill pull && rm -rf" in _rm100)
+check("R100 업데이트·설치 clone은 홈 폴더", _rm100.count("cd ~\ngit clone") == 1 and _rm100.count('git clone https://github.com/jinnyjiinlee/k-realestate-skill.git "$HOME\\k-realestate-skill"') == 1 and _rm100.count('git -C "$HOME\\k-realestate-skill" pull') == 1 and "cd ~ && git -C k-realestate-skill pull && rm -rf" in _rm100)
 
 # R102 에러·예외: 뜻으로 헷갈린 옵션(--budget·--region) 안내가 「빠졌어요」보다 먼저, 위치 인자 옵션화, 조사, watch check·add 1개, 부양가족 상한
 with _tf.TemporaryDirectory() as _h102:
@@ -2037,7 +2037,7 @@ _rd136 = (_repo / "README.md").read_text(encoding="utf-8")
 _su136 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 _diff136 = "diff -rq -x __pycache__ -x .DS_Store ~/k-realestate-skill/k-realestate ~/.claude/skills/k-realestate"
 check("R136 README·setup 고친 흔적 확인 명령", _diff136 in _rd136 and _diff136 in _su136 and "status --porcelain" in _rd136 + _su136)
-check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 4번(키 확인)부터" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
+check("R136 README 거절·pull 실패·승인 대기 안내", "받지 않고 「새 버전으로 바꾸지 않았어요」라고 전한 뒤 4번(키 확인)부터" in _rd136 and "오류 첫 줄" in _rd136 and "이 API도 활용신청하셨나요?" in _rd136)
 check("R136 smoke 시간 표기(1초 X)", "키 없이 1초" not in _rd136 and "키 없이 1~2분" in _rd136)
 check("R136 README 슬래시 호출·데스크톱 FAQ·지우기 로그", "`/k-realestate`" in _rd136 and "**Claude 데스크톱 앱이나 웹(claude.ai)에서도 되나요?**" in _rd136 and "`~/k-realestate-watch.log`도 지워요" in _rd136)
 # R137 용어·원칙 콘텐츠
@@ -2437,7 +2437,7 @@ check("R171 예시 spec 날짜 = 규칙 기준일", _spec123["rules_as_of"] == _
 _rd172 = (_root.parent / "README.md").read_text(encoding="utf-8")
 _su172 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
 check("R172 견줄 원본 없어도 묻기", "견줄 원본이 없을 때도" in _rd172 and "견줄 원본이 없을 때도" in _su172 and "`ls -l`에" not in _rd172 + _su172)
-check("R172 윈도우 git 없음 ZIP 명령", "Expand-Archive k-realestate-skill.zip" in _rd172 and "Expand-Archive" in _su172 and "Rename-Item k-realestate-skill-main k-realestate-skill" in _rd172)
+check("R172 윈도우 git 없음 ZIP 명령", 'Expand-Archive "$HOME\\k-realestate-skill.zip"' in _rd172 and "Expand-Archive" in _su172 and 'Rename-Item "$HOME\\k-realestate-skill-main" k-realestate-skill' in _rd172)
 check("R172 ZIP 받기는 실패 감지(-f)·남은 -main 폴더 지우고 풀기", _rd172.count("curl -fL -o k-realestate-skill.zip") == 2 and "curl -L -o" not in _rd172 + _su172
       and "rm -rf k-realestate-skill-main && unzip" in _su172)
 check("R172 PowerShell 실패 뒤 멈춤", "한 줄씩 쳐서 오류가 나면 거기서 멈추고" in _rd172 and "`pull` 줄에서 오류가 나면" in _rd172 and "`pull`에서 오류가 나면 멈춘다" in _su172)
@@ -3954,7 +3954,7 @@ _par364 = {c for c in _sgg364 if c[4] == "0" and any(o != c and o[:4] == c[:4] a
 check("R364 README 시·군·구 수 = sgg.json(구 있는 시는 구로)", f"시·군·구 {len(_sgg364) - len(_par364)}곳" in _rd364)
 import watch as _w364
 check("R364 빈 감시 목록 안내는 예시 명령 그대로", _w364.EMPTY_MSG.endswith("예: python3 watch.py add 마포구 마포래미안푸르지오 84") and "<전용㎡> 로" not in _w364.EMPTY_MSG + _w364.REMOVE_EMPTY_MSG)
-check("R364 빠른 시작 여는 법·직접 할 일", "Claude Code를 열고(터미널에서 `claude`를 쳐요)" in _rd364 and "직접 해야 하는 건 인증키 받기뿐이에요" in _rd364)
+check("R364 빠른 시작 여는 법·직접 할 일", "`claude`를 쳐서 Claude Code를 연 뒤" in _rd364 and "직접 해야 하는 건 인증키 받기뿐이에요" in _rd364)
 # R365 용어·원칙: 하자담보책임 용어(6개월·제582조)·타임라인 연결, 공동명의 비거주 2027년분 12억
 _g365 = (_root / "rules" / "glossary.md").read_text(encoding="utf-8")
 _ct365 = (_root / "rules" / "contract_timeline.md").read_text(encoding="utf-8")
@@ -4051,7 +4051,7 @@ _doc376 = [b for b in _re.split(r"^```[a-z]*$", _rd376, flags=_re.M)[1::2] if "�
 check("R376 doctor 성공 예시에 JSON 안 섞임", len(_doc376) == 1 and "{" not in _doc376[0])
 _up376 = _rd376.split("### 업데이트")[1].split("### 지우기")[0]
 check("R376 윈도우 ZIP 업데이트 블록", "Invoke-WebRequest" in _up376 and "Remove-Item -Recurse -Force \"$HOME\\.claude\\skills\\k-realestate\"" in _up376)
-check("R376 rm -rf 설명에 ZIP 원본·윈도우 PATH·diff 없을 때", "ZIP으로 받을 때 홈 폴더에 받아 둔 옛 원본" in _rd376 and "PowerShell을 닫았다 다시 열어" in _rd376
+check("R376 rm -rf 설명에 ZIP 원본·윈도우 PATH·diff 없을 때", "ZIP으로 받을 때(git이 없거나 예전에 ZIP으로 받아 둔 경우) 홈 폴더에 받아 둔 옛 원본" in _rd376 and "PowerShell을 닫았다 다시 열어" in _rd376
       and "`diff`·`ls -ld`를 못 쓸 때도" in _rd376 and "`diff`·`ls -ld`를 못 쓸 때도" in (_root / "rules" / "setup.md").read_text(encoding="utf-8"))
 
 # R377 용어·원칙: 다운계약 용어(70개, 제28조 10%)·자금조달 토허 증빙(2026-02-10)·원칙 표 전세가율 기준선 glossary와 맞춤
@@ -4183,5 +4183,16 @@ _css387 = (pathlib.Path(__file__).resolve().parent.parent / "k-realestate" / "te
 check("R387 본문 text-wrap:pretty", "overflow-wrap:anywhere;text-wrap:pretty" in _css387.split("body{", 1)[1].split("}", 1)[0])
 check("R387 거래량 칸 「6개월 N건」 한 덩어리", '<span class="nw">그 전 6개월 5건</span>' in _vs363 and "5건보다" not in _vs363)
 
+# R388 README·설치: PowerShell 명령은 $HOME 전체 경로(Claude Code는 명령마다 처음 폴더로 돌아감), 윈도우 파이썬은 64-bit 설치본(맨 위 install manager는 PATH 체크칸 없음),
+# 파이썬 설치 뒤 새 대화에서 설치 요청 다시, 윈도우 curl.exe, 「아니」면 안 바꿨다고 알림
+_rd388 = (_root.parent / "README.md").read_text(encoding="utf-8"); _su388 = (_root / "rules" / "setup.md").read_text(encoding="utf-8")
+_ps388 = "\n".join(b.split("```")[0] for b in _rd388.split("```powershell")[1:])
+check("R388 PowerShell 블록은 cd ~ 없이 $HOME 전체 경로", _ps388.count("```") == 0 and "cd ~" not in _ps388 and "Set-Location ~" not in _ps388
+      and all(l.count("$HOME") >= 1 for l in _ps388.splitlines() if l.strip() and not l.startswith("Rename-Item k"))
+      and "cd ~;" not in _su388 and 'Copy-Item -Recurse "$HOME\\k-realestate-skill\\k-realestate"' in _su388)
+check("R388 윈도우 파이썬 64-bit 설치본·install manager 아님", _rd388.count("https://www.python.org/downloads/windows/") == 2 and _rd388.count("「Windows installer (64-bit)」") == 2
+      and _rd388.count("「Python install manager」") == 2)
+check("R388 파이썬 설치 뒤 설치 요청 다시·curl.exe·안 바꿨다고 알림", "「이거 설치해 줘」를 한 번 더 보내야" in _rd388 and "`curl.exe -fsSL …`" in _rd388
+      and "「새 버전으로 바꾸지 않았어요」" in _rd388)
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
