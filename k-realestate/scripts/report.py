@@ -1,7 +1,7 @@
 """결정 리포트 HTML 한 장. Claude가 쓴 판단(spec JSON) + 숫자(analyze/budget 결과)를 합쳐 렌더.
 usage: python3 report.py spec.json out.html"""
 import json, sys, html, pathlib, re
-from common import usage, eok, write_atomic   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
+from common import usage, eok, write_atomic, basis_span   # eok: 만원 → '15억 3,800만'(analyze peak_note와 같은 표기)
 
 E = html.escape
 
@@ -37,14 +37,6 @@ def line_paths(ps, X, Y):
     for (i0, v0), (i1, v1) in zip(ps, ps[1:]):
         (solid if i1 - i0 == 1 else dashed).append(f"M{X(i0):.1f},{Y(v0):.1f}L{X(i1):.1f},{Y(v1):.1f}")
     return "".join(solid), "".join(dashed), "".join(f"M{X(i):.1f},{Y(v):.1f}h0" for i, v in ps)
-
-def basis_span(dates):
-    """시세 근거 거래 달들 → 표에 들어갈 짧은 기간 '2026.05~06'(해가 다르면 '2025.12~2026.01'). 없으면 ''.
-    마지막 달만 쓰면 그달 거래 하나가 시세인 것처럼 읽혀서, 카드 「마지막 시세」와 같은 기간을 보여요."""
-    d = sorted(str(x) for x in (dates or ()) if x)
-    if not d: return ""
-    if d[0] == d[-1]: return d[0]
-    return f"{d[0]}~{d[-1][5:]}" if d[0][:4] == d[-1][:4] else f"{d[0]}~{d[-1]}"
 
 def price_cell(a):
     """비교표 시세 칸. 몇 달째 거래가 끊겼으면 그 시세가 언제 것인지 같이 보여요."""
@@ -359,6 +351,34 @@ def switch_block(s):
     return (f'<section class="switch"><h2>갈아타기 기한</h2><p class="lead">{note_lines(s.get("summary", ""))}</p>'
             f'{nums}{table}{f"<ul class=bnotes>{li}</ul>" if li else ""}</section>')
 
+def watch_row(w):
+    """감시 단지 한 줄(watch.py summary --json의 items 하나). 못 본 단지는 이유를 한 칸으로."""
+    head = f'<td>{tail_nw(E(w["label"]), 1)}'   # 「84㎡」만 혼자 다음 줄로 떨어지지 않게
+    if w.get("error") or w.get("no_broker"):
+        why = w.get("error") or "지난 24개월 중개거래가 없어요" + (f' (직거래 {w["direct_24m"]}건만 있음)' if w.get("direct_24m") else "")
+        return f'<tr class="miss">{head}</td><td colspan="3">{E(why)}</td></tr>'
+    n = w.get("price_n") or 0
+    when = f'{E(w.get("price_basis") or "")} <span class="nw">거래 {n}건' + (" 중위" if n > 1 else "") + "</span>"
+    gap = w.get("from_peak_pct")
+    gap_text = "최고가 수준" if gap is not None and gap > -0.5 else sgn(gap)
+    j = w.get("jeonse") or {}
+    t = (j.get("trend") or {}).get("change_pct")
+    jt = sgn(j.get("ratio_pct"), "%").lstrip("+") if j.get("ratio_pct") is not None else "-"
+    jsub = " · ".join(([f'새 전세 {"그대로" if abs(t) < 0.5 else sgn(t)}'] if t is not None else []) + (["갱신 섞임"] if j.get("mixed_renewals") else []))
+    return (f'{head}<small>마지막 거래 {E(w.get("last_date", "-"))} · 24개월 {w.get("trades_24m", 0)}건</small></td>'
+            f'<td><b class="nw">{eok(w.get("price"))}</b><small>{when.strip()}</small></td>'
+            f'<td><b class="nw">{E(gap_text)}</b><small class="nw">최고 {eok(w.get("peak"))}</small></td>'
+            f'<td><b>{E(jt)}</b>{f"<small>{E(jsub)}</small>" if jsub else ""}</td></tr>')
+
+def watch_block(w):
+    """watch.py summary --json 결과를 「감시 중인 단지」 표로. 숫자는 스크립트 그대로(금액 만원 → 억 표기만)."""
+    if not w or not w.get("items"): return ""
+    rows = "".join(watch_row(x) for x in w["items"])
+    note = f'<p class="wnote">{E(w["note"])}</p>' if w.get("note") else ""
+    when = f'<small>{E(date_dot(w["date"]))} 기준 · 지난 24개월 중개거래</small>' if w.get("date") else ""
+    return (f'<section class="watch"><h2>감시 중인 단지{when}</h2><table class="wt"><thead><tr><th>단지</th><th>최근 시세</th>'
+            f'<th>최고가 대비</th><th>전세가율</th></tr></thead><tbody>{rows}</tbody></table>{note}</section>')
+
 def tail_nw(text, n=2):
     """긴 설명 줄은 마지막 낱말 n개만 붙여 두고 앞에서는 줄을 바꿀 수 있게(「한국은행 주담대 평균금리 2026.10」이
     통째로 안 끊기면 390폭 휴대폰에서 옆 칸 경계를 넘어요)."""
@@ -395,6 +415,7 @@ def render(spec):
 <p class="eyebrow">K-부동산 매매 리포트 · {E(date_dot(spec["date"]))}</p><h1>{E(spec["title"])}</h1>
 <section class="rec">{'<p class="eyebrow">결론</p>' if rec.get("pick") or reasons else ""}{f'<p class="pick">{E(rec["pick"])}</p>' if rec.get("pick") else ""}{f"<ol>{reasons}</ol>" if reasons else ""}{compare(spec["candidates"])}</section>
 {budget_block(spec.get("budget"), any((c["analysis"].get("area_m2") or 0) > 85 for c in spec["candidates"]))}{switch_block(spec.get("switch"))}{cands}
+{watch_block(spec.get("watch"))}
 {f'<section><h2>근처 청약</h2><ul class="plain">{subs}</ul></section>' if subs else ""}
 {f'<section><h2>계약 전에 할 일</h2><ol class="todo">{todo}</ol></section>' if todo else ""}
 <footer>{source_line(spec, bool(subs))}<br>
@@ -431,7 +452,7 @@ def _recommendation_problem(spec):
     return None
 
 def _extras_problem(spec):
-    """budget·switch·subscription 칸(없어도 되는 칸)"""
+    """budget·switch·watch·subscription 칸(없어도 되는 칸)"""
     b = spec.get("budget")
     if b is not None and not isinstance(b, dict):
         return "spec의 budget은 budget.py 결과 묶음({ ... }) 그대로여야 해요(예산 칸이 필요 없으면 빼도 돼요)"
@@ -441,6 +462,10 @@ def _extras_problem(spec):
     if sw is not None and not (isinstance(sw, dict) and isinstance(sw.get("deadlines"), list) and _is_text(sw.get("summary"))
                                and all(isinstance(d, dict) and all(_is_text(d.get(f)) for f in ("name", "date", "rule")) for d in sw["deadlines"])):
         return "spec의 switch는 switch.py 결과 묶음({ ... }) 그대로여야 해요(갈아타기 기한 칸이 필요 없으면 빼도 돼요)"
+    w = spec.get("watch")
+    if w is not None and not (isinstance(w, dict) and isinstance(w.get("items"), list)
+                              and all(isinstance(x, dict) and _is_text(x.get("label")) for x in w["items"])):
+        return "spec의 watch는 watch.py summary --json 결과 묶음({ ... }) 그대로여야 해요(감시 단지 칸이 필요 없으면 빼도 돼요)"
     subs = spec.get("subscription")
     if subs is None: spec["subscription"] = []
     elif not isinstance(subs, list) or not all(isinstance(s, dict) and _is_text(s.get("name")) for s in subs):

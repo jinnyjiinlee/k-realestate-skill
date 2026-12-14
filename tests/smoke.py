@@ -3586,6 +3586,35 @@ _src332 = {f: (_scripts / f).read_text(encoding="utf-8") for f in ("watch.py", "
 check("R332 저장 세 곳이 write_atomic 하나로", all("write_atomic(" in t for t in _src332.values())
       and ".write_text(" not in _src332["watch.py"] and "write_text(page" not in _src332["report.py"])
 
+# R333 새 기능: watch summary --json(같은 숫자를 칸으로) → 결정 리포트 spec "watch" = 「감시 중인 단지」 표
+_d333 = _wt.summary_data(_it45, _rows45, {"jeonse_median": 52000, "n": 4, "ratio_pct": 56.5, "basis_note": "x",
+                                         "trend": {"from_months": "2026.01~2026.03", "from": 50000, "to_months": "2026.10~2026.12", "to": 52000, "change_pct": 4.0}}, 2)
+check("R333 summary_data = summary_line 숫자", _d333["price"] == 93000 and _d333["peak"] == 100000 and _d333["from_peak_pct"] == -7.0
+      and _d333["last_date"] == "2026.06.09" and _d333["last_prices"] == [94000] and _d333["trades_24m"] == 6 and _d333["direct_24m"] == 1
+      and _d333["price_basis"] == "2026.04~06" and _d333["line"].startswith("2. 마포구 래미안 84㎡") and "9.30억" in _d333["line"]
+      and _d333["jeonse"]["mixed_renewals"] and _d333["jeonse"]["trend"]["change_pct"] == 4.0)
+_n333 = _wt.summary_data(_it45, [_mk45("202606", 1, 9000, "직거래")], None, 1)
+check("R333 중개거래 없으면 no_broker·직거래 수", _n333.get("no_broker") and _n333["direct_24m"] == 1 and "price" not in _n333)
+check("R333 basis_span 해 넘김", _wt.basis_span(["2025.12", "2026.01"]) == "2025.12~2026.01" and _wt.basis_span(["2026.05"]) == "2026.05")
+import copy as _cp333
+_s333 = _cp333.deepcopy(_spec)
+_s333["watch"] = {"date": "2026-12-14", "note": "시세는 중개거래만", "items": [_d333, _n333, {"num": 3, "label": "강남구 없는단지 84㎡", "error": "단지를 찾지 못했어요"}]}
+_h333 = render(_s333)
+check("R333 리포트 감시 단지 표", "<h2>감시 중인 단지" in _h333 and "9억 3,000만" in _h333 and "-7.0%" in _h333 and "56.5%" in _h333
+      and "새 전세 +4.0% · 갱신 섞임" in _h333 and "직거래 1건만 있음" in _h333 and "단지를 찾지 못했어요" in _h333
+      and "2026.12.14 기준" in _h333 and "None" not in _h333 and "시세는 중개거래만" in _h333)
+check("R333 watch 없거나 비면 칸 없음", "감시 중인 단지" not in _html and "감시 중인 단지" not in render({**_spec, "watch": {"items": []}}))
+for _bad333 in ("래미안", [{"label": "a"}], {"items": [{"price": 1}]}, {"error": "감시 중인 단지가 없어요"}):
+    _sb333 = _cp333.deepcopy(_spec); _sb333["watch"] = _bad333
+    check(f"R333 모양 틀린 watch 안내({str(_bad333)[:10]})", "summary --json" in (_rp321.written_problem(_sb333) or ""))
+with _tf.TemporaryDirectory() as _h:
+    _r = _run("watch.py", "summary", "--json", home=_h); check("R333 summary --json 옵션 받음(빈 목록 안내)", "감시 중인 단지가 없어요" in _r.stderr and "옵션이 없어요" not in _r.stderr)
+    _r = _run("watch.py", "add", "마포구", "래미안", "84", "--json", home=_h); check("R333 --json은 summary에만", "옵션이 없어요" in _r.stderr)
+    _r = _run("watch.py", "--help", home=_h); check("R333 사용법에 --json", "summary [번호|단지명] [--json]" in _r.stdout)
+check("R333 문서에 summary --json·spec watch", all("summary --json" in t for t in (
+    (_repo / "README.md").read_text(encoding="utf-8"), (_root / "SKILL.md").read_text(encoding="utf-8"), (_root / "rules" / "situations.md").read_text(encoding="utf-8")))
+    and "감시 중인 단지" in (_repo / "README.md").read_text(encoding="utf-8"))
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)
 

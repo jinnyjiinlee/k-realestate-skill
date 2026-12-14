@@ -10,8 +10,8 @@ usage: python3 watch.py            → 새 소식만 출력(없으면 '새 거�
 단지 이름은 analyze.py와 같은 규칙으로 고른다(흔한 이름 '현대'가 '현대백조'까지 섞이지 않게, 같은 이름 다른 동 분리).
 추가할 때 지역·단지 이름을 바로 확인하고 지난 거래를 기준으로 저장한다(오타면 등록하지 않음).
 인증키가 없거나 접속이 안 되면 일단 등록하고, 처음 확인할 때 기준만 저장하고 알림을 보내지 않는다."""
-import collections, difflib, json, re, sys, pathlib
-from common import usage, split_lumped, write_atomic, josa, ro, apt_word
+import collections, datetime, difflib, json, re, sys, pathlib
+from common import usage, split_lumped, write_atomic, josa, ro, apt_word, basis_span
 from rt import (suggest_names, several_names, several_names_msg, load_sgg, busy_complexes, months_back, collect, match_complex, is_generic_name, locate_complex, resolve_sgg, province_name, AmbiguousRegion, apt_name, dong_name, is_direct,
                 sale_rows, broker_rows, deal_price, deal_order, deal_date, area_type, is_unusual, peak_deal, SAME_SIZE_M2, find_sgg, find_sgg_addr)
 from analyze import (sibling_gu_hit, recent_price, narrow, parse_area, pyeong_big_hint, pyeong_small_hint, pick_area, med_price, jeonse_block, complex_seqs,
@@ -348,6 +348,34 @@ def summary_line(item, mine, jeonse=None, num=None):
             f' · 24개월 {len(brk)}건' + (f'(직거래 {len(mine) - len(brk)}건 따로)' if len(mine) > len(brk) else "")
             + jeonse_text(jeonse))
 
+def summary_data(item, mine, jeonse=None, num=None):
+    """summary --json 한 단지: summary_line과 같은 숫자를 칸으로(금액은 만원). 결정 리포트 spec "watch"에 통째로 넣는다.
+    line = 같은 단지의 summary 한 줄(말로 전할 때 그대로 읽는다)."""
+    d = {"num": num, "label": label(item), "line": summary_line(item, mine, jeonse, num)}
+    t = area_type(mine[0]) if mine and mine[0].get("excluUseAr") else None
+    if t is not None and t != int(item["size"]): d["trade_size"] = t
+    brk = brokered(mine)
+    if not brk:
+        d.update(no_broker=True, direct_24m=len(mine)); return d
+    ref, used = summary_ref(brk)
+    top, lone, wait = peak_deal(brk)
+    peak = deal_price(top)
+    last = [r for r in brk if deal_order(r) == deal_order(brk[-1])][:3]
+    d.update(price=ref, price_n=len(used), price_recent=used[0]["ym"] in months_back(6),
+             price_basis=basis_span(deal_date(r)[:7] for r in used),
+             peak=peak, peak_date=deal_date(top), from_peak_pct=round((ref / peak - 1) * 100, 1),
+             last_date=deal_date(brk[-1]), last_prices=[deal_price(r) for r in last],
+             trades_24m=len(brk), direct_24m=len(mine) - len(brk))
+    if lone or wait: d["peak_skipped"] = len(lone) + len(wait)
+    if jeonse:
+        j = {"median": jeonse.get("jeonse_median"), "ratio_pct": jeonse.get("ratio_pct"), "n": jeonse.get("n")}
+        if jeonse.get("basis_note"): j["mixed_renewals"] = True
+        tr = jeonse.get("trend")
+        if tr and tr.get("change_pct") is not None:
+            j["trend"] = {k: tr[k] for k in ("from_months", "from", "to_months", "to", "change_pct")}
+        d["jeonse"] = j
+    return d
+
 def check(item, seen, mine=None):
     """→ (알림 문장들, 이번에 본 거래 키들). 이름을 못 찾으면 ValueError. mine을 주면 다시 받지 않는다."""
     if mine is None: mine = complex_deals(item)
@@ -367,7 +395,7 @@ def check(item, seen, mine=None):
 REMOVE_USAGE = "watch.py remove [지역] <단지명> [전용㎡] [--dong 동]  또는  remove <list 번호>"
 USAGE = ("사용법: python3 watch.py                       → 새 신고가·급매·특이·직거래 확인\n"
          "        python3 watch.py add <지역> <단지명> <전용㎡> [--dong 동]  예: python3 watch.py add 마포구 마포래미안푸르지오 84\n"
-         "        python3 watch.py summary [번호|단지명]  → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄(번호·이름을 주면 그 단지만)\n"
+         "        python3 watch.py summary [번호|단지명] [--json]  → 단지마다 지금 시세·최고가 대비·마지막 거래·전세가율·새 전세 흐름 한 줄(번호·이름을 주면 그 단지만, --json은 결정 리포트 spec \"watch\"용)\n"
          "        python3 watch.py list                  → 감시 중인 단지를 번호와 함께 보기\n"
          "        python3 " + REMOVE_USAGE + " → 감시 그만하기(전용㎡ 없으면 그 단지 평형 전부, 같은 이름이 여러 곳이면 지역이나 --dong)")
 CMDS = ("add", "list", "remove", "summary")
@@ -391,21 +419,34 @@ def summary_pick(args, items):
             raise SystemExit(f"{what}. 번호나 이름으로 골라 주세요(예: summary 1). 지금 목록:\n" + numbered(items))
     return [(items.index(x) + 1, x) for x in picked]
 
-def cmd_summary(items, args=()):
+SUMMARY_NOTE = ("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. "
+                "새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
+
+def cmd_summary(items, args=(), as_json=False):
     """단지마다 한 줄 요약(args로 list 번호·단지 이름을 주면 그 단지만). 기준(watch_state)은 건드리지 않는다:
-    요약을 봐도 다음 알림이 사라지지 않게. → 종료코드"""
+    요약을 봐도 다음 알림이 사라지지 않게. as_json이면 단지마다 summary_data를 묶어 JSON 하나로. → 종료코드"""
     if not items: raise SystemExit(EMPTY_MSG)
     chosen = summary_pick(args, items)
+    out, code_ = [], 0
     for i, (n, it) in enumerate(chosen):
         try:
             code, rows, *_ = complex_pick(it)
             mine = same_size(rows, it["size"])
             ref = summary_ref(brokered(mine))[0] if mine else None
-            print(summary_line(it, mine, jeonse_of(code, rows, mine, ref), n))
-        except (AmbiguousRegion, ValueError) as e: print(f'{n}. [확인 필요] {it["apt"]}: {e}')
-        except SystemExit as e: print(stopped_line([x for _, x in chosen], i, e)); return 1
-    print("시세는 중개거래만, 최근 1~2달 거래는 아직 신고 전이라 빠져 있을 수 있어요. 전세가율 = 최근 6개월 전세 중위(새 계약이 2건 이상이면 5% 상한 갱신 계약은 뺌) ÷ 최근 시세. 새 전세 흐름 = 1년 중 앞 3달과 최근 3달 새 계약 중위(두 구간 모두 2건 이상일 때만)")
-    return 0
+            jeonse = jeonse_of(code, rows, mine, ref)
+            if as_json: out.append(summary_data(it, mine, jeonse, n))
+            else: print(summary_line(it, mine, jeonse, n))
+        except (AmbiguousRegion, ValueError) as e:
+            if as_json: out.append({"num": n, "label": label(it), "error": str(e)})
+            else: print(f'{n}. [확인 필요] {it["apt"]}: {e}')
+        except SystemExit as e:
+            line = stopped_line([x for _, x in chosen], i, e)
+            if not as_json: print(line); return 1
+            out.append({"num": n, "label": label(it), "error": line}); code_ = 1; break
+    if as_json:
+        print(json.dumps({"date": datetime.date.today().isoformat(), "items": out, "note": SUMMARY_NOTE}, ensure_ascii=False, indent=1))
+    else: print(SUMMARY_NOTE)
+    return code_
 
 def cmd_remove(items, args, dong=None, area=None):
     """remove [지역] <단지명> [전용㎡] [--area 지역] [--dong 동]. add처럼 지역을 앞에 넣어도 받는다."""
@@ -532,6 +573,7 @@ def cmd_check(items):
 # add는 지역이 첫 칸이라 --area를 받지 않는다(넣으면 「--옵션이 없어요」)
 OPT_HINT = {"--dong": ("동", "공덕동"), "--area": ("지역", "마포구")}
 CMD_OPTS = {"add": ("--dong",), "remove": ("--dong", "--area")}
+FLAGS = {"summary": ("--json",)}   # 값 없는 옵션
 
 def take_opts(argv, names):
     """argv에서 names 옵션과 값을 떼어 낸다 → ({옵션: 값}, 남은 argv). 값이 빠졌으면 예를 들어 한 줄로 멈춘다."""
@@ -558,12 +600,14 @@ def main(argv):
         raise SystemExit((f"모르는 명령이에요: {cmd}. 혹시 {near[0]}인가요?\n" if near else f"모르는 명령이에요: {cmd}\n") + USAGE)
     opts, argv = take_opts(argv, CMD_OPTS.get(cmd, ()))
     dong = opts.get("--dong")
+    flags = {a for a in argv if a in FLAGS.get(cmd, ())}
+    argv = [a for a in argv if a not in flags]
     bad = [a for a in argv if a.startswith("--")]
     if bad: raise SystemExit(f"watch.py에는 --옵션이 없어요: {' '.join(bad)}\n" + USAGE)
     items = load_items()
     if cmd == "list":
         print(numbered(items) + "\n빼려면 python3 watch.py remove <번호>" if items else EMPTY_MSG); return 0
-    if cmd == "summary": return cmd_summary(items, argv[1:])
+    if cmd == "summary": return cmd_summary(items, argv[1:], "--json" in flags)
     if cmd == "remove": return cmd_remove(items, argv[1:], dong, opts.get("--area"))
     if cmd == "add": return cmd_add(items, argv[1:], dong)
     return cmd_check(items)

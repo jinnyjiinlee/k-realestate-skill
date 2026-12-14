@@ -373,3 +373,11 @@ def ro(word):
     """'으로'/'로' 고르기: 받침이 있으면 '으로'('래미안'+'으로'), 없거나 ㄹ 받침이면 '로'('센트레빌'+'로', '7'+'로')."""
     c = _last_sound(word)
     return "로" if not ("가" <= c <= "힣") or (ord(c) - 0xAC00) % 28 in (0, 8) else "으로"
+
+def basis_span(dates):
+    """시세 근거 거래 달들 → 표에 들어갈 짧은 기간 '2026.05~06'(해가 다르면 '2025.12~2026.01'). 없으면 ''.
+    report 비교표(마지막 달만 쓰면 그달 거래 하나가 시세인 것처럼 읽혀서)와 watch summary --json이 같이 써요."""
+    d = sorted(str(x) for x in (dates or ()) if x)
+    if not d: return ""
+    if d[0] == d[-1]: return d[0]
+    return f"{d[0]}~{d[-1][5:]}" if d[0][:4] == d[-1][:4] else f"{d[0]}~{d[-1]}"
