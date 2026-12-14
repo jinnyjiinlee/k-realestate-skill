@@ -218,7 +218,7 @@ def cand_notes(a, p, stale):
     """숫자칸 아래 안내 줄들(거래 적음·토지임대·최고가·저층·직거래만·평형·짧은 조회) → HTML."""
     # 중개거래가 몇 달째 끊겼으면 그래프 밑 「N개월째 중개거래가 없어요」가 더 정확한 경고라 「3건 미만」은 겹쳐 띄우지 않아요
     lines = ["최근 6개월 거래가 3건 미만이라 시세가 흔들릴 수 있어요"] if p.get("thin") and not stale and not p.get("no_broker_note") else []
-    lines += [a.get("land_lease"), p.get("peak_note"), p.get("low_floor_note"), p.get("no_broker_note")]
+    lines += [a.get("land_lease"), p.get("yoy_note"), p.get("peak_note"), p.get("low_floor_note"), p.get("no_broker_note")]
     if a.get("area_note"):   # 「areas를 보고」는 대화용 키 이름이라 리포트에선 뺀다
         lines.append(a["area_note"].replace(" 다른 평형은 areas를 보고 다시 골라 주세요", ""))
     if a.get("months_note") and p.get("yoy_pct") is None:   # 명령어 안내(--months) 대신 읽는 사람 말로

@@ -4265,5 +4265,18 @@ check("R467 area_notes --months 짧으면 기간·늘리기 안내", _n467.start
 check("R467 budget 시군구 코드 자릿수 안내·법정동코드 10자리", budget.resolve_region("1144010100")[0] == "11440"
       and "5자리 숫자예요" in _msg258(budget.resolve_region, "11") and "5자리" not in _msg258(budget.resolve_region, "99999"))
 
+# R469 스크립트 정확성: 최근 6개월 거래가 없어 옛 거래로 시세를 잡으면 1년 전 창도 그 거래 달 기준(반포자이 194㎡: 4~8개월 차이를 1년 전으로 -2.1%, 바로 잡으면 +1.2%)
+_ms469 = _rt.months_back(36)
+def _d469(i, amt):
+    return {"dealYear": int(_ms469[i][:4]), "dealMonth": int(_ms469[i][4:]), "dealDay": 10, "dealAmount": f"{amt:,}", "ym": _ms469[i], "floor": 5, "dealingGbn": "중개거래", "excluUseAr": "194"}
+_pb469 = _an.price_block([_d469(6, 100000), _d469(7, 100000), _d469(8, 100000), _d469(12, 120000), _d469(17, 90000), _d469(18, 90000)], _ms469)
+check("R469 옛 시세면 1년 전도 그 거래 달 기준", _pb469["year_ago_median"] == 90000 and _pb469["yoy_pct"] == 11.1
+      and _rt.ym_label(_ms469[6]) + " 거래" in _pb469.get("yoy_note", ""))
+_pb469b = _an.price_block([_d469(0, 100000), _d469(12, 90000)], _ms469)
+check("R469 최근 시세면 yoy_note 없음·오늘 기준 그대로", _pb469b["year_ago_median"] == 90000 and "yoy_note" not in _pb469b)
+check("R469 옛 시세가 너무 오래돼 1년 전 창이 모자라면 비움", _an.price_block([_d469(25, 100000), _d469(30, 90000)], _ms469)["yoy_pct"] is None)
+_s469 = _cp.deepcopy(_spec); _s469["candidates"][0]["analysis"]["price"]["yoy_note"] = _pb469["yoy_note"]
+check("R469 리포트·SKILL에 yoy_note", _pb469["yoy_note"] in render(_s469) and "`yoy_note`" in skill)
+
 print(f"smoke: {len(fails)}건 실패" + (" → " + ", ".join(fails) if fails else ""))
 sys.exit(1 if fails else 0)

@@ -82,8 +82,8 @@ description: 아파트를 사려는 사람에게 현금·소득·동네를 하�
    - find 결과면 `area_m2`·`dong`을 그대로, 평형은 `pyeong_hint`로 「59㎡(24평형)」처럼
    - `same_name_other_dongs`(같은 이름이 다른 동에도)면 어느 동인지 확인해 `--dong`으로 다시. 동끼리는 같은 `--size`로(59㎡와 84㎡를 한 표에 섞지 않는다)
    - `area_note`면 물은 평형 거래가 없어 가까운 평형으로 본 것. 먼저 말하고 `areas`에서 가까운 순 4개까지 보기로. `area_auto_note`는 표 앞에 그대로
-   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어 다시. `elsewhere`(옆 구)면 그 구로, `--dong`이 틀리면 `dongs`로
-   - 1~4단지는 합산해 `included_names`를 보인다. `price`의 `thin`(적음)·`low_floor_note`(저층만)·`no_broker_note`(직거래뿐)는 시세 옆에, 직거래는 `direct_count_12m`로 따로
+   - `error`+`did_you_mean`(그 이름 거래 없음)이면 비슷한 이름을, 비면 `hint` 속 「거래가 많은 단지」를 번호 보기로 물어. `elsewhere`(옆 구)면 그 구, `--dong`이 틀리면 `dongs`로
+   - 1~4단지는 합산해 `included_names`를 보인다. `price`의 `thin`(적음)·`low_floor_note`(저층만)·`no_broker_note`(직거래뿐)·`yoy_note`는 시세 옆에, 직거래는 `direct_count_12m`로 따로
    - `last_deals`의 `unusual`(시세와 20%+ 차이)은 시세에서 빼고 「지분·가족 간·특수 평면 거래일 수 있다」만
    - **단지 없이 동네가 「빠졌다·올랐다」거나 동네 시세를 물으면** situations 「동네 흐름」대로. `region_trend.yoy_pct`는 `basis`대로 「○○구 전체(모든 평형)」로(묶음 수 X), 단지 `price.yoy_pct`와 같이
    - 최고가 대비는 `price.peak_when`과 같이 말로(「시세는 -3.5%」 X). 고점 질문은 `--months 72`, 거래량 증감은 `volume.settled`에 `volume.note`를 붙여
